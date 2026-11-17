@@ -83,6 +83,15 @@ export function createEngine(options = {}) {
     return state.restockTasks[0];
   }
 
+  function setTaskStatus(next) {
+    const task = restock();
+    const prev = task.status;
+    if (prev === next) return prev;
+    task.status = next;
+    options.onTaskStateChange?.(next, prev);
+    return next;
+  }
+
   function pick() {
     return state.pickTasks[0];
   }
@@ -125,6 +134,7 @@ export function createEngine(options = {}) {
   }
 
   function reset() {
+    const prevStatus = state?.restockTasks?.[0]?.status;
     const t0 = now();
     const raw = deepClone(seedTemplate);
     raw.observations = raw.observations.map((o) => ({
@@ -166,6 +176,7 @@ export function createEngine(options = {}) {
     runMeta = { tareBefore: null, tareAfter: null, tareOk: "NA", runValid: true, startAt: t0, endAt: null };
     if (typeof hardware.reset === "function") hardware.reset();
     setLedsAllOff();
+    if (prevStatus !== "OPEN") options.onTaskStateChange?.("OPEN", prevStatus);
     log({ type: "reset", message: "clean seed", state: "OPEN" });
     return getState();
   }
@@ -299,7 +310,7 @@ export function createEngine(options = {}) {
       return getState();
     }
     const slot = task.slot;
-    task.status = "OPEN";
+    setTaskStatus("OPEN");
     task.slot = null;
     task.scannedTote = null;
     task.scannedCase = null;
@@ -394,7 +405,7 @@ export function createEngine(options = {}) {
       setMessage(`Task already ${task.status}`);
       return getState();
     }
-    task.status = "CLAIMED";
+    setTaskStatus("CLAIMED");
     setMessage("");
     log({ type: "claim", state: "CLAIMED", accepted: true, taskId: task.id });
     return getState();
@@ -409,7 +420,7 @@ export function createEngine(options = {}) {
     const slot = slotWithTote || slotWithMass;
     if (!slot) return;
     task.slot = slot;
-    task.status = "LOADED";
+    setTaskStatus("LOADED");
     const t = tote(task.toteId);
     if (t) {
       t.slot = slot;
@@ -430,9 +441,11 @@ export function createEngine(options = {}) {
     }
   }
 
-  function recordRejectedInput(payload, { source = "sim", message = "Unknown code" } = {}) {
+  function recordRejectedInput(payload, { source = "sim", message = "unknown" } = {}) {
+    // SPEC 2fe5eca R5-2: unknown codes are not rejections for the guide.
     return withInputSource(source, () => {
-      rejectScan(message, { payload, state: restock()?.status });
+      setMessage(message);
+      log({ type: "scan", accepted: false, message, payload, state: restock()?.status });
       return getState();
     });
   }
@@ -538,7 +551,7 @@ export function createEngine(options = {}) {
           rejectScan(ev.message, { rule: "R4", payload, state: prev });
           return getState();
         }
-        task.status = "AT_BAY";
+        setTaskStatus("AT_BAY");
         setCartLed(task.slot, true);
         turnOnShelfGuide(task.targetBay);
         setMessage("");
@@ -593,7 +606,7 @@ export function createEngine(options = {}) {
       } else if (ev.t === "unload") {
         if (task.status === "AT_BAY") {
           const slot = ev.bay === 1 ? "S1" : ev.bay === 2 ? "S2" : hintSlot;
-          task.status = "PLACED";
+          setTaskStatus("PLACED");
           task.removalAt = now();
           setLedsAllOff();
           const t = tote(task.toteId);
@@ -682,7 +695,7 @@ export function createEngine(options = {}) {
     }
     const ev = evaluateShelfCheck({ check, removalAt: task.removalAt, task, rules });
     if (ev.close) {
-      task.status = "VERIFIED";
+      setTaskStatus("VERIFIED");
       task.pendingCheck = null;
       const obs = {
         id: `obs-check-${now()}`,
@@ -702,7 +715,7 @@ export function createEngine(options = {}) {
       return getState();
     }
     if (ev.partial) {
-      task.status = "PARTIAL";
+      setTaskStatus("PARTIAL");
       task.pendingCheck = null;
       const obs = {
         id: `obs-check-${now()}`,

@@ -32,8 +32,11 @@ function text(res, status, body, type) {
 }
 
 export function createSession() {
-  const engine = createEngine();
-  const scanInput = createScanInput({
+  let scanInput;
+  const engine = createEngine({
+    onTaskStateChange: () => scanInput?.reset(),
+  });
+  scanInput = createScanInput({
     now: () => engine.now(),
     scan: (payload, meta) => engine.scan(payload, meta),
     recordUnknown: (payload, meta) => engine.recordRejectedInput(payload, meta),

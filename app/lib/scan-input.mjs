@@ -13,7 +13,7 @@
 import { parseQr } from "./qr.mjs";
 
 export const SCAN_SOURCES = ["sim", "usb", "webcam"];
-export const UNKNOWN_CODE = "Unknown code";
+export const UNKNOWN_CODE = "unknown";
 export const WEBCAM_UNSUPPORTED = "Webcam scanning not supported in this browser, use the USB scanner";
 export const DEBOUNCE_MS = 1500;
 
@@ -28,21 +28,21 @@ export function isKnownScanPayload(raw) {
 }
 
 export function createScanDebouncer({ windowMs = DEBOUNCE_MS, now = () => Date.now() } = {}) {
-  let lastPayload = null;
-  let lastAt = Number.NEGATIVE_INFINITY;
+  // SPEC 2fe5eca: keyed by (source, code). sim is never debounced.
+  const lastAtByKey = new Map();
   return {
     shouldAccept(payload, { source } = {}) {
       const src = normalizeScanSource(source);
       if (src === "sim") return true;
       const t = now();
-      if (payload === lastPayload && t - lastAt < windowMs) return false;
-      lastPayload = payload;
-      lastAt = t;
+      const key = `${src}\t${payload}`;
+      const lastAt = lastAtByKey.get(key) ?? Number.NEGATIVE_INFINITY;
+      if (t - lastAt < windowMs) return false;
+      lastAtByKey.set(key, t);
       return true;
     },
     reset() {
-      lastPayload = null;
-      lastAt = Number.NEGATIVE_INFINITY;
+      lastAtByKey.clear();
     },
   };
 }

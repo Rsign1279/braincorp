@@ -1,0 +1,16 @@
+== GET / ==
+HTTP 200 text/html 1463 bytes
+SIMULATED in index.html: 2
+== GET /app/ui.js ==
+HTTP 200 13665 bytes
+SIMULATED in ui.js: 10
+guide label in ui.js: 1
+shelf lights off caption in ui.js: 1
+== GET /api/rules ==
+shelfGuide = False
+== API walk ==
+LOADED? LOADED screenGuide B3 shelfLeds on []
+dup T01: duplicate guide B3 {'accepted': False, 'message': 'duplicate'}
+A2 at PLACED : {'accepted': False, 'message': 'Wrong bay'} pending None
+led events: ['{"cmd":"led","slot":"S1","on":true}', '{"cmd":"leds_off"}']
+server stopped

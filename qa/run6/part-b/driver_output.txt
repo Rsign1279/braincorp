@@ -1,0 +1,306 @@
+{
+  "commit": "0d326e7",
+  "root": "/tmp/stocktrace-0d326e7",
+  "checks": {
+    "total": 572,
+    "pass": 546,
+    "fail": 26
+  },
+  "cards": {
+    "ST-M1": {
+      "pass": 20,
+      "fail": 0
+    },
+    "ST-R1-STALE-MAP": {
+      "pass": 3,
+      "fail": 0
+    },
+    "ST-R1-EXACT-30": {
+      "pass": 1,
+      "fail": 0
+    },
+    "ST-R1-OVER-30": {
+      "pass": 2,
+      "fail": 0
+    },
+    "ST-R6-BEFORE": {
+      "pass": 2,
+      "fail": 0
+    },
+    "ST-R6-EXACT-120": {
+      "pass": 1,
+      "fail": 0
+    },
+    "ST-R6-OVER-120": {
+      "pass": 2,
+      "fail": 0
+    },
+    "ST-R5-EXACT-60": {
+      "pass": 1,
+      "fail": 0
+    },
+    "ST-R5-OVER-60": {
+      "pass": 1,
+      "fail": 0
+    },
+    "ST-R5-UNDER-60": {
+      "pass": 2,
+      "fail": 0
+    },
+    "ST-R5-STABILITY": {
+      "pass": 3,
+      "fail": 0
+    },
+    "ST-SCALE-EXACT-15": {
+      "pass": 4,
+      "fail": 0
+    },
+    "ST-SCALE-OVER-15": {
+      "pass": 7,
+      "fail": 0
+    },
+    "ST-R4-PROP-BAYS": {
+      "pass": 6,
+      "fail": 0
+    },
+    "ST-LOC-NOT-BAY": {
+      "pass": 4,
+      "fail": 0
+    },
+    "ST-FOREIGN-QR": {
+      "pass": 6,
+      "fail": 0
+    },
+    "ST-R5-WRONG-CART-SLOT": {
+      "pass": 3,
+      "fail": 0
+    },
+    "ST-R8-PARTIAL": {
+      "pass": 2,
+      "fail": 0
+    },
+    "ST-R8-ZERO": {
+      "pass": 1,
+      "fail": 0
+    },
+    "ST-R7-MISSING": {
+      "pass": 2,
+      "fail": 0
+    },
+    "ST-R3-WRONG-CASE": {
+      "pass": 3,
+      "fail": 0
+    },
+    "ST-R2-SKIP": {
+      "pass": 1,
+      "fail": 0
+    },
+    "F1-GUIDE-CLEAR": {
+      "pass": 29,
+      "fail": 0
+    },
+    "F3-CANCEL": {
+      "pass": 26,
+      "fail": 0
+    },
+    "F4-SCAN-LOG": {
+      "pass": 1,
+      "fail": 0
+    },
+    "N2-DUPLICATE": {
+      "pass": 18,
+      "fail": 0
+    },
+    "N1-RECOVERY": {
+      "pass": 18,
+      "fail": 0
+    },
+    "N3-WRONG-SKU": {
+      "pass": 11,
+      "fail": 0
+    },
+    "N4-LED-LOG": {
+      "pass": 48,
+      "fail": 0
+    },
+    "R5-WEDGE": {
+      "pass": 11,
+      "fail": 0
+    },
+    "R5-DEBOUNCE": {
+      "pass": 10,
+      "fail": 0
+    },
+    "R5-UNKNOWN": {
+      "pass": 7,
+      "fail": 0
+    },
+    "R6-SPEC-R4-1": {
+      "pass": 3,
+      "fail": 0
+    },
+    "R5-SOURCE-TAGS": {
+      "pass": 8,
+      "fail": 0
+    },
+    "R5-WEBCAM-FALLBACK": {
+      "pass": 5,
+      "fail": 0
+    },
+    "R6-SERIAL-UNAVAILABLE": {
+      "pass": 4,
+      "fail": 0
+    },
+    "R6-SERIAL-HELLO": {
+      "pass": 6,
+      "fail": 0
+    },
+    "R6-SERIAL-CLIENT": {
+      "pass": 6,
+      "fail": 0
+    },
+    "R6-SERIAL-PROTOCOL": {
+      "pass": 2,
+      "fail": 0
+    },
+    "R6-SERIAL-MALFORMED": {
+      "pass": 2,
+      "fail": 0
+    },
+    "R6-SERIAL-LIFT-AND-IDENTITY": {
+      "pass": 6,
+      "fail": 0
+    },
+    "R6-SERIAL-MILESTONE-BAR": {
+      "pass": 3,
+      "fail": 0
+    },
+    "R6-SERIAL-DISCONNECT-HOLD": {
+      "pass": 3,
+      "fail": 4
+    },
+    "R6-SERIAL-DISCONNECT-RESUME-GATES": {
+      "pass": 1,
+      "fail": 2
+    },
+    "R6-PULL-AT-CLAIMED-RESUMES": {
+      "pass": 1,
+      "fail": 3
+    },
+    "R6-PULL-AT-LOADED-CANCEL-ONLY": {
+      "pass": 1,
+      "fail": 4
+    },
+    "R6-PULL-AT-AT_BAY-CANCEL-ONLY": {
+      "pass": 2,
+      "fail": 3
+    },
+    "R6-PULL-AT-PLACED": {
+      "pass": 4,
+      "fail": 4
+    },
+    "R6-PULL-AT-PARTIAL": {
+      "pass": 4,
+      "fail": 4
+    },
+    "R6-PULL-AT-VERIFIED": {
+      "pass": 4,
+      "fail": 2
+    },
+    "ST-GUIDE-NOT-EVIDENCE": {
+      "pass": 4,
+      "fail": 0
+    },
+    "ST-PICK-R1": {
+      "pass": 2,
+      "fail": 0
+    },
+    "F2-FORGE-BAR": {
+      "pass": 4,
+      "fail": 0
+    },
+    "BAR-1": {
+      "pass": 20,
+      "fail": 0
+    },
+    "BAR-2": {
+      "pass": 20,
+      "fail": 0
+    },
+    "BAR-3": {
+      "pass": 25,
+      "fail": 0
+    },
+    "BAR-4": {
+      "pass": 20,
+      "fail": 0
+    },
+    "BAR-5": {
+      "pass": 20,
+      "fail": 0
+    },
+    "BAR-6": {
+      "pass": 25,
+      "fail": 0
+    },
+    "BAR-7": {
+      "pass": 20,
+      "fail": 0
+    },
+    "BAR-8": {
+      "pass": 20,
+      "fail": 0
+    },
+    "BAR-9": {
+      "pass": 25,
+      "fail": 0
+    },
+    "BAR-10": {
+      "pass": 20,
+      "fail": 0
+    }
+  },
+  "bar": {
+    "runs": 10,
+    "pass": 10,
+    "wrongToteRuns": [
+      3,
+      6,
+      9
+    ],
+    "falseCloses": 0,
+    "shelfLedLinesOrViolations": 0
+  },
+  "shelfLedCommandsTotal": 0,
+  "invariantViolations": 0,
+  "hostLedCommandSet": [
+    "{\"cmd\":\"leds_off\"}",
+    "{\"cmd\":\"led\",\"slot\":\"S1\",\"on\":true}"
+  ]
+}
+FAIL R6-SERIAL-DISCONNECT-HOLD | pull mid-task at CLAIMED: log the disconnect, show HARDWARE LOST, hold the task, run invalid (vs 139cec8) | expected: mode HARDWARE LOST, status CLAIMED, runValid false, disconnect logged | actual: mode=SIMULATED status=CLAIMED runValid=true msg= log=cart disconnected
+FAIL R6-SERIAL-DISCONNECT-HOLD | pull mid-task at LOADED: log the disconnect, show HARDWARE LOST, hold the task, run invalid (vs 139cec8) | expected: mode HARDWARE LOST, status LOADED, runValid false, disconnect logged | actual: mode=SIMULATED status=LOADED runValid=true msg= log=cart disconnected
+FAIL R6-SERIAL-DISCONNECT-HOLD | pull mid-task at AT_BAY: log the disconnect, show HARDWARE LOST, hold the task, run invalid (vs 139cec8) | expected: mode HARDWARE LOST, status AT_BAY, runValid false, disconnect logged | actual: mode=SIMULATED status=AT_BAY runValid=true msg= log=cart disconnected
+FAIL R6-SERIAL-DISCONNECT-HOLD | SIMULATED mode is chosen before a run and is never switched on mid-run (vs 139cec8) | expected: connect mid SIM run is refused, stays SIMULATED (or no LIVE promotion) | actual: mode=LIVE msg= accepted=true
+FAIL R6-SERIAL-DISCONNECT-RESUME-GATES | reconnect without hello does not resume a held CLAIMED task (vs 139cec8) | expected: still HARDWARE LOST, still CLAIMED, runValid false | actual: mode=SIMULATED status=CLAIMED runValid=true msg= hasResume=false
+FAIL R6-SERIAL-DISCONNECT-RESUME-GATES | hello but zero off by >15 g does not resume; screen shows Recalibrate (vs 139cec8) | expected: still held at CLAIMED, HARDWARE LOST or Recalibrate, runValid false | actual: mode=LIVE status=CLAIMED runValid=true msg=
+FAIL R6-PULL-AT-CLAIMED-RESUMES | pull at CLAIMED (no tote on a slot): HARDWARE LOST, held, run invalid (vs 139cec8) | expected: HARDWARE LOST, CLAIMED, runValid false, not cancel-only | actual: mode=SIMULATED status=CLAIMED runValid=true cancelOnly=undefined msg=
+FAIL R6-PULL-AT-CLAIMED-RESUMES | pull at CLAIMED: hello + zero off by >15 g stays held and shows Recalibrate (vs 139cec8) | expected: still CLAIMED, not LIVE, message Recalibrate, runValid false | actual: mode=LIVE status=CLAIMED runValid=true msg=
+FAIL R6-PULL-AT-CLAIMED-RESUMES | pull at CLAIMED: reconnect + hello + zero within ±15 g resumes (run stays invalid) (vs 139cec8) | expected: mode LIVE, status CLAIMED, runValid false | actual: mode=LIVE status=CLAIMED runValid=true msg= hasResume=false
+FAIL R6-PULL-AT-LOADED-CANCEL-ONLY | pull at LOADED: HARDWARE LOST, held, run invalid, sim lift rejected (vs c5955cf (pending Forge fix)) | expected: HARDWARE LOST, still LOADED, runValid false | actual: mode=SIMULATED status=LOADED runValid=true msg=
+FAIL R6-PULL-AT-LOADED-CANCEL-ONLY | pull at LOADED: any sim lift or scan is rejected; task stays LOADED (vs c5955cf (pending Forge fix)) | expected: still LOADED, not PLACED | actual: afterLift=LOADED afterScan=AT_BAY msg=
+FAIL R6-PULL-AT-LOADED-CANCEL-ONLY | pull at LOADED: reconnect + hello + zero ok does NOT resume; screen says cancel is the only allowed action and to remove the tote (vs c5955cf (pending Forge fix)) | expected: still LOADED, not LIVE resume, cancel-only copy, runValid false | actual: mode=LIVE status=LOADED runValid=true msg= cancelOnly=undefined uiCancel=false uiRemove=false
+FAIL R6-PULL-AT-LOADED-CANCEL-ONLY | pull at LOADED: after cancel, zero on empty slot + fresh claim works end-to-end; runValid stays false (vs c5955cf (pending Forge fix)) | expected: fresh task reaches VERIFIED, runValid false | actual: status=VERIFIED runValid=true msg=
+FAIL R6-PULL-AT-AT_BAY-CANCEL-ONLY | pull at AT_BAY: HARDWARE LOST, held, run invalid, sim lift rejected (vs c5955cf (pending Forge fix)) | expected: HARDWARE LOST, still AT_BAY, runValid false | actual: mode=SIMULATED status=AT_BAY runValid=true msg=
+FAIL R6-PULL-AT-AT_BAY-CANCEL-ONLY | pull at AT_BAY: reconnect + hello + zero ok does NOT resume; screen says cancel is the only allowed action and to remove the tote (vs c5955cf (pending Forge fix)) | expected: still AT_BAY, not LIVE resume, cancel-only copy, runValid false | actual: mode=LIVE status=AT_BAY runValid=true msg= cancelOnly=undefined uiCancel=false uiRemove=false
+FAIL R6-PULL-AT-AT_BAY-CANCEL-ONLY | pull at AT_BAY: after cancel, zero on empty slot + fresh claim works end-to-end; runValid stays false (vs c5955cf (pending Forge fix)) | expected: fresh task reaches VERIFIED, runValid false | actual: status=VERIFIED runValid=true msg=
+FAIL R6-PULL-AT-PLACED | pull at PLACED: disconnect is logged and shown as HARDWARE LOST but the task is not held (vs c56370a (pending Forge fix)) | expected: status PLACED, not held, disconnect logged | actual: mode=SIMULATED held=undefined status=PLACED log=cart disconnected
+FAIL R6-PULL-AT-PLACED | pull at PLACED: zero-then-shelf (zero off by >15 g) does not count (vs c56370a (pending Forge fix)) | expected: VERIFIED, runValid false | actual: status=VERIFIED runValid=true msg=
+FAIL R6-PULL-AT-PLACED | pull at PLACED: shelf-then-zero (zero off by >15 g) does not count (vs c56370a (pending Forge fix)) | expected: VERIFIED, runValid false | actual: status=VERIFIED runValid=true msg=
+FAIL R6-PULL-AT-PLACED | pull at PLACED: never reconnects -> the run does not count (vs c56370a (pending Forge fix)) | expected: VERIFIED, runValid false (no end-of-run zero) | actual: status=VERIFIED runValid=true mode=SIMULATED
+FAIL R6-PULL-AT-PARTIAL | pull at PARTIAL: disconnect is logged and shown as HARDWARE LOST but the task is not held (vs c56370a (pending Forge fix)) | expected: status PARTIAL, not held, disconnect logged | actual: mode=SIMULATED held=undefined status=PARTIAL log=cart disconnected
+FAIL R6-PULL-AT-PARTIAL | pull at PARTIAL: zero-then-shelf (zero off by >15 g) does not count (vs c56370a (pending Forge fix)) | expected: VERIFIED, runValid false | actual: status=VERIFIED runValid=true msg=
+FAIL R6-PULL-AT-PARTIAL | pull at PARTIAL: shelf-then-zero (zero off by >15 g) does not count (vs c56370a (pending Forge fix)) | expected: VERIFIED, runValid false | actual: status=VERIFIED runValid=true msg=
+FAIL R6-PULL-AT-PARTIAL | pull at PARTIAL: never reconnects -> the run does not count (vs c56370a (pending Forge fix)) | expected: VERIFIED, runValid false (no end-of-run zero) | actual: status=VERIFIED runValid=true mode=SIMULATED
+FAIL R6-PULL-AT-VERIFIED | pull after VERIFIED: end-of-run zero off by >15 g does not count (SPEC c56370a / Scout ruling) | expected: still VERIFIED, runValid false | actual: status=VERIFIED runValid=true msg=
+FAIL R6-PULL-AT-VERIFIED | pull after VERIFIED: never reconnects -> the run does not count (SPEC c56370a / Scout ruling) | expected: still VERIFIED, runValid false | actual: status=VERIFIED runValid=true mode=SIMULATED

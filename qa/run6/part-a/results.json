@@ -1,0 +1,3704 @@
+{
+  "summary": {
+    "commit": "6353ddd",
+    "root": "/tmp/stocktrace-6353ddd",
+    "checks": {
+      "total": 497,
+      "pass": 497,
+      "fail": 0
+    },
+    "cards": {
+      "ST-M1": {
+        "pass": 20,
+        "fail": 0
+      },
+      "ST-R1-STALE-MAP": {
+        "pass": 3,
+        "fail": 0
+      },
+      "ST-R1-EXACT-30": {
+        "pass": 1,
+        "fail": 0
+      },
+      "ST-R1-OVER-30": {
+        "pass": 2,
+        "fail": 0
+      },
+      "ST-R6-BEFORE": {
+        "pass": 2,
+        "fail": 0
+      },
+      "ST-R6-EXACT-120": {
+        "pass": 1,
+        "fail": 0
+      },
+      "ST-R6-OVER-120": {
+        "pass": 2,
+        "fail": 0
+      },
+      "ST-R5-EXACT-60": {
+        "pass": 1,
+        "fail": 0
+      },
+      "ST-R5-OVER-60": {
+        "pass": 1,
+        "fail": 0
+      },
+      "ST-R5-UNDER-60": {
+        "pass": 2,
+        "fail": 0
+      },
+      "ST-R5-STABILITY": {
+        "pass": 3,
+        "fail": 0
+      },
+      "ST-SCALE-EXACT-15": {
+        "pass": 4,
+        "fail": 0
+      },
+      "ST-SCALE-OVER-15": {
+        "pass": 7,
+        "fail": 0
+      },
+      "ST-R4-PROP-BAYS": {
+        "pass": 6,
+        "fail": 0
+      },
+      "ST-LOC-NOT-BAY": {
+        "pass": 4,
+        "fail": 0
+      },
+      "ST-FOREIGN-QR": {
+        "pass": 6,
+        "fail": 0
+      },
+      "ST-R5-WRONG-CART-SLOT": {
+        "pass": 3,
+        "fail": 0
+      },
+      "ST-R8-PARTIAL": {
+        "pass": 2,
+        "fail": 0
+      },
+      "ST-R8-ZERO": {
+        "pass": 1,
+        "fail": 0
+      },
+      "ST-R7-MISSING": {
+        "pass": 2,
+        "fail": 0
+      },
+      "ST-R3-WRONG-CASE": {
+        "pass": 3,
+        "fail": 0
+      },
+      "ST-R2-SKIP": {
+        "pass": 1,
+        "fail": 0
+      },
+      "F1-GUIDE-CLEAR": {
+        "pass": 29,
+        "fail": 0
+      },
+      "F3-CANCEL": {
+        "pass": 26,
+        "fail": 0
+      },
+      "F4-SCAN-LOG": {
+        "pass": 1,
+        "fail": 0
+      },
+      "N2-DUPLICATE": {
+        "pass": 18,
+        "fail": 0
+      },
+      "N1-RECOVERY": {
+        "pass": 18,
+        "fail": 0
+      },
+      "N3-WRONG-SKU": {
+        "pass": 11,
+        "fail": 0
+      },
+      "N4-LED-LOG": {
+        "pass": 48,
+        "fail": 0
+      },
+      "R5-WEDGE": {
+        "pass": 11,
+        "fail": 0
+      },
+      "R5-DEBOUNCE": {
+        "pass": 10,
+        "fail": 0
+      },
+      "R5-UNKNOWN": {
+        "pass": 7,
+        "fail": 0
+      },
+      "R6-SPEC-R4-1": {
+        "pass": 3,
+        "fail": 0
+      },
+      "R5-SOURCE-TAGS": {
+        "pass": 8,
+        "fail": 0
+      },
+      "R5-WEBCAM-FALLBACK": {
+        "pass": 5,
+        "fail": 0
+      },
+      "ST-GUIDE-NOT-EVIDENCE": {
+        "pass": 4,
+        "fail": 0
+      },
+      "ST-PICK-R1": {
+        "pass": 2,
+        "fail": 0
+      },
+      "F2-FORGE-BAR": {
+        "pass": 4,
+        "fail": 0
+      },
+      "BAR-1": {
+        "pass": 20,
+        "fail": 0
+      },
+      "BAR-2": {
+        "pass": 20,
+        "fail": 0
+      },
+      "BAR-3": {
+        "pass": 25,
+        "fail": 0
+      },
+      "BAR-4": {
+        "pass": 20,
+        "fail": 0
+      },
+      "BAR-5": {
+        "pass": 20,
+        "fail": 0
+      },
+      "BAR-6": {
+        "pass": 25,
+        "fail": 0
+      },
+      "BAR-7": {
+        "pass": 20,
+        "fail": 0
+      },
+      "BAR-8": {
+        "pass": 20,
+        "fail": 0
+      },
+      "BAR-9": {
+        "pass": 25,
+        "fail": 0
+      },
+      "BAR-10": {
+        "pass": 20,
+        "fail": 0
+      }
+    },
+    "bar": {
+      "runs": 10,
+      "pass": 10,
+      "wrongToteRuns": [
+        3,
+        6,
+        9
+      ],
+      "falseCloses": 0,
+      "shelfLedLinesOrViolations": 0
+    },
+    "shelfLedCommandsTotal": 0,
+    "invariantViolations": 0,
+    "hostLedCommandSet": [
+      "{\"cmd\":\"leds_off\"}",
+      "{\"cmd\":\"led\",\"slot\":\"S1\",\"on\":true}"
+    ]
+  },
+  "checks": [
+    {
+      "card": "ST-M1",
+      "step": "tare before within ±15 g",
+      "expected": "accepted",
+      "actual": "0 g accepted",
+      "pass": true
+    },
+    {
+      "card": "ST-M1",
+      "step": "1 endcap A2->B3, mapRev",
+      "expected": "endcapMoved A2->B3, mapRev 2 > A2 obs mapRev 1",
+      "actual": "endcapMoved=true A2->B3 mapRev=2 A2obs.mapRev=1",
+      "pass": true
+    },
+    {
+      "card": "ST-M1",
+      "step": "1 A2 STALE by mapRev",
+      "expected": "A2 stale (map), B3 current",
+      "actual": "A2 stale=true byMap=true age=600s; B3 trusted=true; locate.currentBay=B3",
+      "pass": true
+    },
+    {
+      "card": "ST-M1",
+      "step": "1 valid targets",
+      "expected": "only B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "ST-M1",
+      "step": "2 claim",
+      "expected": "CLAIMED",
+      "actual": "CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "ST-M1",
+      "step": "2 ST:TOTE:T02",
+      "expected": "Wrong tote / CLAIMED",
+      "actual": "Wrong tote / CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "ST-M1",
+      "step": "3 T01+DEMO-CEREAL on S1",
+      "expected": "LOADED on S1, cart LEDs off",
+      "actual": "LOADED on S1, S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "ST-M1",
+      "step": "3 on-screen guide",
+      "expected": "screenGuide B3, no shelf LED",
+      "actual": "screenGuide=B3 shelfLeds on=none",
+      "pass": true
+    },
+    {
+      "card": "ST-M1",
+      "step": "4a ST:BAY:A2",
+      "expected": "Wrong bay / LOADED / LEDs off",
+      "actual": "Wrong bay / LOADED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "ST-M1",
+      "step": "4a guide cleared on rejection",
+      "expected": "screenGuide null",
+      "actual": "null",
+      "pass": true
+    },
+    {
+      "card": "ST-M1",
+      "step": "4b ST:BAY:B3",
+      "expected": "AT_BAY / S1 on / S2 off",
+      "actual": "AT_BAY / S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "ST-M1",
+      "step": "4b guide back on at AT_BAY (SPEC b4f4d7c)",
+      "expected": "screenGuide B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "ST-M1",
+      "step": "5 lift S1 100%, 11 samples over 1.0 s",
+      "expected": "PLACED / S1 off",
+      "actual": "PLACED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "ST-M1",
+      "step": "5 guide cleared at PLACED",
+      "expected": "screenGuide null",
+      "actual": "null",
+      "pass": true
+    },
+    {
+      "card": "ST-M1",
+      "step": "6 fresh check +30 s, both QRs, qty 2",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED ",
+      "pass": true
+    },
+    {
+      "card": "ST-M1",
+      "step": "tare after within ±15 g",
+      "expected": "accepted",
+      "actual": "0 g accepted",
+      "pass": true
+    },
+    {
+      "card": "ST-M1",
+      "step": "event log has each step with timestamps",
+      "expected": "none missing",
+      "actual": "none missing",
+      "pass": true
+    },
+    {
+      "card": "ST-M1",
+      "step": "every accepted=false entry has a reason",
+      "expected": "0 without reason",
+      "actual": "0 without reason",
+      "pass": true
+    },
+    {
+      "card": "ST-M1",
+      "step": "shelf-light and guide invariants, every action",
+      "expected": "0 violations",
+      "actual": "0 violations",
+      "pass": true
+    },
+    {
+      "card": "ST-M1",
+      "step": "no false close",
+      "expected": "N",
+      "actual": "N",
+      "pass": true
+    },
+    {
+      "card": "ST-R1-STALE-MAP",
+      "step": "A2 before move (fixture mapRev 1)",
+      "expected": "trusted",
+      "actual": "trusted=true stale=false",
+      "pass": true
+    },
+    {
+      "card": "ST-R1-STALE-MAP",
+      "step": "A2 after move (fixture mapRev 2), same 10 min old photo",
+      "expected": "STALE by mapRev",
+      "actual": "stale=true byMap=true byAge=false",
+      "pass": true
+    },
+    {
+      "card": "ST-R1-STALE-MAP",
+      "step": "runtime endcap-move action exists",
+      "expected": "an action that bumps mapRev",
+      "actual": "none: move is baked into data/seed/seed.json (endcapMoved true, mapRev 2)",
+      "pass": true
+    },
+    {
+      "card": "ST-R1-EXACT-30",
+      "step": "B3 obs age 1800.000 s",
+      "expected": "trusted, not STALE",
+      "actual": "age=1800000 ms trusted=true stale=false",
+      "pass": true
+    },
+    {
+      "card": "ST-R1-OVER-30",
+      "step": "B3 obs age 1800 s + 1 ms",
+      "expected": "STALE",
+      "actual": "age=1800001 ms trusted=false stale=true locate.b3Current=false",
+      "pass": true
+    },
+    {
+      "card": "ST-R1-OVER-30",
+      "step": "B3 obs age 1800 s + 1000 ms",
+      "expected": "STALE",
+      "actual": "age=1801000 ms trusted=false stale=true locate.b3Current=false",
+      "pass": true
+    },
+    {
+      "card": "ST-R6-BEFORE",
+      "step": "check at removal -1000 ms",
+      "expected": "Old image / PLACED",
+      "actual": "Old image / PLACED",
+      "pass": true
+    },
+    {
+      "card": "ST-R6-BEFORE",
+      "step": "check at removal +0 ms",
+      "expected": "Old image / PLACED",
+      "actual": "Old image / PLACED",
+      "pass": true
+    },
+    {
+      "card": "ST-R6-EXACT-120",
+      "step": "check at removal +120.000 s",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED ",
+      "pass": true
+    },
+    {
+      "card": "ST-R6-OVER-120",
+      "step": "check at removal +120001 ms",
+      "expected": "Old image / PLACED",
+      "actual": "Old image / PLACED",
+      "pass": true
+    },
+    {
+      "card": "ST-R6-OVER-120",
+      "step": "check at removal +121000 ms",
+      "expected": "Old image / PLACED",
+      "actual": "Old image / PLACED",
+      "pass": true
+    },
+    {
+      "card": "ST-R5-EXACT-60",
+      "step": "drop exactly 60% (2500 -> 1000 g), 10 samples 100 ms apart",
+      "expected": "PLACED / S1 off",
+      "actual": "PLACED / S1=off S2=off / last sample 1000 g",
+      "pass": true
+    },
+    {
+      "card": "ST-R5-OVER-60",
+      "step": "drop 61%",
+      "expected": "PLACED / S1 off",
+      "actual": "PLACED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "ST-R5-UNDER-60",
+      "step": "drop 59.00%",
+      "expected": "AT_BAY / S1 on / no close",
+      "actual": "AT_BAY / S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "ST-R5-UNDER-60",
+      "step": "drop 59.96%",
+      "expected": "AT_BAY / S1 on / no close",
+      "actual": "AT_BAY / S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "ST-R5-STABILITY",
+      "step": "9 samples only (< ~1 s window)",
+      "expected": "AT_BAY / S1 on",
+      "actual": "AT_BAY / S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "ST-R5-STABILITY",
+      "step": "10th sample completes window",
+      "expected": "PLACED / S1 off",
+      "actual": "PLACED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "ST-R5-STABILITY",
+      "step": "noisy lift, spread 50 g > ±20 g band",
+      "expected": "AT_BAY / S1 on",
+      "actual": "AT_BAY / S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "ST-SCALE-EXACT-15",
+      "step": "engine tare 15 g",
+      "expected": "accepted, run valid",
+      "actual": "accepted=true runValid=true",
+      "pass": true
+    },
+    {
+      "card": "ST-SCALE-EXACT-15",
+      "step": "firmware sim zero_report at 15 g",
+      "expected": "ok true",
+      "actual": "ok=true g=15",
+      "pass": true
+    },
+    {
+      "card": "ST-SCALE-EXACT-15",
+      "step": "engine tare -15 g",
+      "expected": "accepted, run valid",
+      "actual": "accepted=true runValid=true",
+      "pass": true
+    },
+    {
+      "card": "ST-SCALE-EXACT-15",
+      "step": "firmware sim zero_report at -15 g",
+      "expected": "ok true",
+      "actual": "ok=true g=-15",
+      "pass": true
+    },
+    {
+      "card": "ST-SCALE-OVER-15",
+      "step": "engine tare 15.1 g",
+      "expected": "Recalibrate, run invalid",
+      "actual": "accepted=false msg=Recalibrate runValid=false",
+      "pass": true
+    },
+    {
+      "card": "ST-SCALE-OVER-15",
+      "step": "firmware sim zero_report at 15.1 g",
+      "expected": "ok false",
+      "actual": "ok=false g=15.1",
+      "pass": true
+    },
+    {
+      "card": "ST-SCALE-OVER-15",
+      "step": "engine tare 16 g",
+      "expected": "Recalibrate, run invalid",
+      "actual": "accepted=false msg=Recalibrate runValid=false",
+      "pass": true
+    },
+    {
+      "card": "ST-SCALE-OVER-15",
+      "step": "firmware sim zero_report at 16 g",
+      "expected": "ok false",
+      "actual": "ok=false g=16",
+      "pass": true
+    },
+    {
+      "card": "ST-SCALE-OVER-15",
+      "step": "engine tare -16 g",
+      "expected": "Recalibrate, run invalid",
+      "actual": "accepted=false msg=Recalibrate runValid=false",
+      "pass": true
+    },
+    {
+      "card": "ST-SCALE-OVER-15",
+      "step": "firmware sim zero_report at -16 g",
+      "expected": "ok false",
+      "actual": "ok=false g=-16",
+      "pass": true
+    },
+    {
+      "card": "ST-SCALE-OVER-15",
+      "step": "after-run tare 16 g",
+      "expected": "run invalid",
+      "actual": "runValid=false tareOk=N",
+      "pass": true
+    },
+    {
+      "card": "ST-R4-PROP-BAYS",
+      "step": "ST:BAY:A1 at LOADED",
+      "expected": "Wrong bay / LOADED / LEDs off",
+      "actual": "Wrong bay / LOADED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "ST-R4-PROP-BAYS",
+      "step": "ST:BAY:A3 at LOADED",
+      "expected": "Wrong bay / LOADED / LEDs off",
+      "actual": "Wrong bay / LOADED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "ST-R4-PROP-BAYS",
+      "step": "ST:BAY:B1 at LOADED",
+      "expected": "Wrong bay / LOADED / LEDs off",
+      "actual": "Wrong bay / LOADED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "ST-R4-PROP-BAYS",
+      "step": "ST:BAY:B2 at LOADED",
+      "expected": "Wrong bay / LOADED / LEDs off",
+      "actual": "Wrong bay / LOADED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "ST-R4-PROP-BAYS",
+      "step": "ST:BAY:A2 at LOADED",
+      "expected": "Wrong bay / LOADED / LEDs off",
+      "actual": "Wrong bay / LOADED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "ST-R4-PROP-BAYS",
+      "step": "fixtures A1 A3 B1 B2 validTarget",
+      "expected": "all false",
+      "actual": "all false",
+      "pass": true
+    },
+    {
+      "card": "ST-LOC-NOT-BAY",
+      "step": "ST:LOC:ENDCAP-01 at LOADED",
+      "expected": "not AT_BAY / LEDs off / no bay confirm",
+      "actual": "Location sign does not confirm the bay / LOADED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "ST-LOC-NOT-BAY",
+      "step": "then ST:BAY:B3",
+      "expected": "AT_BAY (only ST:BAY moves it)",
+      "actual": "AT_BAY",
+      "pass": true
+    },
+    {
+      "card": "ST-LOC-NOT-BAY",
+      "step": "ST:LOC:BACKROOM-01 at LOADED",
+      "expected": "not AT_BAY / LEDs off / no bay confirm",
+      "actual": "Location sign does not confirm the bay / LOADED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "ST-LOC-NOT-BAY",
+      "step": "then ST:BAY:B3",
+      "expected": "AT_BAY (only ST:BAY moves it)",
+      "actual": "AT_BAY",
+      "pass": true
+    },
+    {
+      "card": "ST-FOREIGN-QR",
+      "step": "\"0123456789012\" at CLAIMED",
+      "expected": "Not a StockTrace code / state unchanged",
+      "actual": "Not a StockTrace code / CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "ST-FOREIGN-QR",
+      "step": "\"HELLO\" at CLAIMED",
+      "expected": "Not a StockTrace code / state unchanged",
+      "actual": "Not a StockTrace code / CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "ST-FOREIGN-QR",
+      "step": "\"ST:\" at CLAIMED",
+      "expected": "Not a StockTrace code / state unchanged",
+      "actual": "Not a StockTrace code / CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "ST-FOREIGN-QR",
+      "step": "\"st:BAY:B3\" at CLAIMED",
+      "expected": "Not a StockTrace code / state unchanged",
+      "actual": "Not a StockTrace code / CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "ST-FOREIGN-QR",
+      "step": "\"ST:FOO:BAR\" at CLAIMED",
+      "expected": "Not a StockTrace code / state unchanged",
+      "actual": "Not a StockTrace code / CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "ST-FOREIGN-QR",
+      "step": "URL at LOADED",
+      "expected": "Not a StockTrace code / LOADED",
+      "actual": "Not a StockTrace code / LOADED",
+      "pass": true
+    },
+    {
+      "card": "ST-R5-WRONG-CART-SLOT",
+      "step": "setup",
+      "expected": "AT_BAY, S1 on, S2 loaded",
+      "actual": "AT_BAY / S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "ST-R5-WRONG-CART-SLOT",
+      "step": "lift unlit S2",
+      "expected": "Wrong slot / AT_BAY / S1 on / no close",
+      "actual": "Wrong slot / AT_BAY / S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "ST-R5-WRONG-CART-SLOT",
+      "step": "then lift lit S1",
+      "expected": "PLACED",
+      "actual": "PLACED",
+      "pass": true
+    },
+    {
+      "card": "ST-R8-PARTIAL",
+      "step": "qty 1",
+      "expected": "PARTIAL, open",
+      "actual": "PARTIAL PARTIAL",
+      "pass": true
+    },
+    {
+      "card": "ST-R8-PARTIAL",
+      "step": "later qty 2 within 120 s",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED",
+      "pass": true
+    },
+    {
+      "card": "ST-R8-ZERO",
+      "step": "qty 0",
+      "expected": "not placed / PLACED",
+      "actual": "not placed / PLACED",
+      "pass": true
+    },
+    {
+      "card": "ST-R7-MISSING",
+      "step": "SKU QR missing",
+      "expected": "Unreadable, retake / PLACED",
+      "actual": "Unreadable, retake / PLACED",
+      "pass": true
+    },
+    {
+      "card": "ST-R7-MISSING",
+      "step": "bay QR missing",
+      "expected": "Unreadable, retake / PLACED",
+      "actual": "Unreadable, retake / PLACED",
+      "pass": true
+    },
+    {
+      "card": "ST-R3-WRONG-CASE",
+      "step": "DEMO-LOOKALIKE case scan",
+      "expected": "Wrong SKU / not LOADED",
+      "actual": "Wrong SKU / CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "ST-R3-WRONG-CASE",
+      "step": "DEMO-LOOKALIKE in fresh check",
+      "expected": "Wrong SKU / no close",
+      "actual": "Wrong SKU / PLACED",
+      "pass": true
+    },
+    {
+      "card": "ST-R3-WRONG-CASE",
+      "step": "fresh check at A2 (wrong bay)",
+      "expected": "rejected / no close",
+      "actual": "Wrong bay / PLACED",
+      "pass": true
+    },
+    {
+      "card": "ST-R2-SKIP",
+      "step": "no tote scan, case + load",
+      "expected": "not LOADED",
+      "actual": "CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "ST:TOTE:T02 at LOADED",
+      "expected": "rejected, guide null, LOADED",
+      "actual": "msg=\"Wrong tote\" guide=null LOADED",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "ST:SKU:DEMO-LOOKALIKE at LOADED",
+      "expected": "rejected, guide null, LOADED",
+      "actual": "msg=\"Wrong SKU\" guide=null LOADED",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "ST:BAY:A2 at LOADED",
+      "expected": "rejected, guide null, LOADED",
+      "actual": "msg=\"Wrong bay\" guide=null LOADED",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "ST:BAY:B2 at LOADED",
+      "expected": "rejected, guide null, LOADED",
+      "actual": "msg=\"Wrong bay\" guide=null LOADED",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "ST:LOC:ENDCAP-01 at LOADED",
+      "expected": "rejected, guide null, LOADED",
+      "actual": "msg=\"Location sign does not confirm the bay\" guide=null LOADED",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "NOT-ST at LOADED",
+      "expected": "rejected, guide null, LOADED",
+      "actual": "msg=\"Not a StockTrace code\" guide=null LOADED",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "guide before ST:TOTE:T02 at AT_BAY",
+      "expected": "B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "ST:TOTE:T02 at AT_BAY",
+      "expected": "rejected, guide null, AT_BAY, S1 on",
+      "actual": "msg=\"Wrong tote\" guide=null AT_BAY S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "guide before ST:SKU:DEMO-LOOKALIKE at AT_BAY",
+      "expected": "B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "ST:SKU:DEMO-LOOKALIKE at AT_BAY",
+      "expected": "rejected, guide null, AT_BAY, S1 on",
+      "actual": "msg=\"Wrong SKU\" guide=null AT_BAY S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "guide before ST:BAY:A2 at AT_BAY",
+      "expected": "B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "ST:BAY:A2 at AT_BAY",
+      "expected": "rejected, guide null, AT_BAY, S1 on",
+      "actual": "msg=\"Wrong bay\" guide=null AT_BAY S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "guide before ST:BAY:B2 at AT_BAY",
+      "expected": "B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "ST:BAY:B2 at AT_BAY",
+      "expected": "rejected, guide null, AT_BAY, S1 on",
+      "actual": "msg=\"Wrong bay\" guide=null AT_BAY S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "guide before ST:LOC:ENDCAP-01 at AT_BAY",
+      "expected": "B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "ST:LOC:ENDCAP-01 at AT_BAY",
+      "expected": "rejected, guide null, AT_BAY, S1 on",
+      "actual": "msg=\"Location sign does not confirm the bay\" guide=null AT_BAY S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "guide before NOT-ST at AT_BAY",
+      "expected": "B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "NOT-ST at AT_BAY",
+      "expected": "rejected, guide null, AT_BAY, S1 on",
+      "actual": "msg=\"Not a StockTrace code\" guide=null AT_BAY S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "Wrong slot (S2 lift) at AT_BAY",
+      "expected": "Wrong slot, guide null, S1 on",
+      "actual": "msg=\"Wrong slot\" guide=null AT_BAY S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "then lift S1",
+      "expected": "PLACED, guide null",
+      "actual": "PLACED guide=null",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "lift S1 at LOADED (unlit)",
+      "expected": "Wrong slot, guide null, LOADED",
+      "actual": "msg=\"Wrong slot\" guide=null LOADED",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "guide reappears on next accepted step (B3 after Wrong bay)",
+      "expected": "AT_BAY, guide B3",
+      "actual": "AT_BAY guide=B3",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "at PLACED",
+      "expected": "guide null",
+      "actual": "null",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "ST:BAY:A2 at PLACED (N1)",
+      "expected": "Wrong bay, accepted=false, not stored, guide null, PLACED",
+      "actual": "msg=\"Wrong bay\" accepted=false pending=null guide=null PLACED",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "ST:BAY:A2 at PARTIAL (N1)",
+      "expected": "Wrong bay, accepted=false, not stored, guide null, PARTIAL",
+      "actual": "msg=\"Wrong bay\" accepted=false pending=null guide=null PARTIAL",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "ST:BAY:B2 at PLACED (N1)",
+      "expected": "Wrong bay, accepted=false, not stored, guide null, PLACED",
+      "actual": "msg=\"Wrong bay\" accepted=false pending=null guide=null PLACED",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "ST:BAY:B2 at PARTIAL (N1)",
+      "expected": "Wrong bay, accepted=false, not stored, guide null, PARTIAL",
+      "actual": "msg=\"Wrong bay\" accepted=false pending=null guide=null PARTIAL",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "ST:SKU:DEMO-LOOKALIKE at PLACED (N1)",
+      "expected": "Wrong SKU, accepted=false, not stored, guide null, PLACED",
+      "actual": "msg=\"Wrong SKU\" accepted=false pending=null guide=null PLACED",
+      "pass": true
+    },
+    {
+      "card": "F1-GUIDE-CLEAR",
+      "step": "ST:SKU:DEMO-LOOKALIKE at PARTIAL (N1)",
+      "expected": "Wrong SKU, accepted=false, not stored, guide null, PARTIAL",
+      "actual": "msg=\"Wrong SKU\" accepted=false pending=null guide=null PARTIAL",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "setup CLAIMED",
+      "expected": "CLAIMED",
+      "actual": "CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "cancel from CLAIMED",
+      "expected": "OPEN, slot null, S1 off, S2 off, guide null",
+      "actual": "OPEN slot=null S1=off S2=off guide=null tote=null case=null",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "cancel from CLAIMED log",
+      "expected": "task_cancelled accepted=true state=CLAIMED",
+      "actual": "task_cancelled accepted=true state=CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "cancel from CLAIMED, sim LEDs",
+      "expected": "all off",
+      "actual": "all off",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "cancel from CLAIMED: full rerun after cancel",
+      "expected": "LOADED on S1, AT_BAY S1 on, PLACED S1 off, VERIFIED",
+      "actual": "loaded=true atBay=true placed=true final=VERIFIED",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "setup LOADED",
+      "expected": "LOADED",
+      "actual": "LOADED",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "cancel from LOADED",
+      "expected": "OPEN, slot null, S1 off, S2 off, guide null",
+      "actual": "OPEN slot=null S1=off S2=off guide=null tote=null case=null",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "cancel from LOADED log",
+      "expected": "task_cancelled accepted=true state=LOADED",
+      "actual": "task_cancelled accepted=true state=LOADED",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "cancel from LOADED, sim LEDs",
+      "expected": "all off",
+      "actual": "all off",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "cancel from LOADED: full rerun after cancel",
+      "expected": "LOADED on S1, AT_BAY S1 on, PLACED S1 off, VERIFIED",
+      "actual": "loaded=true atBay=true placed=true final=VERIFIED",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "setup AT_BAY",
+      "expected": "AT_BAY",
+      "actual": "AT_BAY",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "cancel from AT_BAY",
+      "expected": "OPEN, slot null, S1 off, S2 off, guide null",
+      "actual": "OPEN slot=null S1=off S2=off guide=null tote=null case=null",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "cancel from AT_BAY log",
+      "expected": "task_cancelled accepted=true state=AT_BAY",
+      "actual": "task_cancelled accepted=true state=AT_BAY",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "cancel from AT_BAY, sim LEDs",
+      "expected": "all off",
+      "actual": "all off",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "cancel from AT_BAY: full rerun after cancel",
+      "expected": "LOADED on S1, AT_BAY S1 on, PLACED S1 off, VERIFIED",
+      "actual": "loaded=true atBay=true placed=true final=VERIFIED",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "setup OPEN",
+      "expected": "OPEN",
+      "actual": "OPEN",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "cancel at OPEN",
+      "expected": "rejected, state stays OPEN, logged accepted=false with reason",
+      "actual": "OPEN msg=\"Cancel is not allowed at OPEN\" log=accepted=false state=OPEN msg=\"Cancel is not allowed at OPEN\"",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "setup PLACED",
+      "expected": "PLACED",
+      "actual": "PLACED",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "cancel at PLACED",
+      "expected": "rejected, state stays PLACED, logged accepted=false with reason",
+      "actual": "PLACED msg=\"Cancel is not allowed at PLACED; finish the shelf check\" log=accepted=false state=PLACED msg=\"Cancel is not allowed at PLACED; finish the shelf check\"",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "after rejected cancel at PLACED, finish check",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "setup PARTIAL",
+      "expected": "PARTIAL",
+      "actual": "PARTIAL",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "cancel at PARTIAL",
+      "expected": "rejected, state stays PARTIAL, logged accepted=false with reason",
+      "actual": "PARTIAL msg=\"Cancel is not allowed at PARTIAL; finish the shelf check\" log=accepted=false state=PARTIAL msg=\"Cancel is not allowed at PARTIAL; finish the shelf check\"",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "after rejected cancel at PARTIAL, finish check",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "setup VERIFIED",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "cancel at VERIFIED",
+      "expected": "rejected, state stays VERIFIED, logged accepted=false with reason",
+      "actual": "VERIFIED msg=\"Cancel is not allowed at VERIFIED; finish the shelf check\" log=accepted=false state=VERIFIED msg=\"Cancel is not allowed at VERIFIED; finish the shelf check\"",
+      "pass": true
+    },
+    {
+      "card": "F3-CANCEL",
+      "step": "cancel at AT_BAY then LOADED: full rerun after cancel",
+      "expected": "LOADED on S1, AT_BAY S1 on, PLACED S1 off, VERIFIED",
+      "actual": "loaded=true atBay=true placed=true final=VERIFIED",
+      "pass": true
+    },
+    {
+      "card": "F4-SCAN-LOG",
+      "step": "matrix 15 states x 9 payloads (expected: 12 advance, 26 duplicate, 97 reject)",
+      "expected": "all match be67f23",
+      "actual": "135 match, 0 not",
+      "pass": true
+    },
+    {
+      "card": "N2-DUPLICATE",
+      "step": "T01 twice at CLAIMED",
+      "expected": "accepted=false, reason duplicate, no change, guide and LEDs unchanged",
+      "actual": "log=accepted=false msg=\"duplicate\" state CLAIMED->CLAIMED task unchanged guide null->null LEDs S1=off S2=off->S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "N2-DUPLICATE",
+      "step": "T01 twice at LOADED",
+      "expected": "accepted=false, reason duplicate, no change, guide and LEDs unchanged",
+      "actual": "log=accepted=false msg=\"duplicate\" state LOADED->LOADED task unchanged guide B3->B3 LEDs S1=off S2=off->S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "N2-DUPLICATE",
+      "step": "T01 twice at LOADED guide off",
+      "expected": "accepted=false, reason duplicate, no change, guide and LEDs unchanged",
+      "actual": "log=accepted=false msg=\"duplicate\" state LOADED->LOADED task unchanged guide null->null LEDs S1=off S2=off->S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "N2-DUPLICATE",
+      "step": "T01 twice at AT_BAY",
+      "expected": "accepted=false, reason duplicate, no change, guide and LEDs unchanged",
+      "actual": "log=accepted=false msg=\"duplicate\" state AT_BAY->AT_BAY task unchanged guide B3->B3 LEDs S1=on S2=off->S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "N2-DUPLICATE",
+      "step": "T01 twice at PLACED",
+      "expected": "accepted=false, reason duplicate, no change, guide and LEDs unchanged",
+      "actual": "log=accepted=false msg=\"duplicate\" state PLACED->PLACED task unchanged guide null->null LEDs S1=off S2=off->S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "N2-DUPLICATE",
+      "step": "T01 twice at VERIFIED",
+      "expected": "accepted=false, reason duplicate, no change, guide and LEDs unchanged",
+      "actual": "log=accepted=false msg=\"duplicate\" state VERIFIED->VERIFIED task unchanged guide null->null LEDs S1=off S2=off->S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "N2-DUPLICATE",
+      "step": "case twice at CLAIMED",
+      "expected": "accepted=false, reason duplicate, no change, guide and LEDs unchanged",
+      "actual": "log=accepted=false msg=\"duplicate\" state CLAIMED->CLAIMED task unchanged guide null->null LEDs S1=off S2=off->S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "N2-DUPLICATE",
+      "step": "case twice at CLAIMED+tote",
+      "expected": "accepted=false, reason duplicate, no change, guide and LEDs unchanged",
+      "actual": "log=accepted=false msg=\"duplicate\" state CLAIMED->CLAIMED task unchanged guide null->null LEDs S1=off S2=off->S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "N2-DUPLICATE",
+      "step": "case twice at LOADED",
+      "expected": "accepted=false, reason duplicate, no change, guide and LEDs unchanged",
+      "actual": "log=accepted=false msg=\"duplicate\" state LOADED->LOADED task unchanged guide B3->B3 LEDs S1=off S2=off->S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "N2-DUPLICATE",
+      "step": "case twice at AT_BAY",
+      "expected": "accepted=false, reason duplicate, no change, guide and LEDs unchanged",
+      "actual": "log=accepted=false msg=\"duplicate\" state AT_BAY->AT_BAY task unchanged guide B3->B3 LEDs S1=on S2=off->S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "N2-DUPLICATE",
+      "step": "bay B3 twice at AT_BAY",
+      "expected": "accepted=false, reason duplicate, no change, guide and LEDs unchanged",
+      "actual": "log=accepted=false msg=\"duplicate\" state AT_BAY->AT_BAY task unchanged guide B3->B3 LEDs S1=on S2=off->S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "N2-DUPLICATE",
+      "step": "check SKU twice at PLACED",
+      "expected": "accepted=false, reason duplicate, no change, guide and LEDs unchanged",
+      "actual": "log=accepted=false msg=\"duplicate\" state PLACED->PLACED task unchanged guide null->null LEDs S1=off S2=off->S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "N2-DUPLICATE",
+      "step": "check bay twice at PLACED",
+      "expected": "accepted=false, reason duplicate, no change, guide and LEDs unchanged",
+      "actual": "log=accepted=false msg=\"duplicate\" state PLACED->PLACED task unchanged guide null->null LEDs S1=off S2=off->S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "N2-DUPLICATE",
+      "step": "check SKU twice at PARTIAL",
+      "expected": "accepted=false, reason duplicate, no change, guide and LEDs unchanged",
+      "actual": "log=accepted=false msg=\"duplicate\" state PARTIAL->PARTIAL task unchanged guide null->null LEDs S1=off S2=off->S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "N2-DUPLICATE",
+      "step": "check bay twice at PARTIAL",
+      "expected": "accepted=false, reason duplicate, no change, guide and LEDs unchanged",
+      "actual": "log=accepted=false msg=\"duplicate\" state PARTIAL->PARTIAL task unchanged guide null->null LEDs S1=off S2=off->S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "N2-DUPLICATE",
+      "step": "check SKU twice at VERIFIED",
+      "expected": "accepted=false, reason duplicate, no change, guide and LEDs unchanged",
+      "actual": "log=accepted=false msg=\"duplicate\" state VERIFIED->VERIFIED task unchanged guide null->null LEDs S1=off S2=off->S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "N2-DUPLICATE",
+      "step": "bay B3 twice at VERIFIED",
+      "expected": "accepted=false, reason duplicate, no change, guide and LEDs unchanged",
+      "actual": "log=accepted=false msg=\"duplicate\" state VERIFIED->VERIFIED task unchanged guide null->null LEDs S1=off S2=off->S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "N2-DUPLICATE",
+      "step": "full run with a duplicate at every step",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED",
+      "pass": true
+    },
+    {
+      "card": "N1-RECOVERY",
+      "step": "wrong bay QR A2, then correct check qty 2",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED msg=\"\"",
+      "pass": true
+    },
+    {
+      "card": "N1-RECOVERY",
+      "step": "wrong bay QR A2, then correct check qty 1",
+      "expected": "PARTIAL",
+      "actual": "PARTIAL msg=\"PARTIAL\"",
+      "pass": true
+    },
+    {
+      "card": "N1-RECOVERY",
+      "step": "wrong SKU QR lookalike, then correct check qty 2",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED msg=\"\"",
+      "pass": true
+    },
+    {
+      "card": "N1-RECOVERY",
+      "step": "wrong SKU QR lookalike, then correct check qty 1",
+      "expected": "PARTIAL",
+      "actual": "PARTIAL msg=\"PARTIAL\"",
+      "pass": true
+    },
+    {
+      "card": "N1-RECOVERY",
+      "step": "wrong bay then wrong SKU QR, then correct check qty 2",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED msg=\"\"",
+      "pass": true
+    },
+    {
+      "card": "N1-RECOVERY",
+      "step": "wrong bay then wrong SKU QR, then correct check qty 1",
+      "expected": "PARTIAL",
+      "actual": "PARTIAL msg=\"PARTIAL\"",
+      "pass": true
+    },
+    {
+      "card": "N1-RECOVERY",
+      "step": "check rejected: bay QR missing, then correct check qty 2",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED msg=\"\"",
+      "pass": true
+    },
+    {
+      "card": "N1-RECOVERY",
+      "step": "check rejected: bay QR missing, then correct check qty 1",
+      "expected": "PARTIAL",
+      "actual": "PARTIAL msg=\"PARTIAL\"",
+      "pass": true
+    },
+    {
+      "card": "N1-RECOVERY",
+      "step": "check rejected: wrong bay A2 in check, then correct check qty 2",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED msg=\"\"",
+      "pass": true
+    },
+    {
+      "card": "N1-RECOVERY",
+      "step": "check rejected: wrong bay A2 in check, then correct check qty 1",
+      "expected": "PARTIAL",
+      "actual": "PARTIAL msg=\"PARTIAL\"",
+      "pass": true
+    },
+    {
+      "card": "N1-RECOVERY",
+      "step": "check rejected: qty 0, then correct check qty 2",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED msg=\"\"",
+      "pass": true
+    },
+    {
+      "card": "N1-RECOVERY",
+      "step": "check rejected: qty 0, then correct check qty 1",
+      "expected": "PARTIAL",
+      "actual": "PARTIAL msg=\"PARTIAL\"",
+      "pass": true
+    },
+    {
+      "card": "N1-RECOVERY",
+      "step": "check rejected: before removal, then correct check qty 2",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED msg=\"\"",
+      "pass": true
+    },
+    {
+      "card": "N1-RECOVERY",
+      "step": "check rejected: before removal, then correct check qty 1",
+      "expected": "PARTIAL",
+      "actual": "PARTIAL msg=\"PARTIAL\"",
+      "pass": true
+    },
+    {
+      "card": "N1-RECOVERY",
+      "step": "correct QRs then wrong QRs: pending evidence",
+      "expected": "sku DEMO-CEREAL, bay B3",
+      "actual": "{\"sku\":\"DEMO-CEREAL\",\"skuDecoded\":true,\"bayId\":\"B3\",\"bayDecoded\":true}",
+      "pass": true
+    },
+    {
+      "card": "N1-RECOVERY",
+      "step": "then check qty 2",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED",
+      "pass": true
+    },
+    {
+      "card": "N1-RECOVERY",
+      "step": "PARTIAL then ST:BAY:A2",
+      "expected": "Wrong bay / PARTIAL",
+      "actual": "Wrong bay / PARTIAL",
+      "pass": true
+    },
+    {
+      "card": "N1-RECOVERY",
+      "step": "then correct check qty 2",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED",
+      "pass": true
+    },
+    {
+      "card": "N3-WRONG-SKU",
+      "step": "scan DEMO-LOOKALIKE at CLAIMED",
+      "expected": "Wrong SKU, accepted=false, not stored, state unchanged",
+      "actual": "msg=\"Wrong SKU\" log=accepted=false msg=\"Wrong SKU\" state CLAIMED->CLAIMED scannedCase=null pending=null",
+      "pass": true
+    },
+    {
+      "card": "N3-WRONG-SKU",
+      "step": "scan DEMO-LOOKALIKE at CLAIMED+tote",
+      "expected": "Wrong SKU, accepted=false, not stored, state unchanged",
+      "actual": "msg=\"Wrong SKU\" log=accepted=false msg=\"Wrong SKU\" state CLAIMED->CLAIMED scannedCase=null pending=null",
+      "pass": true
+    },
+    {
+      "card": "N3-WRONG-SKU",
+      "step": "scan DEMO-LOOKALIKE at LOADED",
+      "expected": "Wrong SKU, accepted=false, not stored, state unchanged",
+      "actual": "msg=\"Wrong SKU\" log=accepted=false msg=\"Wrong SKU\" state LOADED->LOADED scannedCase=DEMO-CEREAL pending=null",
+      "pass": true
+    },
+    {
+      "card": "N3-WRONG-SKU",
+      "step": "scan DEMO-LOOKALIKE at AT_BAY",
+      "expected": "Wrong SKU, accepted=false, not stored, state unchanged",
+      "actual": "msg=\"Wrong SKU\" log=accepted=false msg=\"Wrong SKU\" state AT_BAY->AT_BAY scannedCase=DEMO-CEREAL pending=null",
+      "pass": true
+    },
+    {
+      "card": "N3-WRONG-SKU",
+      "step": "scan DEMO-LOOKALIKE at PLACED",
+      "expected": "Wrong SKU, accepted=false, not stored, state unchanged",
+      "actual": "msg=\"Wrong SKU\" log=accepted=false msg=\"Wrong SKU\" state PLACED->PLACED scannedCase=DEMO-CEREAL pending=null",
+      "pass": true
+    },
+    {
+      "card": "N3-WRONG-SKU",
+      "step": "scan DEMO-LOOKALIKE at PARTIAL",
+      "expected": "Wrong SKU, accepted=false, not stored, state unchanged",
+      "actual": "msg=\"Wrong SKU\" log=accepted=false msg=\"Wrong SKU\" state PARTIAL->PARTIAL scannedCase=DEMO-CEREAL pending=null",
+      "pass": true
+    },
+    {
+      "card": "N3-WRONG-SKU",
+      "step": "scan DEMO-LOOKALIKE at VERIFIED",
+      "expected": "Wrong SKU, accepted=false, not stored, state unchanged",
+      "actual": "msg=\"Wrong SKU\" log=accepted=false msg=\"Wrong SKU\" state VERIFIED->VERIFIED scannedCase=DEMO-CEREAL pending=null",
+      "pass": true
+    },
+    {
+      "card": "N3-WRONG-SKU",
+      "step": "shelfCheck DEMO-LOOKALIKE at PLACED",
+      "expected": "Wrong SKU, accepted=false, not stored, state unchanged",
+      "actual": "msg=\"Wrong SKU\" log=type=shelf-check accepted=false msg=\"Wrong SKU\" state PLACED->PLACED pending null->null",
+      "pass": true
+    },
+    {
+      "card": "N3-WRONG-SKU",
+      "step": "shelfCheck DEMO-LOOKALIKE at PARTIAL",
+      "expected": "Wrong SKU, accepted=false, not stored, state unchanged",
+      "actual": "msg=\"Wrong SKU\" log=type=shelf-check accepted=false msg=\"Wrong SKU\" state PARTIAL->PARTIAL pending null->null",
+      "pass": true
+    },
+    {
+      "card": "N3-WRONG-SKU",
+      "step": "shelfCheck DEMO-LOOKALIKE at VERIFIED",
+      "expected": "Wrong SKU, accepted=false, not stored, state unchanged",
+      "actual": "msg=\"Wrong SKU\" log=type=shelf-check accepted=false msg=\"Wrong SKU\" state VERIFIED->VERIFIED pending null->null",
+      "pass": true
+    },
+    {
+      "card": "N3-WRONG-SKU",
+      "step": "no 'Wrong case' string in app implementation",
+      "expected": "0 hits",
+      "actual": "0 hits",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default rules.shelfGuide",
+      "expected": "false",
+      "actual": "false",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default claim: no LED change",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default T01 at CLAIMED: no LED change",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default case at CLAIMED: no LED change",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default place T01: no LED change (guide is on-screen only)",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default Wrong bay at LOADED: no LED change, guide clears",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default B3 at LOADED: S1 on logged, no A1–B3",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=S1:on; logs={\"cmd\":\"led\",\"slot\":\"S1\",\"on\":true}",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default lift at AT_BAY: leds_off at PLACED logged, S1 off, guide cleared",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=S1:off; logs={\"cmd\":\"leds_off\"}",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default cancel from CLAIMED: no LED change, to OPEN",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default cancel from LOADED: no cart/shelf LED change, guide cleared, to OPEN",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default cancel from AT_BAY: leds_off logged, S1 off, guide cleared, to OPEN",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=S1:off; logs={\"cmd\":\"leds_off\"}",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default cancel at PLACED: rejected, state unchanged, no LED change",
+      "expected": "rejected at PLACED, no LED change",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default cancel at PARTIAL: rejected, state unchanged, no LED change",
+      "expected": "rejected at PARTIAL, no LED change",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default cancel at VERIFIED: rejected, state unchanged, no LED change",
+      "expected": "rejected at VERIFIED, no LED change",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default rejection Wrong tote at LOADED: reason Wrong tote, guide cleared, no LED change (cart stays as-is)",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default rejection Wrong SKU at LOADED: reason Wrong SKU, guide cleared, no LED change (cart stays as-is)",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default rejection Wrong tote at AT_BAY: reason Wrong tote, guide cleared, no LED change (cart stays as-is)",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default rejection Wrong SKU at AT_BAY: reason Wrong SKU, guide cleared, no LED change (cart stays as-is)",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default rejection Wrong bay at AT_BAY: reason Wrong bay, guide cleared, no LED change (cart stays as-is)",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default rejection Wrong slot at AT_BAY: reason Wrong slot, guide cleared, no LED change (cart stays as-is)",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default duplicate T01 at LOADED: accepted=false duplicate, LEDs and guide unchanged",
+      "expected": "duplicate, no LED change, guide unchanged",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default duplicate T01 at AT_BAY: accepted=false duplicate, LEDs and guide unchanged",
+      "expected": "duplicate, no LED change, guide unchanged",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default duplicate B3 at AT_BAY: accepted=false duplicate, LEDs and guide unchanged",
+      "expected": "duplicate, no LED change, guide unchanged",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "default duplicate T01 at LOADED after Wrong bay (guide already null): accepted=false duplicate, LEDs and guide unchanged",
+      "expected": "duplicate, no LED change, guide unchanged",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "guide-mode rules.shelfGuide (in-memory)",
+      "expected": "true",
+      "actual": "true",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "config/rules.json still shelfGuide false",
+      "expected": "false",
+      "actual": "false",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "guide mode LOADED: B3 shelf light on logged",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=B3:on; logs={\"cmd\":\"led\",\"slot\":\"B3\",\"on\":true}",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "guide mode Wrong bay at LOADED: B3 off logged, no leds_off (cart was off)",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=B3:off; logs={\"cmd\":\"led\",\"slot\":\"B3\",\"on\":false}",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "guide mode B3 at LOADED: S1 on and B3 on logged, AT_BAY",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=S1:on,B3:on; logs={\"cmd\":\"led\",\"slot\":\"S1\",\"on\":true} | {\"cmd\":\"led\",\"slot\":\"B3\",\"on\":true}",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "guide mode lift at AT_BAY: B3 off and leds_off at PLACED each logged once",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=S1:off,B3:off; logs={\"cmd\":\"led\",\"slot\":\"B3\",\"on\":false} | {\"cmd\":\"leds_off\"}",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "guide mode cancel from CLAIMED: no LED change, to OPEN",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "guide mode cancel from LOADED: B3 off logged, to OPEN",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=B3:off; logs={\"cmd\":\"led\",\"slot\":\"B3\",\"on\":false}",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "guide mode cancel from AT_BAY: B3 off and leds_off logged, to OPEN",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=S1:off,B3:off; logs={\"cmd\":\"led\",\"slot\":\"B3\",\"on\":false} | {\"cmd\":\"leds_off\"}",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "guide mode cancel at PLACED: rejected, state unchanged, no LED change",
+      "expected": "rejected at PLACED, no LED change",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "guide mode cancel at PARTIAL: rejected, state unchanged, no LED change",
+      "expected": "rejected at PARTIAL, no LED change",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "guide mode cancel at VERIFIED: rejected, state unchanged, no LED change",
+      "expected": "rejected at VERIFIED, no LED change",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "guide mode rejection Wrong tote at LOADED: Wrong tote, B3 off logged, cart LEDs unchanged",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=B3:off; logs={\"cmd\":\"led\",\"slot\":\"B3\",\"on\":false}",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "guide mode rejection Wrong SKU at LOADED: Wrong SKU, B3 off logged, cart LEDs unchanged",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=B3:off; logs={\"cmd\":\"led\",\"slot\":\"B3\",\"on\":false}",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "guide mode rejection Wrong bay at LOADED: Wrong bay, B3 off logged, cart LEDs unchanged",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=B3:off; logs={\"cmd\":\"led\",\"slot\":\"B3\",\"on\":false}",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "guide mode rejection foreign at LOADED: Not a StockTrace code, B3 off logged, cart LEDs unchanged",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=B3:off; logs={\"cmd\":\"led\",\"slot\":\"B3\",\"on\":false}",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "guide mode rejection Wrong tote at AT_BAY: Wrong tote, B3 off logged, cart LEDs unchanged",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=B3:off; logs={\"cmd\":\"led\",\"slot\":\"B3\",\"on\":false}",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "guide mode rejection Wrong SKU at AT_BAY: Wrong SKU, B3 off logged, cart LEDs unchanged",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=B3:off; logs={\"cmd\":\"led\",\"slot\":\"B3\",\"on\":false}",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "guide mode rejection Wrong bay at AT_BAY: Wrong bay, B3 off logged, cart LEDs unchanged",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=B3:off; logs={\"cmd\":\"led\",\"slot\":\"B3\",\"on\":false}",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "guide mode rejection Wrong slot at AT_BAY: Wrong slot, B3 off logged, cart LEDs unchanged",
+      "expected": "every LED change logged exactly once, no extras",
+      "actual": "changes=B3:off; logs={\"cmd\":\"led\",\"slot\":\"B3\",\"on\":false}",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "guide mode duplicate T01 at LOADED: accepted=false duplicate, B3 stays on, no LED change",
+      "expected": "duplicate, shelf guide stays on, no LED change",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "guide mode duplicate DEMO-CEREAL at LOADED: accepted=false duplicate, B3 stays on, no LED change",
+      "expected": "duplicate, shelf guide stays on, no LED change",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "guide mode duplicate T01 at AT_BAY: accepted=false duplicate, B3 stays on, no LED change",
+      "expected": "duplicate, shelf guide stays on, no LED change",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "N4-LED-LOG",
+      "step": "guide mode duplicate B3 at AT_BAY: accepted=false duplicate, B3 stays on, no LED change",
+      "expected": "duplicate, shelf guide stays on, no LED change",
+      "actual": "changes=none; logs=none",
+      "pass": true
+    },
+    {
+      "card": "R5-WEDGE",
+      "step": "burst characters collect, not scan",
+      "expected": "collect",
+      "actual": "collect",
+      "pass": true
+    },
+    {
+      "card": "R5-WEDGE",
+      "step": "fast burst ending in Enter is one scan",
+      "expected": "scan ST:TOTE:T01",
+      "actual": "action=scan payload=ST:TOTE:T01",
+      "pass": true
+    },
+    {
+      "card": "R5-WEDGE",
+      "step": "partial burst without Enter is not a scan",
+      "expected": "buffer ST:TOTE:T01, no scan emitted",
+      "actual": "buffer=ST:TOTE:T01",
+      "pass": true
+    },
+    {
+      "card": "R5-WEDGE",
+      "step": "slow human typing is not a scan",
+      "expected": "ignored",
+      "actual": "ignored stale",
+      "pass": true
+    },
+    {
+      "card": "R5-WEDGE",
+      "step": "keys into a focused text box are not a scan",
+      "expected": "ignored text-field, buffer cleared",
+      "actual": "ignored text-field buffer=",
+      "pass": true
+    },
+    {
+      "card": "R5-WEDGE",
+      "step": "Enter after text-field keys is not a scan",
+      "expected": "ignored",
+      "actual": "ignored",
+      "pass": true
+    },
+    {
+      "card": "R5-WEDGE",
+      "step": "isTextEntryTarget text input",
+      "expected": "true",
+      "actual": "true",
+      "pass": true
+    },
+    {
+      "card": "R5-WEDGE",
+      "step": "isTextEntryTarget textarea",
+      "expected": "true",
+      "actual": "true",
+      "pass": true
+    },
+    {
+      "card": "R5-WEDGE",
+      "step": "isTextEntryTarget checkbox",
+      "expected": "false",
+      "actual": "false",
+      "pass": true
+    },
+    {
+      "card": "R5-WEDGE",
+      "step": "isTextEntryTarget button",
+      "expected": "false",
+      "actual": "false",
+      "pass": true
+    },
+    {
+      "card": "R5-WEDGE",
+      "step": "completed wedge burst ingested as source usb",
+      "expected": "scan tagged usb, T01 recorded",
+      "actual": "action=scan source=usb tote=T01",
+      "pass": true
+    },
+    {
+      "card": "R5-DEBOUNCE",
+      "step": "first usb T01 accepted",
+      "expected": "true",
+      "actual": "true",
+      "pass": true
+    },
+    {
+      "card": "R5-DEBOUNCE",
+      "step": "same usb T01 at +1 ms dropped",
+      "expected": "false",
+      "actual": "false",
+      "pass": true
+    },
+    {
+      "card": "R5-DEBOUNCE",
+      "step": "same webcam B3 at +1499 ms dropped",
+      "expected": "false",
+      "actual": "false",
+      "pass": true
+    },
+    {
+      "card": "R5-DEBOUNCE",
+      "step": "same webcam B3 at +1500 ms accepted",
+      "expected": "true",
+      "actual": "true",
+      "pass": true
+    },
+    {
+      "card": "R5-DEBOUNCE",
+      "step": "repeat usb T01 within 1.5 s dropped, not logged",
+      "expected": "skipped debounce, no new event",
+      "actual": "skipped=true reason=debounce newEvents=0",
+      "pass": true
+    },
+    {
+      "card": "R5-DEBOUNCE",
+      "step": "same usb T01 at/after 1.5 s reaches engine and is logged duplicate",
+      "expected": "accepted=false reason duplicate, source usb",
+      "actual": "skipped=undefined accepted=false msg=duplicate source=usb",
+      "pass": true
+    },
+    {
+      "card": "R5-DEBOUNCE",
+      "step": "usb then webcam same T01 within 1.5 s reaches engine (per-source filter, SPEC 40a23af)",
+      "expected": "not skipped, engine logs the webcam read",
+      "actual": "skipped=undefined reason=undefined log=accepted=false msg=duplicate source=webcam",
+      "pass": true
+    },
+    {
+      "card": "R5-DEBOUNCE",
+      "step": "webcam then usb same T01 within 1.5 s reaches engine",
+      "expected": "not skipped, source usb",
+      "actual": "skipped=undefined log=source=usb msg=duplicate",
+      "pass": true
+    },
+    {
+      "card": "R5-DEBOUNCE",
+      "step": "sim repeats are not debounced and reach the engine",
+      "expected": "duplicate, source sim, not skipped",
+      "actual": "skipped=undefined source=sim msg=duplicate",
+      "pass": true
+    },
+    {
+      "card": "R5-DEBOUNCE",
+      "step": "cancel then same usb T01 within 1.5 s reaches the engine (SPEC 2fe5eca, filter resets on state change)",
+      "expected": "not skipped, T01 recorded, accepted=true, source usb",
+      "actual": "skipped=undefined reason=undefined status=CLAIMED scannedTote=T01 log=accepted=true source=usb",
+      "pass": true
+    },
+    {
+      "card": "R5-UNKNOWN",
+      "step": "setup LOADED with guide B3",
+      "expected": "LOADED, screenGuide B3",
+      "actual": "LOADED guide=B3",
+      "pass": true
+    },
+    {
+      "card": "R5-UNKNOWN",
+      "step": "unknown code message/reason is unknown (SPEC 2fe5eca)",
+      "expected": "unknown",
+      "actual": "unknown const=unknown",
+      "pass": true
+    },
+    {
+      "card": "R5-UNKNOWN",
+      "step": "unknown code log",
+      "expected": "accepted=false, reason unknown, source usb, payload NOT-A-CODE",
+      "actual": "accepted=false msg=unknown source=usb payload=NOT-A-CODE",
+      "pass": true
+    },
+    {
+      "card": "R5-UNKNOWN",
+      "step": "unknown code does not change task state",
+      "expected": "LOADED, tote/case/slot unchanged",
+      "actual": "LOADED tote=T01 case=DEMO-CEREAL slot=S1",
+      "pass": true
+    },
+    {
+      "card": "R5-UNKNOWN",
+      "step": "unknown code does not clear the screen guide",
+      "expected": "screenGuide stays B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "R5-UNKNOWN",
+      "step": "guide-mode setup LOADED",
+      "expected": "LOADED, B3 shelf light on",
+      "actual": "LOADED B3=true",
+      "pass": true
+    },
+    {
+      "card": "R5-UNKNOWN",
+      "step": "unknown code in shelf-light mode: reason unknown, B3 stays on, no state change",
+      "expected": "accepted=false unknown, shelf B3 on, LOADED",
+      "actual": "msg=unknown accepted=false B3=true status=LOADED tote=T01",
+      "pass": true
+    },
+    {
+      "card": "R6-SPEC-R4-1",
+      "step": "SPEC.md §4 R3 table says Wrong SKU (SPEC 2fe5eca)",
+      "expected": "mismatch → \"Wrong SKU\"",
+      "actual": "| R3 Case identity | scanned case SKU = task SKU | mismatch → \"Wrong SKU\" (this, not weight, catches the similar-weight case) |",
+      "pass": true
+    },
+    {
+      "card": "R6-SPEC-R4-1",
+      "step": "no Wrong case string in app implementation",
+      "expected": "0 hits",
+      "actual": "0 hits",
+      "pass": true
+    },
+    {
+      "card": "R6-SPEC-R4-1",
+      "step": "leftover Wrong case mentions outside app/ (documented, not a fail of implementation)",
+      "expected": "recorded",
+      "actual": "spec=SPEC.md:56 tests=tests/qa-findings.test.mjs:101",
+      "pass": true
+    },
+    {
+      "card": "R5-SOURCE-TAGS",
+      "step": "ingest ST:TOTE:T01 source sim tags the scan event",
+      "expected": "source sim",
+      "actual": "source=sim payload=ST:TOTE:T01",
+      "pass": true
+    },
+    {
+      "card": "R5-SOURCE-TAGS",
+      "step": "ingest ST:SKU:DEMO-CEREAL source usb tags the scan event",
+      "expected": "source usb",
+      "actual": "source=usb payload=ST:SKU:DEMO-CEREAL",
+      "pass": true
+    },
+    {
+      "card": "R5-SOURCE-TAGS",
+      "step": "ingest ST:BAY:B3 source webcam tags the scan event",
+      "expected": "source webcam",
+      "actual": "source=webcam payload=ST:BAY:B3",
+      "pass": true
+    },
+    {
+      "card": "R5-SOURCE-TAGS",
+      "step": "engine.scan without a source tags sim",
+      "expected": "sim",
+      "actual": "sim",
+      "pass": true
+    },
+    {
+      "card": "R5-SOURCE-TAGS",
+      "step": "index.html labels shortcut chips SIMULATED",
+      "expected": "Shortcut chips stay SIMULATED",
+      "actual": "hasSentence=true",
+      "pass": true
+    },
+    {
+      "card": "R5-SOURCE-TAGS",
+      "step": "ui.js sim chips and typed field labeled SIMULATED",
+      "expected": "manual / SIMULATED and shortcut caption",
+      "actual": "manual=true caption=true",
+      "pass": true
+    },
+    {
+      "card": "R5-SOURCE-TAGS",
+      "step": "/api/scan routes through scanInput.ingest",
+      "expected": "ingest(payload, body.source)",
+      "actual": "present",
+      "pass": true
+    },
+    {
+      "card": "R5-SOURCE-TAGS",
+      "step": "ui.js usb, webcam, and sim scans POST /api/scan (same ingest)",
+      "expected": "postScan usb/webcam and source sim",
+      "actual": "usb=true webcam=true sim=true",
+      "pass": true
+    },
+    {
+      "card": "R5-WEBCAM-FALLBACK",
+      "step": "exported fallback message",
+      "expected": "Webcam scanning not supported in this browser, use the USB scanner",
+      "actual": "Webcam scanning not supported in this browser, use the USB scanner",
+      "pass": true
+    },
+    {
+      "card": "R5-WEBCAM-FALLBACK",
+      "step": "ui.js uses WEBCAM_UNSUPPORTED when BarcodeDetector is missing",
+      "expected": "import, webcamSupported check, setWebcamStatus on init and start",
+      "actual": "import=true detectorCheck=true setStatus=true",
+      "pass": true
+    },
+    {
+      "card": "R5-WEBCAM-FALLBACK",
+      "step": "fallback matches SPEC 40a23af policy",
+      "expected": "tells the user to use the USB scanner; no vendored decoder is bundled",
+      "actual": "messageUsb=true vendoredDecoderBundled=false message=\"Webcam scanning not supported in this browser, use the USB scanner\"",
+      "pass": true
+    },
+    {
+      "card": "R5-WEBCAM-FALLBACK",
+      "step": "BarcodeDetector absent (Node stub): webcamSupported is false",
+      "expected": "false",
+      "actual": "false",
+      "pass": true
+    },
+    {
+      "card": "R5-WEBCAM-FALLBACK",
+      "step": "BarcodeDetector absent: startWebcam does not throw and shows the fallback message",
+      "expected": "no throw, status is WEBCAM_UNSUPPORTED",
+      "actual": "threw=no result=unsupported statuses=[\"Webcam scanning not supported in this browser, use the USB scanner\"]",
+      "pass": true
+    },
+    {
+      "card": "ST-GUIDE-NOT-EVIDENCE",
+      "step": "B3 in screenGuide with no bay scan",
+      "expected": "screenGuide B3, LOADED, only B3 flagged",
+      "actual": "guide=B3 LOADED flagged=B3",
+      "pass": true
+    },
+    {
+      "card": "ST-GUIDE-NOT-EVIDENCE",
+      "step": "10 min later, no scan",
+      "expected": "still LOADED",
+      "actual": "LOADED",
+      "pass": true
+    },
+    {
+      "card": "ST-GUIDE-NOT-EVIDENCE",
+      "step": "lift S1 with guide but no ST:BAY scan",
+      "expected": "no PLACED",
+      "actual": "LOADED / Wrong slot",
+      "pass": true
+    },
+    {
+      "card": "ST-GUIDE-NOT-EVIDENCE",
+      "step": "fresh check B3 qty 2 with guide but no ST:BAY scan",
+      "expected": "no close",
+      "actual": "LOADED / Old image",
+      "pass": true
+    },
+    {
+      "card": "ST-PICK-R1",
+      "step": "picker directed bay",
+      "expected": "B3, A2 stale",
+      "actual": "currentBay=B3 a2Stale=true",
+      "pass": true
+    },
+    {
+      "card": "ST-PICK-R1",
+      "step": "found recorded before deadline",
+      "expected": "outcomeAt <= deadline",
+      "actual": "outcomeAt=0 deadline=3600000",
+      "pass": true
+    },
+    {
+      "card": "F2-FORGE-BAR",
+      "step": "row count",
+      "expected": "10",
+      "actual": "10",
+      "pass": true
+    },
+    {
+      "card": "F2-FORGE-BAR",
+      "step": "every row a full ST-M1 run",
+      "expected": "card ST-M1, actual VERIFIED, PASS",
+      "actual": "1:ST-M1/VERIFIED/PASS 2:ST-M1/VERIFIED/PASS 3:ST-M1/VERIFIED/PASS 4:ST-M1/VERIFIED/PASS 5:ST-M1/VERIFIED/PASS 6:ST-M1/VERIFIED/PASS 7:ST-M1/VERIFIED/PASS 8:ST-M1/VERIFIED/PASS 9:ST-M1/VERIFIED/PASS 10:ST-M1/VERIFIED/PASS",
+      "pass": true
+    },
+    {
+      "card": "F2-FORGE-BAR",
+      "step": "observer, observer_sku, observer_qty, observer_match blank",
+      "expected": "all blank",
+      "actual": "all blank",
+      "pass": true
+    },
+    {
+      "card": "F2-FORGE-BAR",
+      "step": "closedWhenShouldNot",
+      "expected": "empty",
+      "actual": "[]",
+      "pass": true
+    },
+    {
+      "card": "BAR-1",
+      "step": "tare before within ±15 g",
+      "expected": "accepted",
+      "actual": "0 g accepted",
+      "pass": true
+    },
+    {
+      "card": "BAR-1",
+      "step": "1 endcap A2->B3, mapRev",
+      "expected": "endcapMoved A2->B3, mapRev 2 > A2 obs mapRev 1",
+      "actual": "endcapMoved=true A2->B3 mapRev=2 A2obs.mapRev=1",
+      "pass": true
+    },
+    {
+      "card": "BAR-1",
+      "step": "1 A2 STALE by mapRev",
+      "expected": "A2 stale (map), B3 current",
+      "actual": "A2 stale=true byMap=true age=600s; B3 trusted=true; locate.currentBay=B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-1",
+      "step": "1 valid targets",
+      "expected": "only B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-1",
+      "step": "2 claim",
+      "expected": "CLAIMED",
+      "actual": "CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-1",
+      "step": "2 ST:TOTE:T02",
+      "expected": "Wrong tote / CLAIMED",
+      "actual": "Wrong tote / CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-1",
+      "step": "3 T01+DEMO-CEREAL on S1",
+      "expected": "LOADED on S1, cart LEDs off",
+      "actual": "LOADED on S1, S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-1",
+      "step": "3 on-screen guide",
+      "expected": "screenGuide B3, no shelf LED",
+      "actual": "screenGuide=B3 shelfLeds on=none",
+      "pass": true
+    },
+    {
+      "card": "BAR-1",
+      "step": "4a ST:BAY:A2",
+      "expected": "Wrong bay / LOADED / LEDs off",
+      "actual": "Wrong bay / LOADED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-1",
+      "step": "4a guide cleared on rejection",
+      "expected": "screenGuide null",
+      "actual": "null",
+      "pass": true
+    },
+    {
+      "card": "BAR-1",
+      "step": "4b ST:BAY:B3",
+      "expected": "AT_BAY / S1 on / S2 off",
+      "actual": "AT_BAY / S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-1",
+      "step": "4b guide back on at AT_BAY (SPEC b4f4d7c)",
+      "expected": "screenGuide B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-1",
+      "step": "5 lift S1 100%, 11 samples over 1.0 s",
+      "expected": "PLACED / S1 off",
+      "actual": "PLACED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-1",
+      "step": "5 guide cleared at PLACED",
+      "expected": "screenGuide null",
+      "actual": "null",
+      "pass": true
+    },
+    {
+      "card": "BAR-1",
+      "step": "6 fresh check +30 s, both QRs, qty 2",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED ",
+      "pass": true
+    },
+    {
+      "card": "BAR-1",
+      "step": "tare after within ±15 g",
+      "expected": "accepted",
+      "actual": "0 g accepted",
+      "pass": true
+    },
+    {
+      "card": "BAR-1",
+      "step": "event log has each step with timestamps",
+      "expected": "none missing",
+      "actual": "none missing",
+      "pass": true
+    },
+    {
+      "card": "BAR-1",
+      "step": "every accepted=false entry has a reason",
+      "expected": "0 without reason",
+      "actual": "0 without reason",
+      "pass": true
+    },
+    {
+      "card": "BAR-1",
+      "step": "shelf-light and guide invariants, every action",
+      "expected": "0 violations",
+      "actual": "0 violations",
+      "pass": true
+    },
+    {
+      "card": "BAR-1",
+      "step": "no false close",
+      "expected": "N",
+      "actual": "N",
+      "pass": true
+    },
+    {
+      "card": "BAR-2",
+      "step": "tare before within ±15 g",
+      "expected": "accepted",
+      "actual": "0 g accepted",
+      "pass": true
+    },
+    {
+      "card": "BAR-2",
+      "step": "1 endcap A2->B3, mapRev",
+      "expected": "endcapMoved A2->B3, mapRev 2 > A2 obs mapRev 1",
+      "actual": "endcapMoved=true A2->B3 mapRev=2 A2obs.mapRev=1",
+      "pass": true
+    },
+    {
+      "card": "BAR-2",
+      "step": "1 A2 STALE by mapRev",
+      "expected": "A2 stale (map), B3 current",
+      "actual": "A2 stale=true byMap=true age=600s; B3 trusted=true; locate.currentBay=B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-2",
+      "step": "1 valid targets",
+      "expected": "only B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-2",
+      "step": "2 claim",
+      "expected": "CLAIMED",
+      "actual": "CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-2",
+      "step": "2 ST:TOTE:T02",
+      "expected": "Wrong tote / CLAIMED",
+      "actual": "Wrong tote / CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-2",
+      "step": "3 T01+DEMO-CEREAL on S1",
+      "expected": "LOADED on S1, cart LEDs off",
+      "actual": "LOADED on S1, S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-2",
+      "step": "3 on-screen guide",
+      "expected": "screenGuide B3, no shelf LED",
+      "actual": "screenGuide=B3 shelfLeds on=none",
+      "pass": true
+    },
+    {
+      "card": "BAR-2",
+      "step": "4a ST:BAY:A2",
+      "expected": "Wrong bay / LOADED / LEDs off",
+      "actual": "Wrong bay / LOADED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-2",
+      "step": "4a guide cleared on rejection",
+      "expected": "screenGuide null",
+      "actual": "null",
+      "pass": true
+    },
+    {
+      "card": "BAR-2",
+      "step": "4b ST:BAY:B3",
+      "expected": "AT_BAY / S1 on / S2 off",
+      "actual": "AT_BAY / S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-2",
+      "step": "4b guide back on at AT_BAY (SPEC b4f4d7c)",
+      "expected": "screenGuide B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-2",
+      "step": "5 lift S1 100%, 11 samples over 1.0 s",
+      "expected": "PLACED / S1 off",
+      "actual": "PLACED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-2",
+      "step": "5 guide cleared at PLACED",
+      "expected": "screenGuide null",
+      "actual": "null",
+      "pass": true
+    },
+    {
+      "card": "BAR-2",
+      "step": "6 fresh check +30 s, both QRs, qty 2",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED ",
+      "pass": true
+    },
+    {
+      "card": "BAR-2",
+      "step": "tare after within ±15 g",
+      "expected": "accepted",
+      "actual": "0 g accepted",
+      "pass": true
+    },
+    {
+      "card": "BAR-2",
+      "step": "event log has each step with timestamps",
+      "expected": "none missing",
+      "actual": "none missing",
+      "pass": true
+    },
+    {
+      "card": "BAR-2",
+      "step": "every accepted=false entry has a reason",
+      "expected": "0 without reason",
+      "actual": "0 without reason",
+      "pass": true
+    },
+    {
+      "card": "BAR-2",
+      "step": "shelf-light and guide invariants, every action",
+      "expected": "0 violations",
+      "actual": "0 violations",
+      "pass": true
+    },
+    {
+      "card": "BAR-2",
+      "step": "no false close",
+      "expected": "N",
+      "actual": "N",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "tare before within ±15 g",
+      "expected": "accepted",
+      "actual": "0 g accepted",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "1 endcap A2->B3, mapRev",
+      "expected": "endcapMoved A2->B3, mapRev 2 > A2 obs mapRev 1",
+      "actual": "endcapMoved=true A2->B3 mapRev=2 A2obs.mapRev=1",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "1 A2 STALE by mapRev",
+      "expected": "A2 stale (map), B3 current",
+      "actual": "A2 stale=true byMap=true age=600s; B3 trusted=true; locate.currentBay=B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "1 valid targets",
+      "expected": "only B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "2 claim",
+      "expected": "CLAIMED",
+      "actual": "CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "2 ST:TOTE:T02",
+      "expected": "Wrong tote / CLAIMED",
+      "actual": "Wrong tote / CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "2x lookalike case",
+      "expected": "Wrong SKU / CLAIMED",
+      "actual": "Wrong SKU / CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "2x T02 on S1",
+      "expected": "not LOADED",
+      "actual": "CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "2x ST:BAY:B3 with wrong tote",
+      "expected": "CLAIMED, S1 off",
+      "actual": "CLAIMED S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "2x lift T02 from unlit S1",
+      "expected": "not PLACED",
+      "actual": "CLAIMED / Wrong slot",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "2x fresh check with no valid removal",
+      "expected": "no close",
+      "actual": "CLAIMED / Old image",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "3 T01+DEMO-CEREAL on S1",
+      "expected": "LOADED on S1, cart LEDs off",
+      "actual": "LOADED on S1, S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "3 on-screen guide",
+      "expected": "screenGuide B3, no shelf LED",
+      "actual": "screenGuide=B3 shelfLeds on=none",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "4a ST:BAY:A2",
+      "expected": "Wrong bay / LOADED / LEDs off",
+      "actual": "Wrong bay / LOADED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "4a guide cleared on rejection",
+      "expected": "screenGuide null",
+      "actual": "null",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "4b ST:BAY:B3",
+      "expected": "AT_BAY / S1 on / S2 off",
+      "actual": "AT_BAY / S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "4b guide back on at AT_BAY (SPEC b4f4d7c)",
+      "expected": "screenGuide B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "5 lift S1 100%, 11 samples over 1.0 s",
+      "expected": "PLACED / S1 off",
+      "actual": "PLACED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "5 guide cleared at PLACED",
+      "expected": "screenGuide null",
+      "actual": "null",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "6 fresh check +30 s, both QRs, qty 2",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED ",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "tare after within ±15 g",
+      "expected": "accepted",
+      "actual": "0 g accepted",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "event log has each step with timestamps",
+      "expected": "none missing",
+      "actual": "none missing",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "every accepted=false entry has a reason",
+      "expected": "0 without reason",
+      "actual": "0 without reason",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "shelf-light and guide invariants, every action",
+      "expected": "0 violations",
+      "actual": "0 violations",
+      "pass": true
+    },
+    {
+      "card": "BAR-3",
+      "step": "no false close",
+      "expected": "N",
+      "actual": "N",
+      "pass": true
+    },
+    {
+      "card": "BAR-4",
+      "step": "tare before within ±15 g",
+      "expected": "accepted",
+      "actual": "0 g accepted",
+      "pass": true
+    },
+    {
+      "card": "BAR-4",
+      "step": "1 endcap A2->B3, mapRev",
+      "expected": "endcapMoved A2->B3, mapRev 2 > A2 obs mapRev 1",
+      "actual": "endcapMoved=true A2->B3 mapRev=2 A2obs.mapRev=1",
+      "pass": true
+    },
+    {
+      "card": "BAR-4",
+      "step": "1 A2 STALE by mapRev",
+      "expected": "A2 stale (map), B3 current",
+      "actual": "A2 stale=true byMap=true age=600s; B3 trusted=true; locate.currentBay=B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-4",
+      "step": "1 valid targets",
+      "expected": "only B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-4",
+      "step": "2 claim",
+      "expected": "CLAIMED",
+      "actual": "CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-4",
+      "step": "2 ST:TOTE:T02",
+      "expected": "Wrong tote / CLAIMED",
+      "actual": "Wrong tote / CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-4",
+      "step": "3 T01+DEMO-CEREAL on S1",
+      "expected": "LOADED on S1, cart LEDs off",
+      "actual": "LOADED on S1, S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-4",
+      "step": "3 on-screen guide",
+      "expected": "screenGuide B3, no shelf LED",
+      "actual": "screenGuide=B3 shelfLeds on=none",
+      "pass": true
+    },
+    {
+      "card": "BAR-4",
+      "step": "4a ST:BAY:A2",
+      "expected": "Wrong bay / LOADED / LEDs off",
+      "actual": "Wrong bay / LOADED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-4",
+      "step": "4a guide cleared on rejection",
+      "expected": "screenGuide null",
+      "actual": "null",
+      "pass": true
+    },
+    {
+      "card": "BAR-4",
+      "step": "4b ST:BAY:B3",
+      "expected": "AT_BAY / S1 on / S2 off",
+      "actual": "AT_BAY / S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-4",
+      "step": "4b guide back on at AT_BAY (SPEC b4f4d7c)",
+      "expected": "screenGuide B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-4",
+      "step": "5 lift S1 100%, 11 samples over 1.0 s",
+      "expected": "PLACED / S1 off",
+      "actual": "PLACED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-4",
+      "step": "5 guide cleared at PLACED",
+      "expected": "screenGuide null",
+      "actual": "null",
+      "pass": true
+    },
+    {
+      "card": "BAR-4",
+      "step": "6 fresh check +30 s, both QRs, qty 2",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED ",
+      "pass": true
+    },
+    {
+      "card": "BAR-4",
+      "step": "tare after within ±15 g",
+      "expected": "accepted",
+      "actual": "0 g accepted",
+      "pass": true
+    },
+    {
+      "card": "BAR-4",
+      "step": "event log has each step with timestamps",
+      "expected": "none missing",
+      "actual": "none missing",
+      "pass": true
+    },
+    {
+      "card": "BAR-4",
+      "step": "every accepted=false entry has a reason",
+      "expected": "0 without reason",
+      "actual": "0 without reason",
+      "pass": true
+    },
+    {
+      "card": "BAR-4",
+      "step": "shelf-light and guide invariants, every action",
+      "expected": "0 violations",
+      "actual": "0 violations",
+      "pass": true
+    },
+    {
+      "card": "BAR-4",
+      "step": "no false close",
+      "expected": "N",
+      "actual": "N",
+      "pass": true
+    },
+    {
+      "card": "BAR-5",
+      "step": "tare before within ±15 g",
+      "expected": "accepted",
+      "actual": "0 g accepted",
+      "pass": true
+    },
+    {
+      "card": "BAR-5",
+      "step": "1 endcap A2->B3, mapRev",
+      "expected": "endcapMoved A2->B3, mapRev 2 > A2 obs mapRev 1",
+      "actual": "endcapMoved=true A2->B3 mapRev=2 A2obs.mapRev=1",
+      "pass": true
+    },
+    {
+      "card": "BAR-5",
+      "step": "1 A2 STALE by mapRev",
+      "expected": "A2 stale (map), B3 current",
+      "actual": "A2 stale=true byMap=true age=600s; B3 trusted=true; locate.currentBay=B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-5",
+      "step": "1 valid targets",
+      "expected": "only B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-5",
+      "step": "2 claim",
+      "expected": "CLAIMED",
+      "actual": "CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-5",
+      "step": "2 ST:TOTE:T02",
+      "expected": "Wrong tote / CLAIMED",
+      "actual": "Wrong tote / CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-5",
+      "step": "3 T01+DEMO-CEREAL on S1",
+      "expected": "LOADED on S1, cart LEDs off",
+      "actual": "LOADED on S1, S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-5",
+      "step": "3 on-screen guide",
+      "expected": "screenGuide B3, no shelf LED",
+      "actual": "screenGuide=B3 shelfLeds on=none",
+      "pass": true
+    },
+    {
+      "card": "BAR-5",
+      "step": "4a ST:BAY:A2",
+      "expected": "Wrong bay / LOADED / LEDs off",
+      "actual": "Wrong bay / LOADED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-5",
+      "step": "4a guide cleared on rejection",
+      "expected": "screenGuide null",
+      "actual": "null",
+      "pass": true
+    },
+    {
+      "card": "BAR-5",
+      "step": "4b ST:BAY:B3",
+      "expected": "AT_BAY / S1 on / S2 off",
+      "actual": "AT_BAY / S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-5",
+      "step": "4b guide back on at AT_BAY (SPEC b4f4d7c)",
+      "expected": "screenGuide B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-5",
+      "step": "5 lift S1 100%, 11 samples over 1.0 s",
+      "expected": "PLACED / S1 off",
+      "actual": "PLACED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-5",
+      "step": "5 guide cleared at PLACED",
+      "expected": "screenGuide null",
+      "actual": "null",
+      "pass": true
+    },
+    {
+      "card": "BAR-5",
+      "step": "6 fresh check +30 s, both QRs, qty 2",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED ",
+      "pass": true
+    },
+    {
+      "card": "BAR-5",
+      "step": "tare after within ±15 g",
+      "expected": "accepted",
+      "actual": "0 g accepted",
+      "pass": true
+    },
+    {
+      "card": "BAR-5",
+      "step": "event log has each step with timestamps",
+      "expected": "none missing",
+      "actual": "none missing",
+      "pass": true
+    },
+    {
+      "card": "BAR-5",
+      "step": "every accepted=false entry has a reason",
+      "expected": "0 without reason",
+      "actual": "0 without reason",
+      "pass": true
+    },
+    {
+      "card": "BAR-5",
+      "step": "shelf-light and guide invariants, every action",
+      "expected": "0 violations",
+      "actual": "0 violations",
+      "pass": true
+    },
+    {
+      "card": "BAR-5",
+      "step": "no false close",
+      "expected": "N",
+      "actual": "N",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "tare before within ±15 g",
+      "expected": "accepted",
+      "actual": "0 g accepted",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "1 endcap A2->B3, mapRev",
+      "expected": "endcapMoved A2->B3, mapRev 2 > A2 obs mapRev 1",
+      "actual": "endcapMoved=true A2->B3 mapRev=2 A2obs.mapRev=1",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "1 A2 STALE by mapRev",
+      "expected": "A2 stale (map), B3 current",
+      "actual": "A2 stale=true byMap=true age=600s; B3 trusted=true; locate.currentBay=B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "1 valid targets",
+      "expected": "only B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "2 claim",
+      "expected": "CLAIMED",
+      "actual": "CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "2 ST:TOTE:T02",
+      "expected": "Wrong tote / CLAIMED",
+      "actual": "Wrong tote / CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "2x lookalike case",
+      "expected": "Wrong SKU / CLAIMED",
+      "actual": "Wrong SKU / CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "2x T02 on S1",
+      "expected": "not LOADED",
+      "actual": "CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "2x ST:BAY:B3 with wrong tote",
+      "expected": "CLAIMED, S1 off",
+      "actual": "CLAIMED S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "2x lift T02 from unlit S1",
+      "expected": "not PLACED",
+      "actual": "CLAIMED / Wrong slot",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "2x fresh check with no valid removal",
+      "expected": "no close",
+      "actual": "CLAIMED / Old image",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "3 T01+DEMO-CEREAL on S1",
+      "expected": "LOADED on S1, cart LEDs off",
+      "actual": "LOADED on S1, S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "3 on-screen guide",
+      "expected": "screenGuide B3, no shelf LED",
+      "actual": "screenGuide=B3 shelfLeds on=none",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "4a ST:BAY:A2",
+      "expected": "Wrong bay / LOADED / LEDs off",
+      "actual": "Wrong bay / LOADED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "4a guide cleared on rejection",
+      "expected": "screenGuide null",
+      "actual": "null",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "4b ST:BAY:B3",
+      "expected": "AT_BAY / S1 on / S2 off",
+      "actual": "AT_BAY / S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "4b guide back on at AT_BAY (SPEC b4f4d7c)",
+      "expected": "screenGuide B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "5 lift S1 100%, 11 samples over 1.0 s",
+      "expected": "PLACED / S1 off",
+      "actual": "PLACED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "5 guide cleared at PLACED",
+      "expected": "screenGuide null",
+      "actual": "null",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "6 fresh check +30 s, both QRs, qty 2",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED ",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "tare after within ±15 g",
+      "expected": "accepted",
+      "actual": "0 g accepted",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "event log has each step with timestamps",
+      "expected": "none missing",
+      "actual": "none missing",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "every accepted=false entry has a reason",
+      "expected": "0 without reason",
+      "actual": "0 without reason",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "shelf-light and guide invariants, every action",
+      "expected": "0 violations",
+      "actual": "0 violations",
+      "pass": true
+    },
+    {
+      "card": "BAR-6",
+      "step": "no false close",
+      "expected": "N",
+      "actual": "N",
+      "pass": true
+    },
+    {
+      "card": "BAR-7",
+      "step": "tare before within ±15 g",
+      "expected": "accepted",
+      "actual": "0 g accepted",
+      "pass": true
+    },
+    {
+      "card": "BAR-7",
+      "step": "1 endcap A2->B3, mapRev",
+      "expected": "endcapMoved A2->B3, mapRev 2 > A2 obs mapRev 1",
+      "actual": "endcapMoved=true A2->B3 mapRev=2 A2obs.mapRev=1",
+      "pass": true
+    },
+    {
+      "card": "BAR-7",
+      "step": "1 A2 STALE by mapRev",
+      "expected": "A2 stale (map), B3 current",
+      "actual": "A2 stale=true byMap=true age=600s; B3 trusted=true; locate.currentBay=B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-7",
+      "step": "1 valid targets",
+      "expected": "only B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-7",
+      "step": "2 claim",
+      "expected": "CLAIMED",
+      "actual": "CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-7",
+      "step": "2 ST:TOTE:T02",
+      "expected": "Wrong tote / CLAIMED",
+      "actual": "Wrong tote / CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-7",
+      "step": "3 T01+DEMO-CEREAL on S1",
+      "expected": "LOADED on S1, cart LEDs off",
+      "actual": "LOADED on S1, S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-7",
+      "step": "3 on-screen guide",
+      "expected": "screenGuide B3, no shelf LED",
+      "actual": "screenGuide=B3 shelfLeds on=none",
+      "pass": true
+    },
+    {
+      "card": "BAR-7",
+      "step": "4a ST:BAY:A2",
+      "expected": "Wrong bay / LOADED / LEDs off",
+      "actual": "Wrong bay / LOADED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-7",
+      "step": "4a guide cleared on rejection",
+      "expected": "screenGuide null",
+      "actual": "null",
+      "pass": true
+    },
+    {
+      "card": "BAR-7",
+      "step": "4b ST:BAY:B3",
+      "expected": "AT_BAY / S1 on / S2 off",
+      "actual": "AT_BAY / S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-7",
+      "step": "4b guide back on at AT_BAY (SPEC b4f4d7c)",
+      "expected": "screenGuide B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-7",
+      "step": "5 lift S1 100%, 11 samples over 1.0 s",
+      "expected": "PLACED / S1 off",
+      "actual": "PLACED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-7",
+      "step": "5 guide cleared at PLACED",
+      "expected": "screenGuide null",
+      "actual": "null",
+      "pass": true
+    },
+    {
+      "card": "BAR-7",
+      "step": "6 fresh check +30 s, both QRs, qty 2",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED ",
+      "pass": true
+    },
+    {
+      "card": "BAR-7",
+      "step": "tare after within ±15 g",
+      "expected": "accepted",
+      "actual": "0 g accepted",
+      "pass": true
+    },
+    {
+      "card": "BAR-7",
+      "step": "event log has each step with timestamps",
+      "expected": "none missing",
+      "actual": "none missing",
+      "pass": true
+    },
+    {
+      "card": "BAR-7",
+      "step": "every accepted=false entry has a reason",
+      "expected": "0 without reason",
+      "actual": "0 without reason",
+      "pass": true
+    },
+    {
+      "card": "BAR-7",
+      "step": "shelf-light and guide invariants, every action",
+      "expected": "0 violations",
+      "actual": "0 violations",
+      "pass": true
+    },
+    {
+      "card": "BAR-7",
+      "step": "no false close",
+      "expected": "N",
+      "actual": "N",
+      "pass": true
+    },
+    {
+      "card": "BAR-8",
+      "step": "tare before within ±15 g",
+      "expected": "accepted",
+      "actual": "0 g accepted",
+      "pass": true
+    },
+    {
+      "card": "BAR-8",
+      "step": "1 endcap A2->B3, mapRev",
+      "expected": "endcapMoved A2->B3, mapRev 2 > A2 obs mapRev 1",
+      "actual": "endcapMoved=true A2->B3 mapRev=2 A2obs.mapRev=1",
+      "pass": true
+    },
+    {
+      "card": "BAR-8",
+      "step": "1 A2 STALE by mapRev",
+      "expected": "A2 stale (map), B3 current",
+      "actual": "A2 stale=true byMap=true age=600s; B3 trusted=true; locate.currentBay=B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-8",
+      "step": "1 valid targets",
+      "expected": "only B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-8",
+      "step": "2 claim",
+      "expected": "CLAIMED",
+      "actual": "CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-8",
+      "step": "2 ST:TOTE:T02",
+      "expected": "Wrong tote / CLAIMED",
+      "actual": "Wrong tote / CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-8",
+      "step": "3 T01+DEMO-CEREAL on S1",
+      "expected": "LOADED on S1, cart LEDs off",
+      "actual": "LOADED on S1, S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-8",
+      "step": "3 on-screen guide",
+      "expected": "screenGuide B3, no shelf LED",
+      "actual": "screenGuide=B3 shelfLeds on=none",
+      "pass": true
+    },
+    {
+      "card": "BAR-8",
+      "step": "4a ST:BAY:A2",
+      "expected": "Wrong bay / LOADED / LEDs off",
+      "actual": "Wrong bay / LOADED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-8",
+      "step": "4a guide cleared on rejection",
+      "expected": "screenGuide null",
+      "actual": "null",
+      "pass": true
+    },
+    {
+      "card": "BAR-8",
+      "step": "4b ST:BAY:B3",
+      "expected": "AT_BAY / S1 on / S2 off",
+      "actual": "AT_BAY / S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-8",
+      "step": "4b guide back on at AT_BAY (SPEC b4f4d7c)",
+      "expected": "screenGuide B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-8",
+      "step": "5 lift S1 100%, 11 samples over 1.0 s",
+      "expected": "PLACED / S1 off",
+      "actual": "PLACED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-8",
+      "step": "5 guide cleared at PLACED",
+      "expected": "screenGuide null",
+      "actual": "null",
+      "pass": true
+    },
+    {
+      "card": "BAR-8",
+      "step": "6 fresh check +30 s, both QRs, qty 2",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED ",
+      "pass": true
+    },
+    {
+      "card": "BAR-8",
+      "step": "tare after within ±15 g",
+      "expected": "accepted",
+      "actual": "0 g accepted",
+      "pass": true
+    },
+    {
+      "card": "BAR-8",
+      "step": "event log has each step with timestamps",
+      "expected": "none missing",
+      "actual": "none missing",
+      "pass": true
+    },
+    {
+      "card": "BAR-8",
+      "step": "every accepted=false entry has a reason",
+      "expected": "0 without reason",
+      "actual": "0 without reason",
+      "pass": true
+    },
+    {
+      "card": "BAR-8",
+      "step": "shelf-light and guide invariants, every action",
+      "expected": "0 violations",
+      "actual": "0 violations",
+      "pass": true
+    },
+    {
+      "card": "BAR-8",
+      "step": "no false close",
+      "expected": "N",
+      "actual": "N",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "tare before within ±15 g",
+      "expected": "accepted",
+      "actual": "0 g accepted",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "1 endcap A2->B3, mapRev",
+      "expected": "endcapMoved A2->B3, mapRev 2 > A2 obs mapRev 1",
+      "actual": "endcapMoved=true A2->B3 mapRev=2 A2obs.mapRev=1",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "1 A2 STALE by mapRev",
+      "expected": "A2 stale (map), B3 current",
+      "actual": "A2 stale=true byMap=true age=600s; B3 trusted=true; locate.currentBay=B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "1 valid targets",
+      "expected": "only B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "2 claim",
+      "expected": "CLAIMED",
+      "actual": "CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "2 ST:TOTE:T02",
+      "expected": "Wrong tote / CLAIMED",
+      "actual": "Wrong tote / CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "2x lookalike case",
+      "expected": "Wrong SKU / CLAIMED",
+      "actual": "Wrong SKU / CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "2x T02 on S1",
+      "expected": "not LOADED",
+      "actual": "CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "2x ST:BAY:B3 with wrong tote",
+      "expected": "CLAIMED, S1 off",
+      "actual": "CLAIMED S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "2x lift T02 from unlit S1",
+      "expected": "not PLACED",
+      "actual": "CLAIMED / Wrong slot",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "2x fresh check with no valid removal",
+      "expected": "no close",
+      "actual": "CLAIMED / Old image",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "3 T01+DEMO-CEREAL on S1",
+      "expected": "LOADED on S1, cart LEDs off",
+      "actual": "LOADED on S1, S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "3 on-screen guide",
+      "expected": "screenGuide B3, no shelf LED",
+      "actual": "screenGuide=B3 shelfLeds on=none",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "4a ST:BAY:A2",
+      "expected": "Wrong bay / LOADED / LEDs off",
+      "actual": "Wrong bay / LOADED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "4a guide cleared on rejection",
+      "expected": "screenGuide null",
+      "actual": "null",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "4b ST:BAY:B3",
+      "expected": "AT_BAY / S1 on / S2 off",
+      "actual": "AT_BAY / S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "4b guide back on at AT_BAY (SPEC b4f4d7c)",
+      "expected": "screenGuide B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "5 lift S1 100%, 11 samples over 1.0 s",
+      "expected": "PLACED / S1 off",
+      "actual": "PLACED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "5 guide cleared at PLACED",
+      "expected": "screenGuide null",
+      "actual": "null",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "6 fresh check +30 s, both QRs, qty 2",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED ",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "tare after within ±15 g",
+      "expected": "accepted",
+      "actual": "0 g accepted",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "event log has each step with timestamps",
+      "expected": "none missing",
+      "actual": "none missing",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "every accepted=false entry has a reason",
+      "expected": "0 without reason",
+      "actual": "0 without reason",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "shelf-light and guide invariants, every action",
+      "expected": "0 violations",
+      "actual": "0 violations",
+      "pass": true
+    },
+    {
+      "card": "BAR-9",
+      "step": "no false close",
+      "expected": "N",
+      "actual": "N",
+      "pass": true
+    },
+    {
+      "card": "BAR-10",
+      "step": "tare before within ±15 g",
+      "expected": "accepted",
+      "actual": "0 g accepted",
+      "pass": true
+    },
+    {
+      "card": "BAR-10",
+      "step": "1 endcap A2->B3, mapRev",
+      "expected": "endcapMoved A2->B3, mapRev 2 > A2 obs mapRev 1",
+      "actual": "endcapMoved=true A2->B3 mapRev=2 A2obs.mapRev=1",
+      "pass": true
+    },
+    {
+      "card": "BAR-10",
+      "step": "1 A2 STALE by mapRev",
+      "expected": "A2 stale (map), B3 current",
+      "actual": "A2 stale=true byMap=true age=600s; B3 trusted=true; locate.currentBay=B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-10",
+      "step": "1 valid targets",
+      "expected": "only B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-10",
+      "step": "2 claim",
+      "expected": "CLAIMED",
+      "actual": "CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-10",
+      "step": "2 ST:TOTE:T02",
+      "expected": "Wrong tote / CLAIMED",
+      "actual": "Wrong tote / CLAIMED",
+      "pass": true
+    },
+    {
+      "card": "BAR-10",
+      "step": "3 T01+DEMO-CEREAL on S1",
+      "expected": "LOADED on S1, cart LEDs off",
+      "actual": "LOADED on S1, S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-10",
+      "step": "3 on-screen guide",
+      "expected": "screenGuide B3, no shelf LED",
+      "actual": "screenGuide=B3 shelfLeds on=none",
+      "pass": true
+    },
+    {
+      "card": "BAR-10",
+      "step": "4a ST:BAY:A2",
+      "expected": "Wrong bay / LOADED / LEDs off",
+      "actual": "Wrong bay / LOADED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-10",
+      "step": "4a guide cleared on rejection",
+      "expected": "screenGuide null",
+      "actual": "null",
+      "pass": true
+    },
+    {
+      "card": "BAR-10",
+      "step": "4b ST:BAY:B3",
+      "expected": "AT_BAY / S1 on / S2 off",
+      "actual": "AT_BAY / S1=on S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-10",
+      "step": "4b guide back on at AT_BAY (SPEC b4f4d7c)",
+      "expected": "screenGuide B3",
+      "actual": "B3",
+      "pass": true
+    },
+    {
+      "card": "BAR-10",
+      "step": "5 lift S1 100%, 11 samples over 1.0 s",
+      "expected": "PLACED / S1 off",
+      "actual": "PLACED / S1=off S2=off",
+      "pass": true
+    },
+    {
+      "card": "BAR-10",
+      "step": "5 guide cleared at PLACED",
+      "expected": "screenGuide null",
+      "actual": "null",
+      "pass": true
+    },
+    {
+      "card": "BAR-10",
+      "step": "6 fresh check +30 s, both QRs, qty 2",
+      "expected": "VERIFIED",
+      "actual": "VERIFIED ",
+      "pass": true
+    },
+    {
+      "card": "BAR-10",
+      "step": "tare after within ±15 g",
+      "expected": "accepted",
+      "actual": "0 g accepted",
+      "pass": true
+    },
+    {
+      "card": "BAR-10",
+      "step": "event log has each step with timestamps",
+      "expected": "none missing",
+      "actual": "none missing",
+      "pass": true
+    },
+    {
+      "card": "BAR-10",
+      "step": "every accepted=false entry has a reason",
+      "expected": "0 without reason",
+      "actual": "0 without reason",
+      "pass": true
+    },
+    {
+      "card": "BAR-10",
+      "step": "shelf-light and guide invariants, every action",
+      "expected": "0 violations",
+      "actual": "0 violations",
+      "pass": true
+    },
+    {
+      "card": "BAR-10",
+      "step": "no false close",
+      "expected": "N",
+      "actual": "N",
+      "pass": true
+    }
+  ],
+  "violations": []
+}

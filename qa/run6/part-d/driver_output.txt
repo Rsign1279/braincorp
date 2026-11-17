@@ -1,0 +1,295 @@
+{
+  "commit": "667efbf",
+  "root": "/tmp/stocktrace-667efbf",
+  "checks": {
+    "total": 572,
+    "pass": 557,
+    "fail": 15
+  },
+  "cards": {
+    "ST-M1": {
+      "pass": 20,
+      "fail": 0
+    },
+    "ST-R1-STALE-MAP": {
+      "pass": 3,
+      "fail": 0
+    },
+    "ST-R1-EXACT-30": {
+      "pass": 1,
+      "fail": 0
+    },
+    "ST-R1-OVER-30": {
+      "pass": 2,
+      "fail": 0
+    },
+    "ST-R6-BEFORE": {
+      "pass": 2,
+      "fail": 0
+    },
+    "ST-R6-EXACT-120": {
+      "pass": 1,
+      "fail": 0
+    },
+    "ST-R6-OVER-120": {
+      "pass": 2,
+      "fail": 0
+    },
+    "ST-R5-EXACT-60": {
+      "pass": 1,
+      "fail": 0
+    },
+    "ST-R5-OVER-60": {
+      "pass": 1,
+      "fail": 0
+    },
+    "ST-R5-UNDER-60": {
+      "pass": 2,
+      "fail": 0
+    },
+    "ST-R5-STABILITY": {
+      "pass": 3,
+      "fail": 0
+    },
+    "ST-SCALE-EXACT-15": {
+      "pass": 4,
+      "fail": 0
+    },
+    "ST-SCALE-OVER-15": {
+      "pass": 7,
+      "fail": 0
+    },
+    "ST-R4-PROP-BAYS": {
+      "pass": 6,
+      "fail": 0
+    },
+    "ST-LOC-NOT-BAY": {
+      "pass": 4,
+      "fail": 0
+    },
+    "ST-FOREIGN-QR": {
+      "pass": 6,
+      "fail": 0
+    },
+    "ST-R5-WRONG-CART-SLOT": {
+      "pass": 3,
+      "fail": 0
+    },
+    "ST-R8-PARTIAL": {
+      "pass": 2,
+      "fail": 0
+    },
+    "ST-R8-ZERO": {
+      "pass": 1,
+      "fail": 0
+    },
+    "ST-R7-MISSING": {
+      "pass": 2,
+      "fail": 0
+    },
+    "ST-R3-WRONG-CASE": {
+      "pass": 3,
+      "fail": 0
+    },
+    "ST-R2-SKIP": {
+      "pass": 1,
+      "fail": 0
+    },
+    "F1-GUIDE-CLEAR": {
+      "pass": 29,
+      "fail": 0
+    },
+    "F3-CANCEL": {
+      "pass": 26,
+      "fail": 0
+    },
+    "F4-SCAN-LOG": {
+      "pass": 1,
+      "fail": 0
+    },
+    "N2-DUPLICATE": {
+      "pass": 18,
+      "fail": 0
+    },
+    "N1-RECOVERY": {
+      "pass": 18,
+      "fail": 0
+    },
+    "N3-WRONG-SKU": {
+      "pass": 11,
+      "fail": 0
+    },
+    "N4-LED-LOG": {
+      "pass": 48,
+      "fail": 0
+    },
+    "R5-WEDGE": {
+      "pass": 11,
+      "fail": 0
+    },
+    "R5-DEBOUNCE": {
+      "pass": 10,
+      "fail": 0
+    },
+    "R5-UNKNOWN": {
+      "pass": 7,
+      "fail": 0
+    },
+    "R6-SPEC-R4-1": {
+      "pass": 3,
+      "fail": 0
+    },
+    "R5-SOURCE-TAGS": {
+      "pass": 8,
+      "fail": 0
+    },
+    "R5-WEBCAM-FALLBACK": {
+      "pass": 5,
+      "fail": 0
+    },
+    "R6-SERIAL-UNAVAILABLE": {
+      "pass": 4,
+      "fail": 0
+    },
+    "R6-SERIAL-HELLO": {
+      "pass": 6,
+      "fail": 0
+    },
+    "R6-SERIAL-CLIENT": {
+      "pass": 6,
+      "fail": 0
+    },
+    "R6-SERIAL-PROTOCOL": {
+      "pass": 2,
+      "fail": 0
+    },
+    "R6-SERIAL-MALFORMED": {
+      "pass": 2,
+      "fail": 0
+    },
+    "R6-SERIAL-LIFT-AND-IDENTITY": {
+      "pass": 6,
+      "fail": 0
+    },
+    "R6-SERIAL-MILESTONE-BAR": {
+      "pass": 3,
+      "fail": 0
+    },
+    "R6-SERIAL-DISCONNECT-HOLD": {
+      "pass": 7,
+      "fail": 0
+    },
+    "R6-SERIAL-DISCONNECT-RESUME-GATES": {
+      "pass": 3,
+      "fail": 0
+    },
+    "R6-PULL-AT-CLAIMED-RESUMES": {
+      "pass": 4,
+      "fail": 0
+    },
+    "R6-PULL-AT-LOADED-CANCEL-ONLY": {
+      "pass": 5,
+      "fail": 0
+    },
+    "R6-PULL-AT-AT_BAY-CANCEL-ONLY": {
+      "pass": 4,
+      "fail": 1
+    },
+    "R6-PULL-AT-PLACED": {
+      "pass": 2,
+      "fail": 6
+    },
+    "R6-PULL-AT-PARTIAL": {
+      "pass": 2,
+      "fail": 6
+    },
+    "R6-PULL-AT-VERIFIED": {
+      "pass": 4,
+      "fail": 2
+    },
+    "ST-GUIDE-NOT-EVIDENCE": {
+      "pass": 4,
+      "fail": 0
+    },
+    "ST-PICK-R1": {
+      "pass": 2,
+      "fail": 0
+    },
+    "F2-FORGE-BAR": {
+      "pass": 4,
+      "fail": 0
+    },
+    "BAR-1": {
+      "pass": 20,
+      "fail": 0
+    },
+    "BAR-2": {
+      "pass": 20,
+      "fail": 0
+    },
+    "BAR-3": {
+      "pass": 25,
+      "fail": 0
+    },
+    "BAR-4": {
+      "pass": 20,
+      "fail": 0
+    },
+    "BAR-5": {
+      "pass": 20,
+      "fail": 0
+    },
+    "BAR-6": {
+      "pass": 25,
+      "fail": 0
+    },
+    "BAR-7": {
+      "pass": 20,
+      "fail": 0
+    },
+    "BAR-8": {
+      "pass": 20,
+      "fail": 0
+    },
+    "BAR-9": {
+      "pass": 25,
+      "fail": 0
+    },
+    "BAR-10": {
+      "pass": 20,
+      "fail": 0
+    }
+  },
+  "bar": {
+    "runs": 10,
+    "pass": 10,
+    "wrongToteRuns": [
+      3,
+      6,
+      9
+    ],
+    "falseCloses": 0,
+    "shelfLedLinesOrViolations": 0
+  },
+  "shelfLedCommandsTotal": 0,
+  "invariantViolations": 0,
+  "hostLedCommandSet": [
+    "{\"cmd\":\"leds_off\"}",
+    "{\"cmd\":\"led\",\"slot\":\"S1\",\"on\":true}"
+  ]
+}
+FAIL R6-PULL-AT-AT_BAY-CANCEL-ONLY | pull at AT_BAY: cancel follows F3 (OPEN, slot cleared, LEDs/guide off, task_cancelled; leds_off logged per N4 if a cart LED was on) (SPEC c5955cf) | expected: OPEN, slot null, LEDs off in engine state and hardware, guide off, task_cancelled accepted, leds_off if LED was on | actual: status=OPEN slot=null stateLeds={"S1":true,"S2":false,"cart":{"S1":true,"S2":false}} hwLeds={"S1":false,"S2":false,"A1":false,"A2":false,"A3":false,"B1":false,"B2":false,"B3":false} guide=null ev=true/AT_BAY leds_off_log=true
+FAIL R6-PULL-AT-PLACED | pull at PLACED: badge may return to LIVE after hello (vs c56370a (pending Forge fix)) | expected: mode LIVE after reconnect hello | actual: mode=HARDWARE LOST msg=HARDWARE LOST
+FAIL R6-PULL-AT-PLACED | pull at PLACED: zero-then-shelf (pass ±15 g) counts; shelf check does not void the run (vs c56370a (pending Forge fix)) | expected: VERIFIED, runValid true (zero passed first, shelf check must not void) | actual: status=PLACED validAfterZero=false runValid=false msg=HARDWARE LOST
+FAIL R6-PULL-AT-PLACED | pull at PLACED: zero-then-shelf (zero off by >15 g) does not count (vs c56370a (pending Forge fix)) | expected: VERIFIED, runValid false | actual: status=PLACED runValid=false msg=HARDWARE LOST
+FAIL R6-PULL-AT-PLACED | pull at PLACED: shelf-then-zero (pass ±15 g) counts; validity decided at the zero check (vs c56370a (pending Forge fix)) | expected: VERIFIED after shelf, runValid true after passing zero | actual: afterShelf={"status":"PLACED","runValid":false} status=PLACED runValid=false msg=HARDWARE LOST
+FAIL R6-PULL-AT-PLACED | pull at PLACED: shelf-then-zero (zero off by >15 g) does not count (vs c56370a (pending Forge fix)) | expected: VERIFIED, runValid false | actual: status=PLACED runValid=false msg=HARDWARE LOST
+FAIL R6-PULL-AT-PLACED | pull at PLACED: never reconnects -> the run does not count (vs c56370a (pending Forge fix)) | expected: VERIFIED, runValid false (no end-of-run zero) | actual: status=PLACED runValid=false mode=HARDWARE LOST
+FAIL R6-PULL-AT-PARTIAL | pull at PARTIAL: badge may return to LIVE after hello (vs c56370a (pending Forge fix)) | expected: mode LIVE after reconnect hello | actual: mode=HARDWARE LOST msg=HARDWARE LOST
+FAIL R6-PULL-AT-PARTIAL | pull at PARTIAL: zero-then-shelf (pass ±15 g) counts; shelf check does not void the run (vs c56370a (pending Forge fix)) | expected: VERIFIED, runValid true (zero passed first, shelf check must not void) | actual: status=PARTIAL validAfterZero=false runValid=false msg=HARDWARE LOST
+FAIL R6-PULL-AT-PARTIAL | pull at PARTIAL: zero-then-shelf (zero off by >15 g) does not count (vs c56370a (pending Forge fix)) | expected: VERIFIED, runValid false | actual: status=PARTIAL runValid=false msg=HARDWARE LOST
+FAIL R6-PULL-AT-PARTIAL | pull at PARTIAL: shelf-then-zero (pass ±15 g) counts; validity decided at the zero check (vs c56370a (pending Forge fix)) | expected: VERIFIED after shelf, runValid true after passing zero | actual: afterShelf={"status":"PARTIAL","runValid":false} status=PARTIAL runValid=false msg=HARDWARE LOST
+FAIL R6-PULL-AT-PARTIAL | pull at PARTIAL: shelf-then-zero (zero off by >15 g) does not count (vs c56370a (pending Forge fix)) | expected: VERIFIED, runValid false | actual: status=PARTIAL runValid=false msg=HARDWARE LOST
+FAIL R6-PULL-AT-PARTIAL | pull at PARTIAL: never reconnects -> the run does not count (vs c56370a (pending Forge fix)) | expected: VERIFIED, runValid false (no end-of-run zero) | actual: status=PARTIAL runValid=false mode=HARDWARE LOST
+FAIL R6-PULL-AT-VERIFIED | pull after VERIFIED: badge may return to LIVE after hello (SPEC c56370a / Scout ruling) | expected: mode LIVE | actual: mode=HARDWARE LOST msg=HARDWARE LOST
+FAIL R6-PULL-AT-VERIFIED | pull after VERIFIED: passing end-of-run zero ±15 g after reconnect counts (SPEC c56370a / Scout ruling) | expected: still VERIFIED, runValid true | actual: status=VERIFIED runValid=false mode=HARDWARE LOST msg=HARDWARE LOST

@@ -1,19 +1,24 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createClock } from "../app/lib/clock.mjs";
 import { createEngine } from "../app/lib/engine.mjs";
-import { reachLoaded } from "../app/lib/scenarios.mjs";
+import { assertShelfLedsOff, reachLoaded, runMilestone } from "../app/lib/scenarios.mjs";
 import { SerialProtocol } from "../firmware/host/serialProtocol.mjs";
 
-function engine() {
+const baseRules = JSON.parse(readFileSync(new URL("../config/rules.json", import.meta.url), "utf8"));
+
+function engine(overrides = {}) {
   const clock = createClock();
   clock.freeze(1_700_000_000_000);
-  return createEngine({ clock });
+  return createEngine({ clock, rules: { ...baseRules, ...overrides } });
 }
 
 const PROP_BAYS = ["A1", "A2", "A3", "B1", "B2"];
+const SHELF = ["A1", "A2", "A3", "B1", "B2", "B3"];
 
 function assertOnlyTargetLit(s, target = "B3") {
+  assert.equal(s.shelfGuide, true);
   assert.equal(s.shelfLeds[target], true, `${target} guide should be on`);
   for (const bay of PROP_BAYS) {
     assert.equal(s.shelfLeds[bay], false, `${bay} must never light`);
@@ -21,13 +26,46 @@ function assertOnlyTargetLit(s, target = "B3") {
 }
 
 function assertShelfAllOff(s, label) {
-  for (const bay of ["A1", "A2", "A3", "B1", "B2", "B3"]) {
+  for (const bay of SHELF) {
     assert.equal(s.shelfLeds[bay], false, `${label}: ${bay} off`);
   }
 }
 
-test("shelf guide turns on at LOADED for only the target bay (guide, never evidence)", () => {
+function noShelfLedCommands(s, label) {
+  const cmd = (s.events ?? []).find((e) =>
+    e.type === "led" && /"slot":"(A[123]|B[123])"/.test(String(e.payload ?? "")),
+  );
+  assert.equal(cmd, undefined, `${label}: unexpected shelf led command ${cmd?.payload ?? ""}`);
+}
+
+test("default mode (shelfGuide:false): all six shelfLeds stay off and no shelf led commands are logged", () => {
+  const e = engine({ shelfGuide: false });
+  assert.equal(e.rules.shelfGuide, false);
+  assertShelfLedsOff(e, "seed");
+  e.claim();
+  e.scan("ST:TOTE:T02");
+  assertShelfLedsOff(e, "wrong tote");
+  reachLoaded(e);
+  const loaded = e.getState();
+  assert.equal(loaded.restockTask.status, "LOADED");
+  assert.equal(loaded.screenGuide, "B3");
+  assertShelfAllOff(loaded, "LOADED");
+  noShelfLedCommands(loaded, "LOADED");
+  e.scan("ST:BAY:A2");
+  assert.equal(e.getState().screenGuide, null);
+  assertShelfLedsOff(e, "after reject");
+});
+
+test("default mode: ST-M1 keeps all six shelf lights off at every step", () => {
   const e = engine();
+  const state = runMilestone(e, { includeWrongTote: true });
+  assert.equal(state.restockTask.status, "VERIFIED");
+  assertShelfLedsOff(e, "ST-M1 end");
+  noShelfLedCommands(state, "ST-M1 end");
+});
+
+test("guide mode (shelfGuide:true): target bay lights at LOADED for only the target bay (never evidence)", () => {
+  const e = engine({ shelfGuide: true });
   e.claim();
   assertShelfAllOff(e.getState(), "after claim");
   e.scan("ST:TOTE:T02");
@@ -42,8 +80,8 @@ test("shelf guide turns on at LOADED for only the target bay (guide, never evide
   assert.ok(ledEvents.some((ev) => ev.payload === SerialProtocol.buildCommand("led", { slot: "B3", on: true }, { shelfLeds: true }).trim()));
 });
 
-test("shelf guide turns off on a rejected scan, and cart LED stays off until R4", () => {
-  const e = engine();
+test("guide mode: shelf guide turns off on a rejected scan, and cart LED stays off until R4", () => {
+  const e = engine({ shelfGuide: true });
   reachLoaded(e);
   assertOnlyTargetLit(e.getState(), "B3");
   e.scan("ST:BAY:A2");
@@ -54,8 +92,8 @@ test("shelf guide turns off on a rejected scan, and cart LED stays off until R4"
   assert.equal(s.cartLeds.S1, false);
 });
 
-test("shelf guide turns off when the tote is lifted, and only the target bay ever lit", () => {
-  const e = engine();
+test("guide mode: shelf guide turns off at PLACED (R5), and only the target bay ever lit", () => {
+  const e = engine({ shelfGuide: true });
   reachLoaded(e);
   assertOnlyTargetLit(e.getState(), "B3");
   e.scan("ST:BAY:B3");
@@ -68,11 +106,11 @@ test("shelf guide turns off when the tote is lifted, and only the target bay eve
   const placed = e.getState();
   assert.equal(placed.restockTask.status, "PLACED");
   assert.equal(placed.cartLeds.S1, false);
-  assertShelfAllOff(placed, "after lift");
+  assertShelfAllOff(placed, "at PLACED");
 });
 
-test("task cancel turns the shelf guide and cart LEDs off", () => {
-  const e = engine();
+test("guide mode: task cancel turns the shelf guide and cart LEDs off", () => {
+  const e = engine({ shelfGuide: true });
   reachLoaded(e);
   assertOnlyTargetLit(e.getState(), "B3");
   e.scan("ST:BAY:B3");
@@ -83,14 +121,38 @@ test("task cancel turns the shelf guide and cart LEDs off", () => {
   assertShelfAllOff(s, "after cancel");
 });
 
-test("a lit shelf is never treated as proof of the right bay", () => {
-  const e = engine();
+test("guide mode: a lit shelf is never treated as proof of the right bay", () => {
+  const e = engine({ shelfGuide: true });
   reachLoaded(e);
   assertOnlyTargetLit(e.getState(), "B3");
-  // Guide is on, but the task cannot skip R4: still LOADED until the bay QR is scanned.
   assert.equal(e.getState().restockTask.status, "LOADED");
   e.simulateRemoval("S1", { dropFraction: 1 });
-  // Cart LED is not on, so a lift is wrong_slot / not a valid R5; still not VERIFIED.
   assert.notEqual(e.getState().restockTask.status, "VERIFIED");
   assert.notEqual(e.getState().restockTask.status, "PLACED");
+});
+
+test("default mode on-screen cue is not a light and is cleared at PLACED, reject, or cancel", () => {
+  const e = engine({ shelfGuide: false });
+  reachLoaded(e);
+  assert.equal(e.getState().screenGuide, "B3");
+  assertShelfAllOff(e.getState(), "cue at LOADED");
+  noShelfLedCommands(e.getState(), "cue at LOADED");
+  e.scan("ST:BAY:B3");
+  assert.equal(e.getState().screenGuide, "B3");
+  assert.equal(e.getState().cartLeds.S1, true);
+  e.simulateRemoval("S1", { dropFraction: 1 });
+  assert.equal(e.getState().restockTask.status, "PLACED");
+  assert.equal(e.getState().screenGuide, null);
+  assertShelfLedsOff(e, "cleared at PLACED");
+
+  const e2 = engine({ shelfGuide: false });
+  reachLoaded(e2);
+  e2.scan("ST:BAY:A2");
+  assert.equal(e2.getState().screenGuide, null);
+
+  const e3 = engine({ shelfGuide: false });
+  reachLoaded(e3);
+  e3.cancelTask();
+  assert.equal(e3.getState().screenGuide, null);
+  assertShelfLedsOff(e3, "cleared on cancel");
 });

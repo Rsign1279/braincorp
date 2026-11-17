@@ -18,7 +18,7 @@ Everything in this build is **SIMULATED** and labeled on screen:
 
 - Aisle, SKUs, totes, observations, BrainOS / Walmart data — simulated, not live store data.
 - Load cells, cart LEDs, and lifts — Pulse's `CradleSimulator` (`firmware/host/serialProtocol.mjs`), the same rules the ESP32 will use over USB serial. Labeled SIMULATED.
-- Shelf-bay lights — a **guide only**, never evidence. The default firmware rejects shelf `led` commands (PROTOCOL.md). The app shows the guide on screen and logs the PROTOCOL line `{"cmd":"led","slot":"B3","on":true}` built with `{ shelfLeds: true }`.
+- Shelf-bay lights (A1–B3) — **off for the whole MVP run** (SPEC c4b521a). `config/rules.json` has `"shelfGuide": false`. In this mode the engine never turns `shelfLeds` on and never writes a shelf `led` command to the event log. ST-M1 fails if any of the six lights turns on. The twin view may show a text cue, "guide (on screen only, not a light, not evidence)", which does not count as a light and never advances the task. Set `"shelfGuide": true` only if Rahul later enables store-shelf lights as a guide (target bay on at LOADED, off at PLACED or on any rejection/cancel, plus PROTOCOL.md `led` lines). A lit shelf is never evidence.
 - Robot re-check after restock — **PROPOSED**.
 - LocateAnything, if shown — **recorded**, "research evaluation, not part of the product".
 
@@ -45,7 +45,7 @@ These are Scout's proposed defaults, marked to be re-checked on real hardware.
 
 1. USB scanner or webcam: keep using `POST /api/scan` / the stocker QR field (keyboard wedge).
 2. ESP32 + 2× HX711 + cart LEDs: replace `SimulatedCradle` with `UsbSerialAdapter` opening the CDC port, still parsing `firmware/PROTOCOL.md` lines. QR stays on the laptop. No Wi-Fi.
-3. Shelf-light hardware is optional. If it is not wired, the on-screen guide is enough for the demo to pass.
+3. Shelf-light hardware stays off for the MVP. Enabling it needs `shelfGuide: true` in `config/rules.json`, a firmware rebuild with `-DSHELF_LEDS_ENABLED=1`, and Rahul's yes that he meant store-shelf lights.
 
 ## First milestone
 

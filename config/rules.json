@@ -1,6 +1,6 @@
 {
-  "status": "SPEC v0.1 (Scout, 2026-11-17)",
-  "note": "Proposed defaults copied from SPEC.md section 4. Tunable in this file. Re-check on real hardware. Laptop clock is the demo clock; replayed observations use scripted timestamps.",
+  "status": "SPEC v0.1 c4b521a (Scout, 2026-11-17)",
+  "note": "Proposed defaults copied from SPEC.md. Tunable here. Re-check on real hardware. shelfGuide defaults to false: shelf-bay lights A1\u2013B3 stay off for the whole MVP run (ST-M1 fails if any turns on). Set shelfGuide true only if Rahul later enables store-shelf lights as a guide (on at LOADED, off at PLACED / rejection / cancel). A lit shelf is never evidence.",
   "r1MaxAgeMs": 1800000,
   "r5MinDropFraction": 0.6,
   "r5StableSampleCount": 10,
@@ -10,7 +10,17 @@
   "r8TargetQty": 2,
   "r8PartialQty": 1,
   "scaleTareToleranceG": 15,
-  "validTargetBaysAfterMove": ["B3"],
-  "validTargetBaysBeforeMove": ["A2"],
-  "propBaysNeverValidTarget": ["A1", "A3", "B1", "B2"]
+  "validTargetBaysAfterMove": [
+    "B3"
+  ],
+  "validTargetBaysBeforeMove": [
+    "A2"
+  ],
+  "propBaysNeverValidTarget": [
+    "A1",
+    "A3",
+    "B1",
+    "B2"
+  ],
+  "shelfGuide": false
 }

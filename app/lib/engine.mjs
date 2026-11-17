@@ -116,7 +116,8 @@ export function createEngine(options = {}) {
       lastQty: obs?.visibleQty ?? null,
       lastSeenAt: obs?.capturedAt ?? null,
       pendingTask: pending ? task.id : null,
-      shelfLed: state.shelfLeds[bayId] === true,
+      shelfLed: rules.shelfGuide === true && state.shelfLeds[bayId] === true,
+      screenGuide: state.screenGuide === bayId,
     };
   }
 
@@ -149,6 +150,7 @@ export function createEngine(options = {}) {
       shelfLeds: Object.fromEntries(
         raw.fixtures.filter((f) => f.kind === "shelf").map((f) => [f.bayId, false]),
       ),
+      screenGuide: null,
       cradle: deepClone(raw.cradle),
       message: "",
       honesty: [
@@ -188,29 +190,41 @@ export function createEngine(options = {}) {
       state.cradle.S1.led = false;
       state.cradle.S2.led = false;
     }
-    for (const id of Object.keys(state.shelfLeds)) state.shelfLeds[id] = false;
+    state.screenGuide = null;
+    // Default MVP (SPEC c4b521a): shelfLeds stay false and we never emit a shelf led command.
+    if (rules.shelfGuide === true) {
+      for (const id of Object.keys(state.shelfLeds)) state.shelfLeds[id] = false;
+    }
     syncLedsFromHardware();
   }
 
-  /* Shelf guide (SPEC f6862d3): on at LOADED, off at PLACED / rejected scan / cancel.
-     Never evidence. If shelf-light hardware isn't wired, show the guide on screen
-     and log the PROTOCOL.md led line (built with shelfLeds: true) without sending
-     it to the default cradle firmware, which rejects shelf slots. */
+  /* SPEC c4b521a: shelf-bay lights stay OFF for the MVP (shelfGuide false).
+     Optional on-screen-only cue uses state.screenGuide, never shelfLeds, never a
+     shelf led log line, and never advances the task.
+     If Rahul enables store-shelf lights (shelfGuide true), the target bay's
+     shelfLed (and a PROTOCOL.md led command) turns on at LOADED and off at
+     PLACED, any rejected scan, or cancel. A lit shelf is never evidence. */
   function turnOnShelfGuide(bay) {
     const task = restock();
     const target = bay ?? task.targetBay;
     if (!Object.prototype.hasOwnProperty.call(state.shelfLeds, target)) return;
+    if (rules.shelfGuide !== true) {
+      state.screenGuide = target;
+      return;
+    }
     for (const id of Object.keys(state.shelfLeds)) state.shelfLeds[id] = id === target;
     log({
       type: "led",
       payload: protocolLedLine(target, true, { shelf: true }),
-      message: `shelf guide ${target} on (guide only, not evidence; on-screen if unwired)`,
+      message: `shelf guide ${target} on (guide only, not evidence)`,
       accepted: true,
       state: task.status,
     });
   }
 
   function turnOffShelfGuide() {
+    state.screenGuide = null;
+    if (rules.shelfGuide !== true) return;
     const lit = Object.keys(state.shelfLeds).filter((id) => state.shelfLeds[id]);
     for (const id of Object.keys(state.shelfLeds)) state.shelfLeds[id] = false;
     if (lit.length) {
@@ -278,6 +292,8 @@ export function createEngine(options = {}) {
       pickTask,
       cradle: state.cradle,
       shelfLeds: { ...state.shelfLeds },
+      shelfGuide: rules.shelfGuide === true,
+      screenGuide: state.screenGuide ?? null,
       cartLeds: { S1: state.cradle.S1.led, S2: state.cradle.S2.led },
       bays,
       locate: {

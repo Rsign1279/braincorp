@@ -42,18 +42,25 @@ function nav() {
 }
 
 function bayCard(b) {
+  const hardwareLit = state.shelfGuide && b.shelfLed;
   const cls = [
     "slot",
     b.stale ? "stale" : b.trusted ? "fresh" : "",
     b.pendingTask ? "target" : "",
-    b.shelfLed ? "lit" : "",
+    hardwareLit ? "lit" : "",
   ].filter(Boolean).join(" ");
   const fresh = b.stale ? tag("STALE", "stale") : b.trusted ? tag("FRESH", "fresh") : tag("no sighting");
-  const guide = b.shelfLed
-    ? `<p class="sim-caption">Shelf guide ON — on-screen (unwired). Not evidence.</p>`
+  const guide = hardwareLit
+    ? `<p class="sim-caption">Shelf guide ON (guide only, not evidence).</p>`
+    : (b.screenGuide
+      ? `<p class="muted">guide (on screen only, not a light, not evidence)</p>`
+      : "");
+  // Default MVP: do not render a lit shelf LED. Keep the bay label.
+  const led = state.shelfGuide
+    ? `<span class="led ${hardwareLit ? "on" : ""}" title="shelf guide"></span>`
     : "";
   return `<div class="${cls}" data-bay="${b.bayId}">
-    <h3>${b.bayId} <span class="led ${b.shelfLed ? "on" : ""}" title="shelf guide"></span></h3>
+    <h3>${b.bayId} ${led}</h3>
     ${fresh}
     <p>Last seen: ${b.lastSku ?? "—"} · qty ${b.lastQty ?? "—"}</p>
     <p>${fmtTime(b.lastSeenAt)}</p>
@@ -186,6 +193,7 @@ function twin() {
     <section class="card">
       <h2>Twin view · two-bay aisle <span class="tag sim">SIMULATED aisle</span></h2>
       <p class="muted">Endcap moved A2 → B3 (mapRev ${state.mapRev}). A2 is STALE. B3 is the current location of DEMO-CEREAL. A1, A3, B1, B2 are never valid targets.</p>
+      ${state.shelfGuide ? "" : `<p class="muted">shelf lights off (SPEC c4b521a)</p>`}
       <div class="shelf">
         <div class="shelf-row">${a.map(bayCard).join("")}</div>
         <div class="shelf-row">${b.map(bayCard).join("")}</div>
@@ -195,7 +203,7 @@ function twin() {
       <section class="card">
         <h2>Cart <span class="tag sim">SIMULATED</span></h2>
         ${cradle()}
-        <p class="muted" style="margin-top:8px">Cart LEDs (S1/S2) tell the stocker which tote to lift after the bay QR. Shelf guides, if unwired, appear only on this screen.</p>
+        <p class="muted" style="margin-top:8px">Cart LEDs (S1/S2) tell the stocker which tote to lift after the bay QR. Shelf-bay lights stay off for the MVP (SPEC c4b521a). A shelf light is never evidence.</p>
       </section>
       <section class="card">
         <h2>Locations</h2>

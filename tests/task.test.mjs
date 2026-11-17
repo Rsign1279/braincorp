@@ -85,21 +85,22 @@ test("wrong-slot product/bay scan at close is rejected and the task stays open",
   assert.notEqual(e.getState().restockTask.status, "VERIFIED");
 });
 
-test("AT_BAY lights only S1 and only shelf target B3; never A1–B2 or S2", () => {
+test("AT_BAY lights only cart S1; all six shelfLeds stay off in default mode (SPEC c4b521a)", () => {
   const e = engine();
   reachLoaded(e);
   e.scan("ST:BAY:B3");
   const s = e.getState();
   assert.equal(s.cartLeds.S1, true);
   assert.equal(s.cartLeds.S2, false);
-  assert.equal(s.shelfLeds.B3, true);
-  for (const bay of ["A1", "A2", "A3", "B1", "B2"]) {
-    assert.equal(s.shelfLeds[bay], false, `${bay} must not light`);
+  for (const bay of ["A1", "A2", "A3", "B1", "B2", "B3"]) {
+    assert.equal(s.shelfLeds[bay], false, `${bay} must stay off`);
   }
   e.simulateRemoval("S1");
   const after = e.getState();
   assert.equal(after.cartLeds.S1, false);
-  assert.equal(after.shelfLeds.B3, false);
+  for (const bay of ["A1", "A2", "A3", "B1", "B2", "B3"]) {
+    assert.equal(after.shelfLeds[bay], false, `${bay} must stay off`);
+  }
 });
 
 test("CSV export columns match qa/trial_sheet.csv", async () => {

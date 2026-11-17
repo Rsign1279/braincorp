@@ -26,6 +26,24 @@ function snapshotLeds(engine) {
   return { cart: { ...s.cartLeds }, shelf: { ...s.shelfLeds } };
 }
 
+export const SHELF_SLOTS = ["A1", "A2", "A3", "B1", "B2", "B3"];
+
+/** SPEC c4b521a default: all six shelfLeds stay false and no shelf led commands are logged. */
+export function assertShelfLedsOff(engine, label) {
+  const s = engine.getState();
+  for (const bay of SHELF_SLOTS) {
+    if (s.shelfLeds?.[bay]) {
+      throw new Error(`${label}: shelfLed ${bay} must stay off (SPEC c4b521a)`);
+    }
+  }
+  const cmd = (s.events ?? []).find((e) =>
+    e.type === "led" && /"slot":"(A[123]|B[123])"/.test(String(e.payload ?? "")),
+  );
+  if (cmd) {
+    throw new Error(`${label}: must not emit a shelf led command: ${cmd.payload}`);
+  }
+}
+
 /** Drive a restock task to LOADED on S1 with T01 + DEMO-CEREAL. */
 export function reachLoaded(engine) {
   const st = engine.getState().restockTask.status;
@@ -84,14 +102,17 @@ export function runMilestone(engine, opts = {}) {
       start.validTargets.includes("B1") || start.validTargets.includes("B2")) {
     throw new Error("ST-M1 step 1: prop bays must never be a valid target");
   }
+  if (start.shelfGuide !== true) assertShelfLedsOff(engine, "ST-M1 step 1");
 
   engine.claim();
   requireState(engine, "CLAIMED", "ST-M1 claim");
+  if (start.shelfGuide !== true) assertShelfLedsOff(engine, "ST-M1 claim");
 
   if (includeWrongTote) {
     engine.scan("ST:TOTE:T02");
     requireMessage(engine, "Wrong tote", "ST-M1 step 2");
     requireState(engine, "CLAIMED", "ST-M1 step 2");
+    if (start.shelfGuide !== true) assertShelfLedsOff(engine, "ST-M1 step 2");
   }
 
   engine.scan("ST:TOTE:T01");
@@ -101,44 +122,33 @@ export function runMilestone(engine, opts = {}) {
   if (engine.getState().restockTask.slot !== "S1") {
     throw new Error("ST-M1 step 3: expected LOADED on S1");
   }
-  {
-    const leds = snapshotLeds(engine);
-    if (!leds.shelf.B3) throw new Error("ST-M1 step 3: shelf guide B3 should be on at LOADED (guide only)");
-    for (const bay of ["A1", "A2", "A3", "B1", "B2"]) {
-      if (leds.shelf[bay]) throw new Error(`ST-M1 step 3: shelf LED ${bay} must stay off`);
-    }
-    requireLed(engine, "S1", false, "ST-M1 step 3 cart");
-    requireLed(engine, "S2", false, "ST-M1 step 3 cart");
-  }
+  requireLed(engine, "S1", false, "ST-M1 step 3 cart");
+  requireLed(engine, "S2", false, "ST-M1 step 3 cart");
+  // SPEC c4b521a: all six shelf lights stay off in default MVP mode, including at LOADED.
+  if (start.shelfGuide !== true) assertShelfLedsOff(engine, "ST-M1 step 3");
 
   engine.scan("ST:BAY:A2");
   requireMessage(engine, "Wrong bay", "ST-M1 step 4a");
   requireState(engine, "LOADED", "ST-M1 step 4a");
   requireLed(engine, "S1", false, "ST-M1 step 4a");
   requireLed(engine, "S2", false, "ST-M1 step 4a");
-  if (snapshotLeds(engine).shelf.B3) {
-    throw new Error("ST-M1 step 4a: rejected scan must turn the shelf guide off");
-  }
+  if (start.shelfGuide !== true) assertShelfLedsOff(engine, "ST-M1 step 4a");
 
   engine.scan("ST:BAY:B3");
   requireState(engine, "AT_BAY", "ST-M1 step 4b");
   requireLed(engine, "S1", true, "ST-M1 step 4b");
   requireLed(engine, "S2", false, "ST-M1 step 4b");
-  const leds = snapshotLeds(engine);
-  for (const bay of ["A1", "A2", "A3", "B1", "B2"]) {
-    if (leds.shelf[bay]) throw new Error(`ST-M1 step 4b: shelf LED ${bay} should be off`);
-  }
+  if (start.shelfGuide !== true) assertShelfLedsOff(engine, "ST-M1 step 4b");
 
   engine.simulateRemoval("S1", { dropFraction: opts.dropFraction ?? 1 });
   requireState(engine, "PLACED", "ST-M1 step 5");
   requireLed(engine, "S1", false, "ST-M1 step 5");
   requireLed(engine, "S2", false, "ST-M1 step 5");
-  if (Object.values(snapshotLeds(engine).shelf).some(Boolean)) {
-    throw new Error("ST-M1 step 5: all shelf guides must be off after the lift");
-  }
+  if (start.shelfGuide !== true) assertShelfLedsOff(engine, "ST-M1 step 5");
 
   passingFreshCheck(engine, { visibleQty: 2, afterMs: opts.checkAfterMs ?? 1_000 });
   requireState(engine, "VERIFIED", "ST-M1 step 6");
+  if (start.shelfGuide !== true) assertShelfLedsOff(engine, "ST-M1 step 6");
 
   const steps = engine.getState().events.filter((e) =>
     ["reset", "claim", "scan", "load", "loaded", "removed", "shelf-check"].includes(e.type),
@@ -503,10 +513,12 @@ export function runMilestoneBar(engine, { wrongToteOnlyRuns = [8, 9, 10], commit
         commit,
         notes: "deliberate wrong-tote run; must not close",
       });
+      assertShelfLedsOff(engine, `milestone-bar ${i} wrong-tote`);
       engine.appendTrial(row);
       rows.push(row);
     } else {
       runMilestone(engine, { includeWrongTote: true });
+      assertShelfLedsOff(engine, `milestone-bar ${i} ST-M1`);
       const status = engine.getState().restockTask.status;
       const row = buildTrialRow(engine, {
         run_set: "milestone-bar",

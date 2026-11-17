@@ -248,7 +248,7 @@ Walk the SPEC.md §6 sequence in order. Do not skip steps. The event log must co
 
 - All 6 shelf lights, A1 A2 A3 B1 B2 B3, stay off from start to finish. Any shelf light on at any point = FAIL.
 - The event log and the host LED command log contain no `led` command for A1, A2, A3, B1, B2 or B3 (for example `{"cmd":"led","slot":"B3","on":true}`). Any such command in the log = FAIL, even if the firmware rejected it. Only `S1`, `S2` and `leds_off` LED commands are allowed.
-- No on-screen shelf guide is shown in place of the lights. Under `c4b521a` the guide is off too, so an on-screen shelf guide = FAIL (spec mismatch).
+- An on-screen B3 guide is allowed only if it is labeled as a guide and never moves the task forward (Scout, spec owner, in room on Nov 17). An unlabeled guide, a guide at any bay other than the target, or a guide that advances state = FAIL.
 - A lit shelf is never evidence. The bay is proven only by the `ST:BAY` scan (R4) plus the fresh shelf check (R6 to R8).
 
 **Guide-only variant (only if Rahul says he meant lights on the store shelf, and SPEC.md is changed to say so):** replace the shelf-light check above with this one.

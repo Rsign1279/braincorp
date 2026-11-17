@@ -90,7 +90,7 @@ The stocker lifts T01. After a stable sixty-percent drop: PLACED, LED off. We pl
 
 The app must never close a task it should not. Wrong tote stays "Wrong tote." A lookalike is "Wrong SKU," never "Wrong case." One unit on the shelf is PARTIAL, and the task stays open.
 
-If the cable is pulled after [LIVE] hardware was used, the screen shows HARDWARE LOST, and a simulated lift cannot finish the run. At CLAIMED, it can resume after reconnect, a fresh hello, and a zero check within fifteen grams, or it stays held on Recalibrate. At LOADED or AT_BAY, cancel is the only option: "HARDWARE LOST — the only allowed action is cancel." That run does not count. At PLACED or PARTIAL, the shelf check can finish, and the run counts only if the end-of-run zero check passes. Not yet in a published QA report.
+If the cable is pulled after [LIVE] hardware was used, the screen shows HARDWARE LOST, and a simulated lift cannot finish the run. At CLAIMED, it can resume after reconnect, a fresh hello, and a zero check within fifteen grams, or it stays held on Recalibrate. At LOADED or AT_BAY, cancel is the only option: "HARDWARE LOST — the only allowed action is cancel." That run does not count. At PLACED, PARTIAL, or after VERIFIED, the task is not held: the run shows pending, and it counts only if the end-of-run zero check passes. Not yet in a published QA report.
 
 ---
 
@@ -132,7 +132,7 @@ We are asking for feedback, not a partnership and not funding. Budget is zero do
 - Demo laptop OS is still blank in `PROPS_CHECKLIST.md`. Chrome or Edge is required for Web Serial.
 - Real USB scanner, webcam `BarcodeDetector`, ESP32, and load-cell trials have not been scored (`qa/run5/REPORT.md`, "Not tested").
 - Independent observer shelf record is still NA in the QA reports.
-- QA run 6 (cable-drop and serial cards) has result files under `qa/run6/` but no `REPORT.md`. The latest app commit, `64e010f`, is not in a written QA verdict.
+- QA run 6 (cable-drop and serial cards) has result files under `qa/run6/` but no `REPORT.md`. The pending-until-zero-check behavior (`5eb062d` and Forge's next fix) has no written QA verdict yet.
 - Cart deck and tote measurements, and which parts are in hand or borrowable, are still waiting on the team (`STATUS.md`).
 - Private GitHub repo `stocktrace` is not set up yet. This file is not pushed.
 - [NEEDS SOURCE]: no public figure found for associate time lost specifically when a sales-floor endcap or feature moves. The cited numbers are 2021 back-room search (Fast Company / Walmart) and 2020 first-time pick rate (Walmart Corporate).

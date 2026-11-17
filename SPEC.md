@@ -4,7 +4,7 @@ Status: DRAFT for council use. All thresholds are proposed defaults, tunable in 
 
 ## 1. Physical layout (matches Rahul's reference image)
 - Shelf bays labelled `A1 A2 A3` (top) and `B1 B2 B3` (bottom). Demo uses two bays: original seasonal bay `A2`, moved endcap `B3`. Backroom staging = `BACKROOM-01`.
-- Cart: hand-pushed, two cradle slots `S1` (left) and `S2` (right), each on its own load cell, each with its own LED. Decision: lights are on the CART slots (tells the stocker which tote to take), driven by the cart ESP32 on the same USB cable. Shelf-bay lights are NOT in the MVP; the bay is confirmed by scanning its QR label.
+- Cart: hand-pushed, two cradle slots `S1` (left) and `S2` (right), each on its own load cell, each with its own LED. Decision: lights are on the CART slots (tells the stocker which tote to take), driven by the cart ESP32 on the same USB cable. Shelf-bay lights (A1–B3, ESP32 pins per `firmware/WIRING.md`) are a GUIDE only: once the correct tote is scanned (R2 + R3 pass, state LOADED), the target bay's light turns on to show the stocker where to go; it turns off at PLACED or on any rejection/cancel. A lit shelf is NEVER evidence: only the bay QR scan (R4) and the fresh shelf check (R6–R8) prove the item reached the right bay. If shelf-light hardware isn't wired, the app shows the guide on screen and the demo still passes.
 - Demo uses only bays `A2` and `B3`; `A1 A3 B1 B2` are labelled props and must never be a valid target.
 - Laptop + USB webcam on stand (shelf check) + webcam or USB scanner (QR). ESP32 to laptop over USB serial only. No Wi-Fi.
 

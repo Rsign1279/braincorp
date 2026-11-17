@@ -1,0 +1,5 @@
+cancel@AT_BAY: AT_BAY { S1: false, S2: false }
+rescan B3: AT_BAY { S1: false, S2: false } cancelled
+lift S1: AT_BAY Wrong slot
+guide mode LOADED shelfLeds on: [ 'B3' ]
+guide mode after Wrong tote: Wrong tote [ 'B3' ]

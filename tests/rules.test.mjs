@@ -76,11 +76,11 @@ test("R2: T01 accepted, T02 rejected as Wrong tote", () => {
   assert.equal(ev.message, "Wrong tote");
 });
 
-test("R3: DEMO-CEREAL accepted, DEMO-LOOKALIKE rejected as Wrong case", () => {
+test("R3: DEMO-CEREAL accepted, DEMO-LOOKALIKE rejected as Wrong SKU", () => {
   assert.equal(evaluateCaseScan("ST:SKU:DEMO-CEREAL", task).accepted, true);
   const ev = evaluateCaseScan("ST:SKU:DEMO-LOOKALIKE", task);
   assert.equal(ev.accepted, false);
-  assert.equal(ev.message, "Wrong case");
+  assert.equal(ev.message, "Wrong SKU");
 });
 
 test("R4: B3 accepted; A2, neighbor B2, other-row A3, and ST:LOC rejected", () => {
@@ -190,7 +190,7 @@ test("R7: missing item QR or missing bay QR is Unreadable, retake; wrong product
   const missBay = evaluateShelfCheck({ ...base, check: { ...base.check, bayDecoded: false, bayId: null } });
   assert.equal(missBay.message, "Unreadable, retake");
   const wrongSku = evaluateShelfCheck({ ...base, check: { ...base.check, sku: "DEMO-LOOKALIKE" } });
-  assert.equal(wrongSku.message, "Wrong case");
+  assert.equal(wrongSku.message, "Wrong SKU");
   assert.equal(wrongSku.close, false);
   const wrongBay = evaluateShelfCheck({ ...base, check: { ...base.check, bayId: "A2" } });
   assert.equal(wrongBay.message, "Wrong bay");

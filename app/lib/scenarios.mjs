@@ -209,7 +209,7 @@ export function runCard(engine, cardId, opts = {}) {
         engine.claim();
         engine.scan("ST:TOTE:T01");
         engine.scan("ST:SKU:DEMO-LOOKALIKE");
-        requireMessage(engine, "Wrong case", cardId);
+        requireMessage(engine, "Wrong SKU", cardId);
         requireState(engine, "CLAIMED", cardId);
         break;
       case "ST-R2-SKIP":

@@ -74,7 +74,7 @@ export function evaluateCaseScan(payload, task) {
   if (parsed.sku === task.sku) {
     return { rule: "R3", accepted: true, message: null, parsed };
   }
-  return { rule: "R3", accepted: false, message: MESSAGES.wrongCase, parsed };
+  return { rule: "R3", accepted: false, message: MESSAGES.wrongSku, parsed };
 }
 
 export function evaluateBayScan(payload, task, fixtures) {
@@ -219,7 +219,7 @@ export function evaluateShelfCheck({ check, removalAt, task, rules }) {
     return result;
   }
   if (check.sku !== task.sku) {
-    result.message = MESSAGES.wrongCase;
+    result.message = MESSAGES.wrongSku;
     result.r7 = { accepted: false, skuDecoded, bayDecoded, skuMatch: false };
     return result;
   }

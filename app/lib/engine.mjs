@@ -184,18 +184,31 @@ export function createEngine(options = {}) {
     return SerialProtocol.buildCommand("led", { slot, on: Boolean(on) }, { shelfLeds: shelf }).trim();
   }
 
+  function protocolLedsOffLine() {
+    return SerialProtocol.buildCommand("leds_off", {}).trim();
+  }
+
   function setLedsAllOff() {
+    // SPEC 862386b: every LED change, including leds_off and a guide-mode
+    // shelf light turning off, is written to the event log. Default mode
+    // still never emits an A1–B3 `led` command.
+    const cartWasOn = Boolean(state.cradle.S1?.led || state.cradle.S2?.led);
+    const shelfWasOn = rules.shelfGuide === true && Object.values(state.shelfLeds).some(Boolean);
+    turnOffShelfGuide();
     if (hardware.ledsOff) hardware.ledsOff();
     else {
-      state.cradle.S1.led = false;
-      state.cradle.S2.led = false;
-    }
-    state.screenGuide = null;
-    // Default MVP (SPEC c4b521a): shelfLeds stay false and we never emit a shelf led command.
-    if (rules.shelfGuide === true) {
-      for (const id of Object.keys(state.shelfLeds)) state.shelfLeds[id] = false;
+      if (state.cradle.S1) state.cradle.S1.led = false;
+      if (state.cradle.S2) state.cradle.S2.led = false;
     }
     syncLedsFromHardware();
+    if (cartWasOn || shelfWasOn) {
+      log({
+        type: "led",
+        payload: protocolLedsOffLine(),
+        message: "leds_off",
+        accepted: true,
+      });
+    }
   }
 
   /* SPEC c4b521a: shelf-bay lights stay OFF for the MVP (shelfGuide false).
@@ -206,7 +219,9 @@ export function createEngine(options = {}) {
      a duplicate scan is not a rejection and does not clear the guide;
      reappears on the next accepted step still in LOADED or AT_BAY.
      If Rahul enables store-shelf lights (shelfGuide true), the same lifecycle
-     drives shelfLeds plus PROTOCOL.md led lines. A lit shelf is never evidence. */
+     drives shelfLeds plus PROTOCOL.md led lines. A lit shelf is never evidence.
+     SPEC 862386b: every LED change, including leds_off and a shelf light
+     turning off, is written to the event log. */
   function turnOnShelfGuide(bay) {
     const task = restock();
     const target = bay ?? task.targetBay;

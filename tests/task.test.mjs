@@ -67,7 +67,7 @@ test("wrong-item product scan at the slot is rejected and the task stays open", 
     skuDecoded: true,
     bayDecoded: true,
   });
-  assert.equal(e.getState().message, "Wrong case");
+  assert.equal(e.getState().message, "Wrong SKU");
   assert.notEqual(e.getState().restockTask.status, "VERIFIED");
 });
 

@@ -12,7 +12,7 @@
 export const MESSAGES = {
   foreign: "Not a StockTrace code",
   wrongTote: "Wrong tote",
-  wrongCase: "Wrong case",
+  wrongSku: "Wrong SKU",
   wrongBay: "Wrong bay",
   wrongSlot: "Wrong slot",
   oldImage: "Old image",

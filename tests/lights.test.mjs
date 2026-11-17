@@ -107,6 +107,10 @@ test("guide mode: shelf guide turns off at PLACED (R5), and only the target bay 
   assert.equal(placed.restockTask.status, "PLACED");
   assert.equal(placed.cartLeds.S1, false);
   assertShelfAllOff(placed, "at PLACED");
+  const b3Off = SerialProtocol.buildCommand("led", { slot: "B3", on: false }, { shelfLeds: true }).trim();
+  const ledsOff = SerialProtocol.buildCommand("leds_off", {}).trim();
+  assert.ok(placed.events.some((ev) => ev.type === "led" && ev.payload === b3Off), "PLACED must log B3 shelf guide off");
+  assert.ok(placed.events.some((ev) => ev.type === "led" && ev.payload === ledsOff), "PLACED must log leds_off");
 });
 
 test("guide mode: task cancel turns the shelf guide and cart LEDs off", () => {
@@ -220,4 +224,47 @@ test("default mode: screen guide clears on wrong tote (LOADED and AT_BAY) and on
   assert.equal(e2.getState().screenGuide, null);
   assert.equal(e2.getState().cartLeds.S1, true);
   assertShelfLedsOff(e2, "wrong slot default");
+});
+
+test("N4: guide mode logs every shelf-light off and leds_off; default mode has no A1–B3 led lines", () => {
+  const b3On = SerialProtocol.buildCommand("led", { slot: "B3", on: true }, { shelfLeds: true }).trim();
+  const b3Off = SerialProtocol.buildCommand("led", { slot: "B3", on: false }, { shelfLeds: true }).trim();
+  const ledsOff = SerialProtocol.buildCommand("leds_off", {}).trim();
+  const s1On = SerialProtocol.buildCommand("led", { slot: "S1", on: true }).trim();
+
+  const placed = engine({ shelfGuide: true });
+  reachLoaded(placed);
+  assert.ok(placed.getState().events.some((ev) => ev.type === "led" && ev.payload === b3On));
+  placed.scan("ST:BAY:B3");
+  assert.ok(placed.getState().events.some((ev) => ev.type === "led" && ev.payload === s1On));
+  placed.simulateRemoval("S1", { dropFraction: 1 });
+  const afterPlace = placed.getState();
+  assert.equal(afterPlace.restockTask.status, "PLACED");
+  assert.ok(afterPlace.events.some((ev) => ev.type === "led" && ev.payload === b3Off), "shelf light off at PLACED is in the log");
+  assert.ok(afterPlace.events.some((ev) => ev.type === "led" && ev.payload === ledsOff), "leds_off at PLACED is in the log");
+
+  const rejected = engine({ shelfGuide: true });
+  reachLoaded(rejected);
+  rejected.scan("ST:BAY:A2");
+  const afterReject = rejected.getState();
+  assert.equal(afterReject.message, "Wrong bay");
+  assert.ok(afterReject.events.some((ev) => ev.type === "led" && ev.payload === b3Off), "shelf light off on rejection is in the log");
+
+  const cancelled = engine({ shelfGuide: true });
+  reachLoaded(cancelled);
+  cancelled.scan("ST:BAY:B3");
+  cancelled.cancelTask();
+  const afterCancel = cancelled.getState();
+  assert.equal(afterCancel.restockTask.status, "OPEN");
+  assert.ok(afterCancel.events.some((ev) => ev.type === "led" && ev.payload === b3Off), "shelf light off on cancel is in the log");
+  assert.ok(afterCancel.events.some((ev) => ev.type === "led" && ev.payload === ledsOff), "leds_off on cancel is in the log");
+
+  const def = engine({ shelfGuide: false });
+  const end = runMilestone(def, { includeWrongTote: true });
+  assert.equal(end.restockTask.status, "VERIFIED");
+  noShelfLedCommands(end, "default ST-M1");
+  const ledPayloads = end.events.filter((ev) => ev.type === "led").map((ev) => ev.payload);
+  assert.ok(ledPayloads.includes(s1On), "default mode still logs cart S1 on");
+  assert.ok(ledPayloads.includes(ledsOff), "default mode logs leds_off at PLACED");
+  assert.equal(ledPayloads.some((p) => /"slot":"(A[123]|B[123])"/.test(p)), false);
 });

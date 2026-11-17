@@ -49,6 +49,9 @@ Scale health: unloaded reading must be within ±15 g of tare before and after ea
 - PLACED→VERIFIED: R6, R7, R8 pass.
 - PLACED→PARTIAL: R6, R7 pass, R8 = 1. Stays open; a later check can still verify.
 - Any rejection logs the reason and leaves the state unchanged.
+- Rejections include wrong tote, wrong SKU, wrong bay, wrong slot, and any scan that is valid but out of order (e.g. a SKU scan at LOADED, a bay scan at CLAIMED). All are logged `accepted:false` with a reason; only a scan that causes a transition is logged `accepted:true`.
+- Cancel: allowed from CLAIMED, LOADED or AT_BAY. Returns the task to OPEN, clears the slot assignment, turns both slot LEDs off, clears the screen guide (and shelf light if `shelfGuide` is on), and logs `task_cancelled` with the state it left. Not allowed at PLACED or later (the tote is already off the cart): finish the shelf check instead.
+- Guide (screen, or shelf light when enabled): shows the target bay from LOADED through AT_BAY, clears at PLACED, on cancel, and on ANY rejection (wrong tote, SKU, bay or slot); it reappears on the next accepted step while the state is still LOADED/AT_BAY. Never evidence.
 Pick task is independent: picker sees R1 result, verifies SKU QR at the shown bay, records found / not found before `deadline`.
 
 ## 6. First milestone — acceptance test (one QR-verified tote handoff)

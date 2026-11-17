@@ -62,7 +62,7 @@ StockTrace is a student-team prototype for this IGNITE brief. It closes a restoc
 
 QR decides tote, case, and bay identity. Weight never tells items apart; it only confirms a lift of at least sixty percent on the lit slot, held stable. The cart lights the correct slot. Shelf lights stay off and are never evidence. A bay name on screen is only a guide.
 
-Aisle data is [SIMULATED]. A robot re-check is [PROPOSED]. A cart picture is a concept render. LocateAnything, if shown, is recorded and labeled "research evaluation, not part of the product."
+Aisle data is [SIMULATED]. A robot re-check is [PROPOSED]. A cart picture is labeled "concept render" [NEEDS CONFIRMATION from Rahul: render or real cart]. LocateAnything, if shown, is recorded and labeled "research evaluation, not part of the product."
 
 ---
 
@@ -136,4 +136,5 @@ We are asking for feedback, not a partnership and not funding. Budget is zero do
 - Cart deck and tote measurements, and which parts are in hand or borrowable, are still waiting on the team (`STATUS.md`).
 - Private GitHub repo `stocktrace` is not set up yet. This file is not pushed.
 - [NEEDS SOURCE]: no public figure found for associate time lost specifically when a sales-floor endcap or feature moves. The cited numbers are 2021 back-room search (Fast Company / Walmart) and 2020 first-time pick rate (Walmart Corporate).
+- Whether Rahul's cart image is a concept render or a real cart photo (slide 2).
 - Whether to keep the name StockTrace (`SPEC.md` §8).

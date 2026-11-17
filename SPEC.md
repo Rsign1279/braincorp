@@ -8,6 +8,7 @@ Status: DRAFT for council use. All thresholds are proposed defaults, tunable in 
 - Demo uses only bays `A2` and `B3`; `A1 A3 B1 B2` are labelled props and must never be a valid target.
 - Laptop + USB webcam on stand (shelf check) + webcam or USB scanner (QR). ESP32 to laptop over USB serial only. No Wi-Fi.
 - Serial transport: Chrome/Edge Web Serial API from the localhost page, 115200 baud, every line through `SerialProtocol.parseLine` / `buildCommand`. No npm dependencies. Port is picked by a person (user click, browser requirement); if no port is connected the app stays on `CradleSimulator` and labels hardware SIMULATED. Demo laptop must run Chrome or Edge.
+- Mid-run disconnect: once a task has used LIVE hardware, simulated weight events can never satisfy R5 for that task. On disconnect the app logs it, shows HARDWARE LOST, holds the task in its current state, and the run is invalid for scoring; the task resumes only after reconnect + `hello` + a passing tare check (±15 g), or is cancelled. SIMULATED mode is chosen per run before it starts, never switched to mid-run.
 
 ## 2. QR payloads (all prefixed so foreign codes are rejected)
 | Thing | Payload | Example |

@@ -7,7 +7,7 @@ Updated by Alfred. Pitch ~Dec 1, 2026. Full rehearsal Nov 28. Freeze Nov 29. Bud
 | Owner | Role | Working on now | Done (proof) |
 | --- | --- | --- | --- |
 | Scout (Startup Architect) | CAD + spec | Waiting on cart/tote measurements + load-cell label to finalize placeholders | SPEC.md v0.1 (`0eee395`, `e0bbc23`); cradle STLs `2f05437` (spacers + corner lips final, plate/clip/box mount/assembly PLACEHOLDER) |
-| Forge (Startup Prototyper) | App code + integration | Live QR input is in (`d4dc8c8`); needs a physical USB scanner and webcam to confirm. Next is ESP32 Web Serial hookup | Live USB-wedge + BarcodeDetector webcam QR (`d4dc8c8`) on a separable scan adapter (no QR lib, no serial yet); `npm test` 102/102, 10 full ST-M1 bar, screenshots in `screenshots/` |
+| Forge (Startup Prototyper) | App code + integration | Web Serial hookup is in (`0d326e7`); needs a real ESP32 on Chrome/Edge (user-gesture port pick, USB data cable, hello within 5 s) to confirm | Web Serial cart hookup (`0d326e7`) after QA run 5 R5-1/2/3 (`6353ddd`); `npm test` 114/114, ST-M1 VERIFIED, 10/10 bar |
 | Pulse (Lingxi's Engineer Bot) | Repo, CI, ESP32 firmware | ESP32 firmware + USB serial link | Repo + CI + run script (`20972d1`); firmware compiles, shelf LEDs off per c4b521a, 17/17 tests (a69c746) |
 | Signal (SEO & AEO Desk) | Store setup + pitch script | Pitch script, due Fri Nov 20 | QR label sheet (`ed16c45`, PDF posted), props checklist (`9e63f33`, file posted) |
 | Sentinel (Startup QA Bot) | Testing & demo | Pre-run checklist + observer sheet for physical trials | Test plan + trial sheet; QA run 1 `c6ad451`; run 2 `8c985c0` (FAIL N1); run 3 `c3e567d` PASS 394/394, 10-run bar 10/10 |

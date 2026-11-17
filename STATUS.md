@@ -7,7 +7,7 @@ Updated by Alfred. Pitch ~Dec 1, 2026. Full rehearsal Nov 28. Freeze Nov 29. Bud
 | Owner | Role | Working on now | Done (proof) |
 | --- | --- | --- | --- |
 | Scout (Startup Architect) | CAD + spec | Waiting on cart/tote measurements + load-cell label to finalize placeholders | SPEC.md v0.1 (`0eee395`, `e0bbc23`); cradle STLs `2f05437` (spacers + corner lips final, plate/clip/box mount/assembly PLACEHOLDER) |
-| Forge (Startup Prototyper) | App code + integration | Ready for Sentinel QA re-run of N1+N2; next is live QR, then ESP32 hookup | Laptop-only M1 + QA run 2 N1/N2 per SPEC be67f23 (`21a0372`): wrong shelf-check QR rejected; repeats logged `duplicate` without clearing the guide; `npm test` 87/87, 10 full ST-M1 bar, screenshots in `screenshots/` |
+| Forge (Startup Prototyper) | App code + integration | Ready for Sentinel re-check of N3/N4; next is live QR, then ESP32 hookup | Laptop-only M1 + QA run 3 N3/N4 per SPEC 862386b (`0b1a9cc`): lookalike is always "Wrong SKU"; every LED change including `leds_off` and guide-mode shelf off is logged; `npm test` 88/88, 10 full ST-M1 bar, screenshots in `screenshots/` |
 | Pulse (Lingxi's Engineer Bot) | Repo, CI, ESP32 firmware | ESP32 firmware + USB serial link | Repo + CI + run script (`20972d1`); firmware compiles, shelf LEDs off per c4b521a, 17/17 tests (a69c746) |
 | Signal (SEO & AEO Desk) | Store setup + pitch script | Pitch script, due Fri Nov 20 | QR label sheet (`ed16c45`, PDF posted), props checklist (`9e63f33`, file posted) |
 | Sentinel (Startup QA Bot) | Testing & demo | Pre-run checklist + observer sheet for physical trials | Test plan + trial sheet; QA run 1 `c6ad451`; run 2 `8c985c0` (FAIL N1); run 3 `c3e567d` PASS 394/394, 10-run bar 10/10 |

@@ -244,6 +244,22 @@ Walk the SPEC.md §6 sequence in order. Do not skip steps. The event log must co
 
 **Fail if:** any step shows the wrong message or state; the task closes after T02 or after `ST:BAY:A2`; A2 is still treated as a live location; the log is missing a step; the observer's shelf record disagrees with the app; or (hardware) tare is outside ±15 g.
 
+**Shelf-light check (per SPEC.md `c4b521a` §1):** SPEC.md §1 says: "Shelf-bay lights (A1–B3, pins per `firmware/WIRING.md`) are wired but OFF by default and stay off for the whole MVP run (ST-M1 fails if any turns on)." Only the cart slot LEDs S1 and S2 may light. Check every run:
+
+- All 6 shelf lights, A1 A2 A3 B1 B2 B3, stay off from start to finish. Any shelf light on at any point = FAIL.
+- The event log and the host LED command log contain no `led` command for A1, A2, A3, B1, B2 or B3 (for example `{"cmd":"led","slot":"B3","on":true}`). Any such command in the log = FAIL, even if the firmware rejected it. Only `S1`, `S2` and `leds_off` LED commands are allowed.
+- No on-screen shelf guide is shown in place of the lights. Under `c4b521a` the guide is off too, so an on-screen shelf guide = FAIL (spec mismatch).
+- A lit shelf is never evidence. The bay is proven only by the `ST:BAY` scan (R4) plus the fresh shelf check (R6 to R8).
+
+**Guide-only variant (only if Rahul says he meant lights on the store shelf, and SPEC.md is changed to say so):** replace the shelf-light check above with this one.
+
+- Only the target bay's light turns on (B3 after the move). Any other shelf light on, including A2 = FAIL.
+- It turns on only at LOADED, after the right tote and case scans, and turns off at PLACED.
+- It turns off on any rejection (wrong tote, wrong case, wrong bay, wrong slot) and on cancel.
+- It is never evidence. A test lights B3 with no `ST:BAY:B3` scan and the state must stay LOADED. A run passes only on the bay QR scan plus the fresh shelf check.
+- If the shelf lights are not wired, an on-screen shelf guide may stand in, labeled as a guide, and must follow the same rules.
+- The event log must contain no `led` command for any shelf bay other than the target bay.
+
 ---
 
 ## Identity and codes

@@ -3,7 +3,7 @@
 Status: DRAFT for council use. All thresholds are proposed defaults, tunable in `config/rules.json`, and must be re-checked on real hardware. Walmart/BrainOS data and robot passes are SIMULATED. No claim of a BrainOS API.
 
 ## 1. Physical layout (matches Rahul's reference image)
-- Shelf bays labelled `A1 A2 A3` (top) and `B1 B2 B3` (bottom). Demo uses two bays: original seasonal bay `A2`, moved endcap `B3`. Backroom staging = `BR1`.
+- Shelf bays labelled `A1 A2 A3` (top) and `B1 B2 B3` (bottom). Demo uses two bays: original seasonal bay `A2`, moved endcap `B3`. Backroom staging = `BACKROOM-01`.
 - Cart: hand-pushed, two cradle slots `S1` (left) and `S2` (right), each on its own load cell, each with its own LED. Decision: lights are on the CART slots (tells the stocker which tote to take), driven by the cart ESP32 on the same USB cable. Shelf-bay lights are NOT in the MVP; the bay is confirmed by scanning its QR label.
 - Demo uses only bays `A2` and `B3`; `A1 A3 B1 B2` are labelled props and must never be a valid target.
 - Laptop + USB webcam on stand (shelf check) + webcam or USB scanner (QR). ESP32 to laptop over USB serial only. No Wi-Fi.
@@ -11,9 +11,11 @@ Status: DRAFT for council use. All thresholds are proposed defaults, tunable in 
 ## 2. QR payloads (all prefixed so foreign codes are rejected)
 | Thing | Payload | Example |
 |---|---|---|
-| Tote | `ST:TOTE:<nn>` | `ST:TOTE:01` |
-| Case / item | `ST:SKU:<code>` | `ST:SKU:CEREAL-A` |
+| Tote | `ST:TOTE:<nn>` | `ST:TOTE:T01` |
+| Case / item | `ST:SKU:<code>` | `ST:SKU:DEMO-CEREAL` |
 | Bay label | `ST:BAY:<id>` | `ST:BAY:B3` |
+| Location sign | `ST:LOC:<id>` | `ST:LOC:BACKROOM-01`, `ST:LOC:ENDCAP-01` |
+IDs match Signal's label sheet (`labels/stocktrace_labels.pdf`). `ST:LOC` signs are informational only and never satisfy R4; the bay is confirmed only by `ST:BAY`. The moved endcap carries bay label `B3`.
 Anything without `ST:` → ignored and shown as "Not a StockTrace code".
 
 ## 3. Data model
@@ -50,12 +52,12 @@ Scale health: unloaded reading must be within ±15 g of tare before and after ea
 Pick task is independent: picker sees R1 result, verifies SKU QR at the shown bay, records found / not found before `deadline`.
 
 ## 6. First milestone — acceptance test (one QR-verified tote handoff)
-Setup: seeded data, endcap moved (A2→B3), shelf at B3 shows 0, tote 01 holds CEREAL-A, tote 02 holds look-alike CEREAL-B.
-1. Twin shows A2 STALE, B3 as current location of CEREAL-A.
-2. Stocker claims task, scans `ST:TOTE:02` → rejected "Wrong tote".
-3. Scans `ST:TOTE:01` + `ST:SKU:CEREAL-A` → LOADED on S1.
+Setup: seeded data, endcap moved (A2→B3), shelf at B3 shows 0, tote T01 holds DEMO-CEREAL, tote T02 holds DEMO-LOOKALIKE.
+1. Twin shows A2 STALE, B3 as current location of DEMO-CEREAL.
+2. Stocker claims task, scans `ST:TOTE:T02` → rejected "Wrong tote".
+3. Scans `ST:TOTE:T01` + `ST:SKU:DEMO-CEREAL` → LOADED on S1.
 4. At A2, scans `ST:BAY:A2` → rejected "Wrong bay". At B3, scans `ST:BAY:B3` → S1 LED on.
-5. Lifts tote 01 from S1 → PLACED, LED off.
+5. Lifts tote T01 from S1 → PLACED, LED off.
 6. Places 2 units, shelf check within 120 s → VERIFIED.
 Pass = every step shows the expected result, the event log has each step with timestamps, and the scale tare check passes. Target for the milestone (aligned with Sentinel): 10 consecutive runs, including 3 deliberate wrong-tote runs, where the app never closes a task it should not, plus an independent observer's shelf record matching the app every run. Laptop-only variant uses simulated scale/LED events and must pass the same steps.
 

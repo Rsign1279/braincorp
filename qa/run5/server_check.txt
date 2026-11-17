@@ -1,0 +1,17 @@
+== GET / ==
+HTTP 200 text/html 2309 bytes
+SIMULATED in index.html: 3
+live QR section: True shortcut chips SIMULATED: True
+== GET /app/ui.js ==
+HTTP 200 16965 bytes
+SIMULATED in ui.js: 11
+WEBCAM_UNSUPPORTED imported: True
+guide label in ui.js: 1
+== GET /api/rules ==
+shelfGuide = False
+== API walk ==
+LOADED? LOADED screenGuide B3 shelfLeds on []
+unknown usb: message=Unknown code status=LOADED guide=None
+scan sources after usb then webcam T01: ST:TOTE:T01 source=usb accepted=True msg=tote recorded
+led events: ['{"cmd":"led","slot":"S1","on":true}', '{"cmd":"leds_off"}']
+server stopped

@@ -350,6 +350,7 @@ export function createEngine(options = {}) {
     setLedsAllOff();
     hardwareLost = false;
     if (hardware.lost || hardware.mode === "HARDWARE LOST") hardware.goSim?.();
+    syncLedsFromHardware();
     usedLiveHardware = hardware.live === true || hardware.mode === "LIVE";
     setMessage("");
     log({ type: "task_cancelled", accepted: true, message: "task_cancelled", state: left });
@@ -752,14 +753,37 @@ export function createEngine(options = {}) {
     };
   }
 
+  function intendedCartLeds() {
+    return {
+      S1: state.cradle.S1?.led === true,
+      S2: state.cradle.S2?.led === true,
+    };
+  }
+
+  // PROTOCOL.md has no LED query / state report. The board drives all
+  // LEDs LOW in setup() before hello (opening the port resets it), so
+  // after hello we re-send the app's authoritative cart LED command
+  // via buildCommand (led / leds_off). Shelf LEDs are never sent.
+  function resyncCartLedsAfterHello(intended) {
+    const s1 = intended?.S1 === true;
+    const s2 = intended?.S2 === true;
+    if (s1 && !s2) hardware.setLed?.("S1", true);
+    else if (s2 && !s1) hardware.setLed?.("S2", true);
+    else if (hardware.ledsOff) hardware.ledsOff();
+    else hardware.command?.("leds_off");
+    syncLedsFromHardware();
+  }
+
   function connectSerial({ fw } = {}) {
     if (runInProgress() && !usedLiveHardware && !hardwareLost) {
       setMessage(MODE_SWITCH_MID_RUN, true);
       log({ type: "serial", accepted: false, message: MODE_SWITCH_MID_RUN, state: restock()?.status, source: "serial" });
       return getState();
     }
+    const intended = intendedCartLeds();
     hardware.goLive?.({ fw });
     usedLiveHardware = true;
+    resyncCartLedsAfterHello(intended);
     log({ type: "serial", message: fw ? `cart connected (fw ${fw})` : "cart connected", accepted: true, source: "serial" });
     if (hardwareLost || endOfRunZeroRequired) {
       hardware.command?.("zero_report");

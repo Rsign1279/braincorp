@@ -355,6 +355,56 @@ test("cancel during HARDWARE LOST works per F3", () => {
   assert.equal(e.getRunMeta().runValid, false);
 });
 
+test("R6-4: cancel during HARDWARE LOST at AT_BAY turns engine cart LEDs off to match the leds_off log", () => {
+  const hw = new SwitchableCradle();
+  const e = engine(hw);
+  liveTo(e, "AT_BAY");
+  assert.equal(e.getState().cartLeds.S1, true);
+  e.disconnectSerial({ reason: SERIAL_DISCONNECTED });
+  const cancelled = e.cancelTask();
+  assert.equal(cancelled.restockTask.status, "OPEN");
+  assert.equal(cancelled.cartLeds.S1, false, "engine cart LED must go off with the leds_off log");
+  assert.equal(cancelled.cartLeds.S2, false);
+  assert.equal(cancelled.cradle.S1.led, false);
+  assert.equal(hw.getLeds().S1, false);
+  assert.equal(hw.getLeds().S2, false);
+  const ledOff = e.getState().events.filter((ev) => ev.type === "led" && String(ev.message ?? ev.payload ?? "").includes("leds_off")).at(-1);
+  assert.ok(ledOff, "N4: leds_off must be logged when the cart LED was on");
+});
+
+test("R6-4: after hello the app re-sends its authoritative cart LED command (protocol has no LED query)", () => {
+  const hw = new SwitchableCradle();
+  const e = engine(hw);
+  liveTo(e, "AT_BAY");
+  assert.equal(e.getState().cartLeds.S1, true);
+  e.takeSerialOutbound();
+  e.disconnectSerial({ reason: SERIAL_DISCONNECTED });
+  e.connectSerial({ fw: "0.1.0" });
+  const out = e.takeSerialOutbound();
+  const want = SerialProtocol.buildCommand("led", { slot: "S1", on: true }).trim();
+  assert.ok(
+    out.some((line) => String(line).trim() === want),
+    `expected ${want} in outbound after hello, got ${JSON.stringify(out)}`,
+  );
+  assert.equal(e.getState().cartLeds.S1, true);
+  assert.equal(hw.getLeds().S1, true);
+  // cancel-then-reconnect: board booted off, app must push leds_off
+  const e2 = engine(new SwitchableCradle());
+  liveTo(e2, "AT_BAY");
+  e2.disconnectSerial({ reason: SERIAL_DISCONNECTED });
+  e2.cancelTask();
+  e2.takeSerialOutbound();
+  e2.connectSerial({ fw: "0.1.0" });
+  const offOut = e2.takeSerialOutbound();
+  const wantOff = SerialProtocol.buildCommand("leds_off", {}).trim();
+  assert.ok(
+    offOut.some((line) => String(line).trim() === wantOff),
+    `expected ${wantOff} after cancel+hello, got ${JSON.stringify(offOut)}`,
+  );
+  assert.equal(e2.getState().cartLeds.S1, false);
+  assert.equal(e2.getState().cartLeds.S2, false);
+});
+
 for (const status of ["PLACED", "PARTIAL"]) {
   test(`pull at ${status}: shelf check before reconnect leaves validity pending, then passing zero is valid`, () => {
     const hw = new SwitchableCradle();

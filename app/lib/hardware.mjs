@@ -194,9 +194,9 @@ export class SwitchableCradle extends HardwareBus {
 
   command(cmd, fields = {}) {
     if (this.live || this.lost) {
-      if (this.lost) return [];
-      const built = buildOutboundCommand(cmd, fields);
-      if (built.ok && built.line) this.outbound.push(built.line);
+      // Even while the cable is gone, keep the local cart LED cache in
+      // sync with commanded state so the engine/UI can match the log.
+      // Outbound is only queued when live — there is no port to write.
       if (cmd === "led" && !isShelfLedCommand(cmd, fields)) {
         this.leds[fields.slot] = Boolean(fields.on);
       }
@@ -204,6 +204,9 @@ export class SwitchableCradle extends HardwareBus {
         this.leds.S1 = false;
         this.leds.S2 = false;
       }
+      if (this.lost) return [];
+      const built = buildOutboundCommand(cmd, fields);
+      if (built.ok && built.line) this.outbound.push(built.line);
       return [];
     }
     const line = SerialProtocol.buildCommand(cmd, fields);

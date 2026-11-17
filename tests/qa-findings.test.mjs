@@ -98,7 +98,7 @@ test("F4: valid-but-wrong-step scans are logged accepted:false with a reason", (
   assert.equal(loaded.getState().restockTask.status, "LOADED");
   const lookalike = lastAcceptedFlag(loaded);
   assert.equal(lookalike.accepted, false);
-  assert.match(String(lookalike.message), /not valid at LOADED|Wrong case|Wrong SKU/);
+  assert.equal(lookalike.message, "Wrong SKU");
 
   const toteEngine = engine();
   reachLoaded(toteEngine);

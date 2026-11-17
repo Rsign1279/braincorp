@@ -1,0 +1,7 @@
+LOADED shelf on: [ 'B3' ]
+after Wrong tote at LOADED: Wrong tote []
+AT_BAY shelf on: [ 'B3' ]
+after cancel at AT_BAY: OPEN []
+PLACED shelf on: []
+default rules, ST:BAY:A2 at PLACED log: {"rule":"R7","accepted":true,"message":"bay QR in check"}
+then shelf check qty 2: PLACED Wrong bay

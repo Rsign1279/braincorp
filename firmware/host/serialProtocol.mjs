@@ -143,7 +143,7 @@ export class SerialProtocol {
    * @param {unknown} obj
    * @returns {{ok: true} | {ok: false, error: string}}
    */
-  static validateCommand(obj) {
+  static validateCommand(obj, { shelfLeds = false } = {}) {
     if (obj === null || typeof obj !== "object" || Array.isArray(obj)) {
       return { ok: false, error: "command must be an object" };
     }
@@ -155,6 +155,9 @@ export class SerialProtocol {
       case "led": {
         if (!SerialProtocol.isSlot(obj.slot)) {
           return { ok: false, error: "led requires slot S1, S2, or A1–B3" };
+        }
+        if (!shelfLeds && SerialProtocol.SHELF_SLOTS.includes(obj.slot)) {
+          return { ok: false, error: "shelf LEDs disabled (SPEC v0.1: not in MVP)" };
         }
         if (typeof obj.on !== "boolean") {
           return { ok: false, error: "led requires on boolean" };
@@ -188,7 +191,7 @@ export class SerialProtocol {
    * @param {object} [fields]
    * @returns {string}
    */
-  static buildCommand(cmd, fields = {}) {
+  static buildCommand(cmd, fields = {}, { shelfLeds = false } = {}) {
     if (typeof cmd !== "string" || cmd === "") {
       throw new Error("cmd is required");
     }
@@ -196,7 +199,7 @@ export class SerialProtocol {
       throw new Error("fields must be an object");
     }
     const value = SerialProtocol.#normalizeCommand(cmd, fields);
-    const check = SerialProtocol.validateCommand(value);
+    const check = SerialProtocol.validateCommand(value, { shelfLeds });
     if (!check.ok) {
       throw new Error(check.error);
     }
@@ -274,6 +277,7 @@ export class SerialProtocol {
  */
 export class CradleSimulator {
   constructor(opts = {}) {
+    this.shelfLeds = opts.shelfLeds ?? false;
     this.minLoadG = opts.minLoadG ?? SerialProtocol.MIN_LOAD_G;
     this.unloadDropFrac = opts.unloadDropFrac ?? SerialProtocol.UNLOAD_DROP_FRAC;
     this.stableSamples = opts.stableSamples ?? SerialProtocol.STABLE_SAMPLES;
@@ -334,7 +338,7 @@ export class CradleSimulator {
       }
       obj = parsed.value;
     }
-    const check = SerialProtocol.validateCommand(obj);
+    const check = SerialProtocol.validateCommand(obj, { shelfLeds: this.shelfLeds });
     if (!check.ok) {
       return [{ t: "error", msg: check.error }];
     }

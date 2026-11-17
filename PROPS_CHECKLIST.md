@@ -29,7 +29,8 @@ Matches SPEC.md v0.1 section 2 (QR IDs) and section 6 (milestone 1). Budget is $
 - [ ] Wrong bay: the A2 label stays where it is after the endcap moves.
 
 ## Cart (confirm with Scout and Pulse)
-- [ ] Cradle slots S1 and S2 labeled on the cart. The LEDs are on the cart slots, not the shelf (SPEC section 1).
+- [ ] Cradle slots S1 and S2 labeled on the cart, each with its own LED (required).
+- [ ] Shelf lights A1 to B3, one LED per bay, mounted next to its bay QR label. These are a guide only: the bay QR scan and the fresh shelf check are the proof, never a lit shelf. Add them only if the parts are in hand by Nov 22.
 - [ ] Laptop, a USB webcam on a stand, and a QR scanner or second webcam.
 - [ ] The ESP32 powered from the laptop's USB cable, with strain relief on the load-cell wires.
 

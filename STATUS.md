@@ -4,7 +4,7 @@ Updated by Alfred. Pitch ~Dec 1, 2026. Full rehearsal Nov 28. Freeze Nov 29. Bud
 
 **Milestone 1 (laptop-only, simulated hardware):** PASS, QA run 3 (`c3e567d`, on `21a0372`). The physical runs haven't been done yet (live QR, real ESP32, load cells, observer shelf record, runs timed by a person) and are needed for the Nov 27 scored trials. Open non-blockers: N3 (wording for a lookalike SKU, Scout) and N4 (`leds_off` at PLACED isn't logged).
 
-**Since M1:** live QR input (`d4dc8c8`), Web Serial cart link (`0d326e7`), cable-drop rules frozen at SPEC `c56370a` and QA-passed in run 7 (`4b2c6a2`, on `5eb062d`). Open: R6-4 (low, Forge). Pitch script draft `pitch/PITCH_SCRIPT.md` (Signal). The physical trials still need hardware.
+**Since M1:** live QR input (`d4dc8c8`), Web Serial cart link (`0d326e7`), cable-drop rules frozen at SPEC `c56370a` and QA-passed in run 7 (`4b2c6a2`, on `5eb062d`). Run 9 (`af4bc5d`, on `4ef2c3b`) PASS with no open software findings; laptop-only build confirmed. Pitch script draft `pitch/PITCH_SCRIPT.md` (Signal). The physical trials still need hardware.
 
 | Owner | Role | Working on now | Done (proof) |
 | --- | --- | --- | --- |

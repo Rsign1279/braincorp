@@ -1,0 +1,9 @@
+guide mode LOADED: [ 'B3' ]
+guide mode dup T01 at LOADED: duplicate [ 'B3' ]
+guide mode Wrong bay at LOADED: Wrong bay []
+guide mode dup case after rejection: duplicate []
+guide mode B3 -> AT_BAY: AT_BAY [ 'B3' ]
+guide mode dup B3 at AT_BAY: duplicate [ 'B3' ]
+guide mode PLACED: [] shelf led lines: 3
+check input sku=DEMO-LOOKALIKE: {"type":"shelf-check","rule":"R7","accepted":false,"message":"Wrong case"} PLACED
+check input bay=A2: {"type":"shelf-check","rule":"R7","accepted":false,"message":"Wrong bay"} PLACED

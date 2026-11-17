@@ -74,7 +74,7 @@ Aisle data is [SIMULATED]. A robot re-check is [PROPOSED]. A cart picture is lab
 
 *[Presenter: run `npm start`, open http://localhost:8080 in Chrome or Edge, and leave the SIMULATED badges visible unless a live cart is connected.]*
 
-Milestone 1. The endcap has already moved from A2 to B3. The picker screen, [SIMULATED], shows A2 as STALE and B3 as the current location of DEMO-CEREAL. The stocker claims the restock, not the picker.
+Milestone 1. The endcap has already moved from A2 to B3. The picker screen, [SIMULATED], shows A2 as STALE and B3 as the current location of DEMO-CEREAL.
 
 The stocker taps Claim and scans the wrong tote, T02: "Wrong tote," still CLAIMED. We scan T01 and the DEMO-CEREAL QR, and set T01 on slot S1: LOADED. Scan A2: "Wrong bay." Scan B3: AT_BAY, and the S1 LED lights — [SIMULATED] unless this cart is LIVE.
 
@@ -88,10 +88,11 @@ The stocker lifts T01. After a stable sixty-percent drop: PLACED, LED off. We pl
 
 **Spoken:**
 
-The app must never close a task it should not. Wrong tote stays "Wrong tote." A lookalike is "Wrong SKU," never "Wrong case." One unit on the shelf is PARTIAL, and the task stays open.
+The app must never close a task it should not. Wrong tote stays "Wrong tote." A lookalike is "Wrong SKU." One unit on the shelf is PARTIAL, and the task stays open.
 
-If the cable is pulled after [LIVE] hardware was used, the screen shows HARDWARE LOST, and a simulated lift cannot finish the run. At CLAIMED, it can resume after reconnect, a fresh hello, and a zero check within fifteen grams, or it stays held on Recalibrate. At LOADED or AT_BAY, cancel is the only option: "HARDWARE LOST — the only allowed action is cancel." That run does not count. At PLACED, PARTIAL, or after VERIFIED, the task is not held: the run shows pending, and it counts only if the end-of-run zero check passes. Not yet QA-verified.
+If the cart's cable drops, the app holds or cancels the task and that run doesn't count. A simulated lift can never finish it. [SIMULATED: verified with a mocked serial port in QA runs 6 and 7; a real ESP32 unplug is still ahead.]
 
+**Citations (footer):** `qa/run6/REPORT.md` (CLAIMED, LOADED, AT_BAY pulls); `qa/run7/REPORT.md` (PLACED, PARTIAL, VERIFIED pending rule).
 ---
 
 ## Slide 5 — What we have tested
@@ -100,9 +101,9 @@ If the cable is pulled after [LIVE] hardware was used, the screen shows HARDWARE
 
 **Spoken:**
 
-Only numbers from our QA files. Run 3, laptop-only on simulated hardware: Milestone 1 passed, all three hundred ninety-four checks, ten of ten runs, three with a wrong tote, and zero false closes. Runs 4 and 5 confirmed that bar, including all four hundred fifty-three checks in run 4 after "Wrong SKU" was fixed. Those reports also say no live scanner, no real ESP32, no real load cells, and no observer record. The cable-pull checks are still in QA.
+Only numbers from our QA files, all laptop-only on simulated hardware. Run 3: Milestone 1 passed all three hundred ninety-four checks, ten of ten runs, three with a wrong tote, and zero false closes. Runs 4 and 5 repeated ten of ten with zero false closes. Three live-QR input bugs found in run 5 were fixed and verified in run 6. Run 7 verified the cable-drop rules with a mocked serial port. Still ahead: a live scanner, a real ESP32, real load cells, and an observer record.
 
-**Citations (footer on this slide):** `qa/run3/REPORT.md`; `qa/run4/REPORT.md`; `qa/run5/REPORT.md`.
+**Citations (footer on this slide):** `qa/run3/REPORT.md`; `qa/run4/REPORT.md`; `qa/run5/REPORT.md`; `qa/run6/REPORT.md` (Part A, live-QR fix 497/497); `qa/run7/REPORT.md`.
 
 ---
 
@@ -132,7 +133,7 @@ We are asking for feedback, not a partnership and not funding. Budget is zero do
 - Demo laptop OS is still blank in `PROPS_CHECKLIST.md`. Chrome or Edge is required for Web Serial.
 - Real USB scanner, webcam `BarcodeDetector`, ESP32, and load-cell trials have not been scored (`qa/run5/REPORT.md`, "Not tested").
 - Independent observer shelf record is still NA in the QA reports.
-- QA run 6 (`qa/run6/REPORT.md`, `d75705b`) is a FAIL on `64e010f` (R6-6, R6-7, R6-4 open). The pending-until-zero-check behavior stays labeled "not yet QA-verified" until run 7 passes, and run 6 numbers stay off slide 5.
+- Cable-drop rules pass QA run 7 on `5eb062d` with a mocked port (`qa/run7/REPORT.md`). Still open: R6-4 (low, Forge) and a real ESP32 unplug with live `hello` and load-cell zero.
 - Cart deck and tote measurements, and which parts are in hand or borrowable, are still waiting on the team (`STATUS.md`).
 - Private GitHub repo `stocktrace` is not set up yet. This file is not pushed.
 - [NEEDS SOURCE]: no public figure found for associate time lost specifically when a sales-floor endcap or feature moves. The cited numbers are 2021 back-room search (Fast Company / Walmart) and 2020 first-time pick rate (Walmart Corporate).

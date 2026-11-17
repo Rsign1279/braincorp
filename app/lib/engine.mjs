@@ -444,6 +444,12 @@ export function createEngine(options = {}) {
         return getState();
       }
       if (task.status === "PLACED" || task.status === "PARTIAL") {
+        // SPEC b4f4d7c F4 / be67f23: a wrong SKU during the shelf check is a
+        // rejection and is never stored as pending evidence.
+        if (parsed.sku !== task.sku) {
+          rejectScan("Wrong SKU", { rule: "R7", payload, state: prev });
+          return getState();
+        }
         task.pendingCheck = task.pendingCheck ?? {};
         task.pendingCheck.sku = parsed.sku;
         task.pendingCheck.skuDecoded = true;
@@ -483,6 +489,12 @@ export function createEngine(options = {}) {
         return getState();
       }
       if (task.status === "PLACED" || task.status === "PARTIAL") {
+        // SPEC b4f4d7c F4 / be67f23: a wrong bay during the shelf check is a
+        // rejection and is never stored as pending evidence.
+        if (parsed.bayId !== task.targetBay) {
+          rejectScan("Wrong bay", { rule: "R7", payload, state: prev });
+          return getState();
+        }
         task.pendingCheck = task.pendingCheck ?? {};
         task.pendingCheck.bayId = parsed.bayId;
         task.pendingCheck.bayDecoded = true;

@@ -157,3 +157,95 @@ test("F4: only in-order advancing or progress scans are accepted:true", () => {
   assert.equal(lastAcceptedFlag(e).accepted, true);
   assert.equal(e.getState().restockTask.status, "AT_BAY");
 });
+
+
+function lastScan(e) {
+  const evs = e.getState().events.filter((ev) => ev.type === "scan");
+  return evs.at(-1);
+}
+
+function assertGuideOff(e, label) {
+  const s = e.getState();
+  assert.equal(s.screenGuide, null, `${label}: screenGuide off`);
+  for (const bay of ["A1", "A2", "A3", "B1", "B2", "B3"]) {
+    assert.equal(s.shelfLeds[bay], false, `${label}: ${bay} off`);
+  }
+}
+
+test("N1: wrong bay or SKU QR at PLACED and PARTIAL is rejected and not stored as pending evidence", () => {
+  const wrong = [
+    { payload: "ST:BAY:A2", message: "Wrong bay", field: "bayId", value: "A2" },
+    { payload: "ST:BAY:B2", message: "Wrong bay", field: "bayId", value: "B2" },
+    { payload: "ST:SKU:DEMO-LOOKALIKE", message: "Wrong SKU", field: "sku", value: "DEMO-LOOKALIKE" },
+  ];
+
+  for (const start of ["PLACED", "PARTIAL"]) {
+    for (const w of wrong) {
+      const e = engine();
+      reachPlaced(e);
+      if (start === "PARTIAL") passingFreshCheck(e, { visibleQty: 1 });
+      assert.equal(e.getState().restockTask.status, start);
+
+      // A correct QR first must not be overwritten by a later wrong one.
+      e.scan("ST:SKU:DEMO-CEREAL");
+      e.scan("ST:BAY:B3");
+      const pendingBefore = { ...(e.getState().restockTask.pendingCheck ?? {}) };
+
+      e.scan(w.payload);
+      const s = e.getState();
+      assert.equal(s.restockTask.status, start, `${w.payload} at ${start}: state unchanged`);
+      assert.equal(s.message, w.message);
+      const ev = lastScan(e);
+      assert.equal(ev.accepted, false, `${w.payload} at ${start}: accepted:false`);
+      assert.equal(ev.message, w.message);
+      assert.equal(ev.rule, "R7");
+      const pending = s.restockTask.pendingCheck ?? {};
+      assert.notEqual(pending[w.field], w.value, `${w.payload} at ${start}: wrong value not stored`);
+      assert.equal(pending.sku, pendingBefore.sku ?? "DEMO-CEREAL");
+      assert.equal(pending.bayId, pendingBefore.bayId ?? "B3");
+      assertGuideOff(e, `${w.payload} at ${start}`);
+    }
+  }
+});
+
+test("N1: after a rejected shelf-check scan, a correct bay+SKU check still reaches VERIFIED or PARTIAL", () => {
+  for (const start of ["PLACED", "PARTIAL"]) {
+    const verified = engine();
+    reachPlaced(verified);
+    if (start === "PARTIAL") passingFreshCheck(verified, { visibleQty: 1 });
+    verified.scan("ST:BAY:A2");
+    verified.scan("ST:BAY:B2");
+    verified.scan("ST:SKU:DEMO-LOOKALIKE");
+    assert.equal(verified.getState().restockTask.status, start);
+    assert.notEqual(verified.getState().restockTask.status, "VERIFIED");
+    passingFreshCheck(verified, { visibleQty: 2 });
+    assert.equal(verified.getState().restockTask.status, "VERIFIED", `${start} then qty 2 must still verify`);
+
+    const partial = engine();
+    reachPlaced(partial);
+    if (start === "PARTIAL") passingFreshCheck(partial, { visibleQty: 1 });
+    partial.scan("ST:BAY:A2");
+    partial.scan("ST:BAY:B2");
+    partial.scan("ST:SKU:DEMO-LOOKALIKE");
+    passingFreshCheck(partial, { visibleQty: 1 });
+    assert.equal(partial.getState().restockTask.status, "PARTIAL", `${start} then qty 1 must still be PARTIAL`);
+  }
+});
+
+test("N1: a first correct shelf-check QR is still recorded accepted:true (N2 repeat behavior unchanged)", () => {
+  const e = engine();
+  reachPlaced(e);
+  e.scan("ST:SKU:DEMO-CEREAL");
+  const sku = lastScan(e);
+  assert.equal(sku.accepted, true);
+  assert.equal(sku.message, "item QR in check");
+  assert.equal(e.getState().restockTask.pendingCheck.sku, "DEMO-CEREAL");
+  e.scan("ST:SKU:DEMO-CEREAL");
+  const repeat = lastScan(e);
+  assert.equal(repeat.accepted, true, "N2: repeat of a recorded check QR is left as accepted:true");
+  e.scan("ST:BAY:B3");
+  const bay = lastScan(e);
+  assert.equal(bay.accepted, true);
+  assert.equal(bay.message, "bay QR in check");
+  assert.equal(e.getState().restockTask.pendingCheck.bayId, "B3");
+});

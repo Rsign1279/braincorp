@@ -133,7 +133,7 @@ We are asking for feedback, not a partnership and not funding. Budget is zero do
 - Demo laptop OS is still blank in `PROPS_CHECKLIST.md`. Chrome or Edge is required for Web Serial.
 - Real USB scanner, webcam `BarcodeDetector`, ESP32, and load-cell trials have not been scored (`qa/run5/REPORT.md`, "Not tested").
 - Independent observer shelf record is still NA in the QA reports.
-- Cable-drop rules pass QA runs 7 and 8 with a mocked port (`qa/run7/REPORT.md`, `qa/run8/REPORT.md`; R6-4 closed on `2a643db`). R8-1 fix is in `4ef2c3b`, awaiting Sentinel's confirm. Still open: a real ESP32 unplug with live `hello` and load-cell zero.
+- Cable-drop rules pass QA runs 7 and 8 with a mocked port (`qa/run7/REPORT.md`, `qa/run8/REPORT.md`; R6-4 closed on `2a643db`). R8-1 closed on `4ef2c3b` (QA run 9, `af4bc5d`); the laptop-only build is confirmed. Still open: a real ESP32 unplug with live `hello` and load-cell zero.
 - Cart deck and tote measurements, and which parts are in hand or borrowable, are still waiting on the team (`STATUS.md`).
 - Private GitHub repo `stocktrace` is not set up yet. This file is not pushed.
 - [NEEDS SOURCE]: no public figure found for associate time lost specifically when a sales-floor endcap or feature moves. The cited numbers are 2021 back-room search (Fast Company / Walmart) and 2020 first-time pick rate (Walmart Corporate).

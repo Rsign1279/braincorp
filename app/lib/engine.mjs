@@ -17,6 +17,7 @@ import { SimulatedCradle, SerialProtocol } from "./hardware.mjs";
 import { emptyTrialRow, formatEventCsv, formatTrialCsv } from "./csv.mjs";
 import {
   evaluateResumeAfterReconnect,
+  hardwareLostMessage,
   HARDWARE_LOST,
   SIM_WEIGHT_REJECTED,
   MODE_SWITCH_MID_RUN,
@@ -688,6 +689,17 @@ export function createEngine(options = {}) {
     return Boolean(status && status !== "OPEN");
   }
 
+  function resumeArgs(extra = {}) {
+    return {
+      status: restock()?.status,
+      occupancy: {
+        S1: state.cradle.S1?.occupancy ?? null,
+        S2: state.cradle.S2?.occupancy ?? null,
+      },
+      ...extra,
+    };
+  }
+
   function hardwareView() {
     const mode = hardwareLost
       ? "HARDWARE LOST"
@@ -700,6 +712,7 @@ export function createEngine(options = {}) {
       label: mode,
       usedLive: usedLiveHardware,
       runValid: runMeta.runValid,
+      cancelOnly: hardwareLost && evaluateResumeAfterReconnect(resumeArgs()).cancelOnly === true,
     };
   }
 
@@ -714,8 +727,8 @@ export function createEngine(options = {}) {
     log({ type: "serial", message: fw ? `cart connected (fw ${fw})` : "cart connected", accepted: true, source: "serial" });
     if (hardwareLost) {
       hardware.command?.("zero_report");
-      const decision = evaluateResumeAfterReconnect({ hello: true, zeroCheck: null });
-      setMessage(decision.message || HARDWARE_LOST, true);
+      const decision = evaluateResumeAfterReconnect(resumeArgs({ hello: true, zeroCheck: null }));
+      setMessage(hardwareLostMessage(decision), true);
     }
     return getState();
   }
@@ -725,8 +738,9 @@ export function createEngine(options = {}) {
       hardware.goLost?.();
       hardwareLost = true;
       runMeta.runValid = false;
-      setMessage(HARDWARE_LOST, true);
-      log({ type: "serial", message: HARDWARE_LOST, accepted: false, source: "serial", payload: reason ?? "", state: restock()?.status });
+      const decision = evaluateResumeAfterReconnect(resumeArgs({ hello: false }));
+      setMessage(hardwareLostMessage(decision), true);
+      log({ type: "serial", message: hardwareLostMessage(decision), accepted: false, source: "serial", payload: reason ?? "", state: restock()?.status });
       return getState();
     }
     hardware.goSim?.();
@@ -750,18 +764,13 @@ export function createEngine(options = {}) {
         source: "serial",
       });
     }
-    const decision = evaluateResumeAfterReconnect({
-      hello,
-      zeroCheck,
-      status: restock()?.status,
-      occupancy: state.cradle[slot]?.occupancy ?? null,
-    });
+    const decision = evaluateResumeAfterReconnect(resumeArgs({ hello, zeroCheck }));
     if (decision.resume) {
       hardwareLost = false;
       setMessage("");
       log({ type: "serial", message: "resumed", accepted: true, source: "serial", rule: "SCALE" });
     } else {
-      setMessage(decision.message || HARDWARE_LOST, true);
+      setMessage(hardwareLostMessage(decision), true);
     }
     return getState();
   }

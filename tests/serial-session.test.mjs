@@ -18,7 +18,9 @@ import {
 import { reachLoaded } from "../app/lib/scenarios.mjs";
 import {
   evaluateResumeAfterReconnect,
+  hardwareLostMessage,
   HARDWARE_LOST,
+  CANCEL_ONLY,
   SIM_WEIGHT_REJECTED,
   MODE_SWITCH_MID_RUN,
 } from "../app/lib/serial-resume.mjs";
@@ -47,6 +49,7 @@ function lastOf(e, type) {
 function liveTo(e, status = "AT_BAY") {
   e.connectSerial({ fw: "0.1.0" });
   e.claim();
+  if (status === "CLAIMED") return e;
   e.scan("ST:TOTE:T01");
   e.scan("ST:SKU:DEMO-CEREAL");
   e.ingestSerialEvents([{ t: "load", bay: 1, g: 2500 }]);
@@ -192,15 +195,21 @@ test("SwitchableCradle never queues a shelf led command", () => {
   assert.deepEqual(out, [SerialProtocol.buildCommand("led", { slot: "S1", on: true })]);
 });
 
-test("evaluateResumeAfterReconnect requires hello and a passing zero check (SPEC 139cec8)", () => {
-  assert.equal(evaluateResumeAfterReconnect({ hello: false }).resume, false);
-  assert.equal(evaluateResumeAfterReconnect({ hello: false }).message, HARDWARE_LOST);
-  assert.equal(evaluateResumeAfterReconnect({ hello: true, zeroCheck: null }).resume, false);
-  assert.equal(
-    evaluateResumeAfterReconnect({ hello: true, zeroCheck: { accepted: false, message: MESSAGES.recalibrate } }).message,
-    MESSAGES.recalibrate,
-  );
-  assert.equal(evaluateResumeAfterReconnect({ hello: true, zeroCheck: { accepted: true } }).resume, true);
+test("evaluateResumeAfterReconnect resumes only CLAIMED after hello + passing zero (SPEC c5955cf)", () => {
+  const pass = { accepted: true };
+  const fail = { accepted: false, message: MESSAGES.recalibrate };
+  assert.equal(evaluateResumeAfterReconnect({ status: "CLAIMED", hello: false, zeroCheck: pass }).resume, false);
+  assert.equal(evaluateResumeAfterReconnect({ status: "CLAIMED", hello: false, zeroCheck: pass }).message, HARDWARE_LOST);
+  assert.equal(evaluateResumeAfterReconnect({ status: "CLAIMED", hello: true, zeroCheck: null }).resume, false);
+  assert.equal(evaluateResumeAfterReconnect({ status: "CLAIMED", hello: true, zeroCheck: fail }).message, MESSAGES.recalibrate);
+  assert.equal(evaluateResumeAfterReconnect({ status: "CLAIMED", hello: true, zeroCheck: pass }).resume, true);
+  for (const status of ["LOADED", "AT_BAY"]) {
+    const d = evaluateResumeAfterReconnect({ status, hello: true, zeroCheck: pass });
+    assert.equal(d.resume, false);
+    assert.equal(d.cancelOnly, true);
+    assert.equal(d.message, CANCEL_ONLY);
+    assert.equal(hardwareLostMessage(d), `${HARDWARE_LOST} — ${CANCEL_ONLY}`);
+  }
 });
 
 test("mid-run SIM to LIVE switch is rejected; sim lift still works for a sim-started run", () => {
@@ -217,6 +226,7 @@ test("mid-run SIM to LIVE switch is rejected; sim lift still works for a sim-sta
   assert.equal(lastOf(e, "removed").source, "sim");
 });
 
+
 for (const status of ["LOADED", "AT_BAY"]) {
   test(`pull mid-task at ${status}: HARDWARE LOST, sim lift rejected, run invalid`, () => {
     const hw = new SwitchableCradle();
@@ -226,7 +236,8 @@ for (const status of ["LOADED", "AT_BAY"]) {
     e.disconnectSerial({ reason: SERIAL_DISCONNECTED });
     const st = e.getState();
     assert.equal(st.hardware.mode, "HARDWARE LOST");
-    assert.equal(st.message, HARDWARE_LOST);
+    assert.equal(st.hardware.cancelOnly, true);
+    assert.equal(st.message, `${HARDWARE_LOST} — ${CANCEL_ONLY}`);
     assert.equal(st.restockTask.status, status);
     assert.equal(st.simulated, false);
     assert.equal(e.getRunMeta().runValid, false);
@@ -239,6 +250,29 @@ for (const status of ["LOADED", "AT_BAY"]) {
     assert.equal(ev.source, "sim");
     assert.equal(e.getRunMeta().runValid, false);
   });
+
+  test(`pull at ${status}: reconnect + hello + zero stays stuck; cancel and re-claim work`, () => {
+    const hw = new SwitchableCradle();
+    const e = engine(hw);
+    liveTo(e, status);
+    e.disconnectSerial({ reason: SERIAL_DISCONNECTED });
+    e.connectSerial({ fw: "0.1.0" });
+    const stream = e.ingestSerialEvents([{ t: "weight", bay: 1, g: 0, stable: true }]);
+    assert.equal(stream.hardware.mode, "HARDWARE LOST");
+    assert.equal(stream.hardware.cancelOnly, true);
+    assert.equal(stream.restockTask.status, status);
+    assert.equal(stream.message, `${HARDWARE_LOST} — ${CANCEL_ONLY}`);
+    assert.equal(e.getRunMeta().runValid, false);
+    const cancelled = e.cancelTask();
+    assert.equal(cancelled.restockTask.status, "OPEN");
+    assert.equal(lastOf(e, "task_cancelled").accepted, true);
+    assert.equal(lastOf(e, "task_cancelled").state, status);
+    assert.equal(e.getRunMeta().runValid, false);
+    e.recordTare("before", 0, "S1");
+    e.claim();
+    assert.equal(e.getState().restockTask.status, "CLAIMED");
+    assert.equal(e.getRunMeta().runValid, false, "run stays invalid for scoring after cancel and a fresh claim");
+  });
 }
 
 test("reconnect without hello stays stuck in HARDWARE LOST", () => {
@@ -249,40 +283,32 @@ test("reconnect without hello stays stuck in HARDWARE LOST", () => {
   const zero = e.resumeZeroCheck({ grams: 0 });
   assert.equal(zero.hardware.mode, "HARDWARE LOST");
   assert.equal(zero.restockTask.status, "AT_BAY");
-  assert.equal(zero.message, HARDWARE_LOST);
+  assert.equal(zero.message, `${HARDWARE_LOST} — ${CANCEL_ONLY}`);
   assert.equal(e.getRunMeta().runValid, false);
 });
 
-test("hello without a passing zero check stays stuck", () => {
+test("pull at CLAIMED: reconnect + hello + passing zero resumes (run stays invalid)", () => {
   const hw = new SwitchableCradle();
   const e = engine(hw);
-  liveTo(e, "LOADED");
+  liveTo(e, "CLAIMED");
   e.disconnectSerial({ reason: SERIAL_DISCONNECTED });
-  e.connectSerial({ fw: "0.1.0" });
   assert.equal(e.getState().hardware.mode, "HARDWARE LOST");
-  assert.equal(e.getState().restockTask.status, "LOADED");
+  assert.equal(e.getState().hardware.cancelOnly, false);
+  assert.equal(e.getState().restockTask.status, "CLAIMED");
+  assert.equal(e.getRunMeta().runValid, false);
+  e.connectSerial({ fw: "0.1.0" });
   const failed = e.resumeZeroCheck({ grams: 2500 });
   assert.equal(failed.hardware.mode, "HARDWARE LOST");
-  assert.equal(failed.restockTask.status, "LOADED");
+  assert.equal(failed.restockTask.status, "CLAIMED");
   assert.equal(failed.message, MESSAGES.recalibrate);
-  e.simulateRemoval("S1");
-  assert.equal(e.getState().restockTask.status, "LOADED");
-});
-
-test("hello plus a passing zero check resumes a held live task (run stays invalid)", () => {
-  const hw = new SwitchableCradle();
-  const e = engine(hw);
-  liveTo(e, "AT_BAY");
-  e.disconnectSerial({ reason: SERIAL_DISCONNECTED });
-  e.connectSerial({ fw: "0.1.0" });
   const stream = e.ingestSerialEvents([{ t: "weight", bay: 1, g: 0, stable: true }]);
   assert.equal(stream.hardware.mode, "LIVE");
-  assert.equal(stream.restockTask.status, "AT_BAY");
+  assert.equal(stream.restockTask.status, "CLAIMED");
   assert.equal(stream.message, "");
   assert.equal(e.getRunMeta().runValid, false, "disconnect already invalidated the run for scoring");
-  e.ingestSerialEvents([{ t: "unload", bay: 1, g: 0, tote_g: 2500 }]);
-  assert.equal(e.getState().restockTask.status, "PLACED");
-  assert.equal(lastOf(e, "removed").source, "serial");
+  e.scan("ST:TOTE:T01");
+  assert.equal(e.getState().restockTask.scannedTote, "T01");
+  assert.equal(e.getState().restockTask.status, "CLAIMED");
 });
 
 test("cancel during HARDWARE LOST works per F3", () => {
@@ -297,5 +323,5 @@ test("cancel during HARDWARE LOST works per F3", () => {
   assert.equal(cancelled.hardware.mode, "SIMULATED");
   e.claim();
   assert.equal(e.getState().restockTask.status, "CLAIMED");
+  assert.equal(e.getRunMeta().runValid, false);
 });
-

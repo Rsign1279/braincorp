@@ -219,20 +219,25 @@ export function createEngine(options = {}) {
     return SerialProtocol.buildCommand("leds_off", {}).trim();
   }
 
-  function setLedsAllOff() {
+  function setLedsAllOff(opts = {}) {
     // SPEC 862386b: every LED change, including leds_off and a guide-mode
     // shelf light turning off, is written to the event log. Default mode
     // still never emits an A1–B3 `led` command.
+    // alwaysLog: used for a post-hello resync, which is a real outbound
+    // command even when the engine already shows the cart dark.
+    // shelf:false keeps the resync from touching shelf guide / A1–B3.
+    const alwaysLog = opts.alwaysLog === true;
+    const touchShelf = opts.shelf !== false;
     const cartWasOn = Boolean(state.cradle.S1?.led || state.cradle.S2?.led);
     const shelfWasOn = rules.shelfGuide === true && Object.values(state.shelfLeds).some(Boolean);
-    turnOffShelfGuide();
+    if (touchShelf) turnOffShelfGuide();
     if (hardware.ledsOff) hardware.ledsOff();
     else {
       if (state.cradle.S1) state.cradle.S1.led = false;
       if (state.cradle.S2) state.cradle.S2.led = false;
     }
     syncLedsFromHardware();
-    if (cartWasOn || shelfWasOn) {
+    if (alwaysLog || cartWasOn || (touchShelf && shelfWasOn)) {
       log({
         type: "led",
         payload: protocolLedsOffLine(),
@@ -767,11 +772,11 @@ export function createEngine(options = {}) {
   function resyncCartLedsAfterHello(intended) {
     const s1 = intended?.S1 === true;
     const s2 = intended?.S2 === true;
-    if (s1 && !s2) hardware.setLed?.("S1", true);
-    else if (s2 && !s1) hardware.setLed?.("S2", true);
-    else if (hardware.ledsOff) hardware.ledsOff();
-    else hardware.command?.("leds_off");
-    syncLedsFromHardware();
+    // Route through setCartLed / setLedsAllOff so each re-send is logged
+    // once (N4). Do not also call hardware.setLed here (that would double-send).
+    if (s1 && !s2) setCartLed("S1", true);
+    else if (s2 && !s1) setCartLed("S2", true);
+    else setLedsAllOff({ alwaysLog: true, shelf: false });
   }
 
   function connectSerial({ fw } = {}) {

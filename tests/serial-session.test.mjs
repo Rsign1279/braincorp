@@ -405,6 +405,46 @@ test("R6-4: after hello the app re-sends its authoritative cart LED command (pro
   assert.equal(e2.getState().cartLeds.S2, false);
 });
 
+test("R8-1: hello LED resync is logged once per N4, with no duplicate send and no shelf command", () => {
+  const off = SerialProtocol.buildCommand("leds_off", {}).trim();
+  const s1on = SerialProtocol.buildCommand("led", { slot: "S1", on: true }).trim();
+  const wantByStatus = {
+    CLAIMED: off,
+    LOADED: off,
+    AT_BAY: s1on,
+    PLACED: off,
+    PARTIAL: off,
+    VERIFIED: off,
+  };
+  const shelfRe = /"slot"\s*:\s*"(A[123]|B[123])"/;
+  for (const at of Object.keys(wantByStatus)) {
+    const hw = new SwitchableCradle();
+    const e = engine(hw);
+    liveTo(e, at);
+    e.takeSerialOutbound();
+    e.disconnectSerial({ reason: SERIAL_DISCONNECTED });
+    const afterDrop = (e.takeSerialOutbound() ?? []).map((line) => String(line).trim());
+    assert.equal(afterDrop.some((line) => line === off || line === s1on || shelfRe.test(line)), false, `${at}: no LED resync before hello`);
+    const nLed = e.getState().events.filter((ev) => ev.type === "led").length;
+    e.connectSerial({ fw: "0.1.0" });
+    const want = wantByStatus[at];
+    const out = (e.takeSerialOutbound() ?? []).map((line) => String(line).trim());
+    const ledLines = out.filter((line) => line === off || line.includes('"cmd":"led"') || line.includes('"cmd": "led"'));
+    assert.equal(ledLines.filter((line) => line === want).length, 1, `${at}: expected one ${want}, got ${JSON.stringify(out)}`);
+    assert.equal(ledLines.length, 1, `${at}: no duplicate LED sends, got ${JSON.stringify(ledLines)}`);
+    assert.equal(out.some((line) => shelfRe.test(line)), false, `${at}: no A1–B3 command in ${JSON.stringify(out)}`);
+    const added = e.getState().events.filter((ev) => ev.type === "led").slice(nLed);
+    const addedMatch = added.filter((ev) => {
+      const blob = `${ev.message ?? ""} ${ev.payload ?? ""}`;
+      return blob.includes(want) || (want.includes("leds_off") && blob.includes("leds_off"))
+        || (at === "AT_BAY" && /S1 LED on/.test(blob));
+    });
+    assert.equal(addedMatch.length, 1, `${at}: one new type=led log for the resync, got ${added.map((ev) => `${ev.message}|${ev.payload}`).join(" || ") || "none"}`);
+    assert.equal(addedMatch[0].type, "led");
+    assert.equal(addedMatch[0].accepted, true);
+  }
+});
+
 for (const status of ["PLACED", "PARTIAL"]) {
   test(`pull at ${status}: shelf check before reconnect leaves validity pending, then passing zero is valid`, () => {
     const hw = new SwitchableCradle();

@@ -7,6 +7,7 @@ Status: DRAFT for council use. All thresholds are proposed defaults, tunable in 
 - Cart: hand-pushed, two cradle slots `S1` (left) and `S2` (right), each on its own load cell, each with its own LED. Decision: lights are on the CART slots (tells the stocker which tote to take), driven by the cart ESP32 on the same USB cable. Shelf-bay lights (A1–B3, pins per `firmware/WIRING.md`) are wired but OFF by default and stay off for the whole MVP run (ST-M1 fails if any turns on). Pending Rahul's answer on "light up the correct shelf slot": if he means the store shelf, they become a GUIDE only (target bay lights at LOADED, off at PLACED or on any rejection/cancel). A lit shelf is NEVER evidence: only the bay QR scan (R4) and the fresh shelf check (R6–R8) prove placement.
 - Demo uses only bays `A2` and `B3`; `A1 A3 B1 B2` are labelled props and must never be a valid target.
 - Laptop + USB webcam on stand (shelf check) + webcam or USB scanner (QR). ESP32 to laptop over USB serial only. No Wi-Fi.
+- Serial transport: Chrome/Edge Web Serial API from the localhost page, 115200 baud, every line through `SerialProtocol.parseLine` / `buildCommand`. No npm dependencies. Port is picked by a person (user click, browser requirement); if no port is connected the app stays on `CradleSimulator` and labels hardware SIMULATED. Demo laptop must run Chrome or Edge.
 
 ## 2. QR payloads (all prefixed so foreign codes are rejected)
 | Thing | Payload | Example |

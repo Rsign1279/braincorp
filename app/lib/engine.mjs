@@ -1,0 +1,760 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createClock } from "./clock.mjs";
+import { MESSAGES, parseQr } from "./qr.mjs";
+import {
+  evaluateBayScan,
+  evaluateCaseScan,
+  evaluateLocationTrust,
+  evaluateRemoval,
+  evaluateScaleHealth,
+  evaluateShelfCheck,
+  evaluateToteScan,
+  latestSkuSighting,
+} from "./rules.mjs";
+import { SimulatedCradle, SerialProtocol } from "./hardware.mjs";
+import { emptyTrialRow, formatEventCsv, formatTrialCsv } from "./csv.mjs";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "../", "../");
+
+function loadJson(rel) {
+  return JSON.parse(readFileSync(join(root, rel), "utf8"));
+}
+
+const STATUSES = ["OPEN", "CLAIMED", "LOADED", "AT_BAY", "PLACED", "PARTIAL", "VERIFIED"];
+
+function deepClone(v) {
+  return JSON.parse(JSON.stringify(v));
+}
+
+function chicagoParts(ms) {
+  const fmt = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Chicago",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
+  const parts = Object.fromEntries(fmt.formatToParts(new Date(ms)).map((p) => [p.type, p.value]));
+  return {
+    date: `${parts.year}-${parts.month}-${parts.day}`,
+    time: `${parts.hour}:${parts.minute}:${parts.second}`,
+  };
+}
+
+export function createEngine(options = {}) {
+  const rules = options.rules ?? loadJson("config/rules.json");
+  const seedTemplate = options.seed ?? loadJson("data/seed/seed.json");
+  const clock = options.clock ?? createClock();
+  const hardware = options.hardware ?? new SimulatedCradle();
+
+  let state;
+  const events = [];
+  const trials = [];
+  let runMeta = { tareBefore: null, tareAfter: null, tareOk: "NA", runValid: true, startAt: null, endAt: null };
+
+  function now() {
+    return clock.now();
+  }
+
+  function log(entry) {
+    const rec = {
+      at: now(),
+      type: entry.type,
+      taskId: entry.taskId ?? restock()?.id ?? "",
+      state: entry.state ?? restock()?.status ?? "",
+      rule: entry.rule ?? "",
+      accepted: entry.accepted ?? "",
+      message: entry.message ?? "",
+      payload: entry.payload ?? "",
+    };
+    events.push(rec);
+    return rec;
+  }
+
+  function restock() {
+    return state.restockTasks[0];
+  }
+
+  function pick() {
+    return state.pickTasks[0];
+  }
+
+  function fixture(bayId) {
+    return state.fixtures.find((f) => f.bayId === bayId) ?? null;
+  }
+
+  function tote(id) {
+    return state.totes.find((t) => t.toteId === id) ?? null;
+  }
+
+  function observationsForBay(bayId) {
+    return state.observations
+      .filter((o) => o.bayId === bayId)
+      .slice()
+      .sort((a, b) => a.capturedAt - b.capturedAt);
+  }
+
+  function bayView(bayId) {
+    const fx = fixture(bayId);
+    const obs = observationsForBay(bayId).at(-1) ?? null;
+    const ev = obs ? evaluateLocationTrust(obs, fx, now(), rules) : { stale: false, trusted: false, empty: true };
+    const task = restock();
+    const pending = task && task.status !== "VERIFIED" && task.targetBay === bayId;
+    return {
+      bayId,
+      fixture: fx,
+      observation: obs,
+      freshness: ev,
+      stale: ev.stale === true,
+      trusted: ev.trusted === true,
+      lastSku: obs?.sku ?? null,
+      lastQty: obs?.visibleQty ?? null,
+      lastSeenAt: obs?.capturedAt ?? null,
+      pendingTask: pending ? task.id : null,
+      shelfLed: state.shelfLeds[bayId] === true,
+    };
+  }
+
+  function reset() {
+    const t0 = now();
+    const raw = deepClone(seedTemplate);
+    raw.observations = raw.observations.map((o) => ({
+      ...o,
+      capturedAt: t0 + (o.capturedAtOffsetMs ?? 0),
+      simulated: true,
+    }));
+    raw.pickTasks = raw.pickTasks.map((p) => ({
+      ...p,
+      deadline: t0 + (p.deadlineOffsetMs ?? 0),
+      outcomeAt: null,
+    }));
+    raw.restockTasks = raw.restockTasks.map((r) => ({
+      ...r,
+      status: "OPEN",
+      slot: null,
+      scannedTote: null,
+      scannedCase: null,
+      removalAt: null,
+      lastMessage: "",
+      lastRejection: null,
+      events: [],
+    }));
+    state = {
+      ...raw,
+      shelfLeds: Object.fromEntries(
+        raw.fixtures.filter((f) => f.kind === "shelf").map((f) => [f.bayId, false]),
+      ),
+      cradle: deepClone(raw.cradle),
+      message: "",
+      honesty: [
+        "SIMULATED — aisle, SKUs, totes, observations, and BrainOS/Walmart data are simulated. Not live store data.",
+        "PROPOSED — robot re-check after restock is a concept, not a result.",
+        "RECORDED / research evaluation, not part of the product — LocateAnything, if shown.",
+      ],
+    };
+    events.length = 0;
+    runMeta = { tareBefore: null, tareAfter: null, tareOk: "NA", runValid: true, startAt: t0, endAt: null };
+    if (typeof hardware.reset === "function") hardware.reset();
+    setLedsAllOff();
+    log({ type: "reset", message: "clean seed", state: "OPEN" });
+    return getState();
+  }
+
+  function syncLedsFromHardware() {
+    // Cart LEDs come from Pulse's CradleSimulator / USB serial.
+    // Shelf guides are on-screen only unless the firmware is built with SHELF_LEDS_ENABLED
+    // (PROTOCOL.md: shelf led commands error unless { shelfLeds: true }).
+    const leds = hardware.getLeds ? hardware.getLeds() : {};
+    if (state.cradle.S1) state.cradle.S1.led = leds.S1 === true;
+    if (state.cradle.S2) state.cradle.S2.led = leds.S2 === true;
+    for (const slot of ["S1", "S2"]) {
+      const bay = hardware.getBay?.(slot);
+      if (bay?.samples?.length) state.cradle[slot].grams = bay.samples.at(-1);
+    }
+  }
+
+  function protocolLedLine(slot, on, { shelf = false } = {}) {
+    return SerialProtocol.buildCommand("led", { slot, on: Boolean(on) }, { shelfLeds: shelf }).trim();
+  }
+
+  function setLedsAllOff() {
+    if (hardware.ledsOff) hardware.ledsOff();
+    else {
+      state.cradle.S1.led = false;
+      state.cradle.S2.led = false;
+    }
+    for (const id of Object.keys(state.shelfLeds)) state.shelfLeds[id] = false;
+    syncLedsFromHardware();
+  }
+
+  /* Shelf guide (SPEC f6862d3): on at LOADED, off at PLACED / rejected scan / cancel.
+     Never evidence. If shelf-light hardware isn't wired, show the guide on screen
+     and log the PROTOCOL.md led line (built with shelfLeds: true) without sending
+     it to the default cradle firmware, which rejects shelf slots. */
+  function turnOnShelfGuide(bay) {
+    const task = restock();
+    const target = bay ?? task.targetBay;
+    if (!Object.prototype.hasOwnProperty.call(state.shelfLeds, target)) return;
+    for (const id of Object.keys(state.shelfLeds)) state.shelfLeds[id] = id === target;
+    log({
+      type: "led",
+      payload: protocolLedLine(target, true, { shelf: true }),
+      message: `shelf guide ${target} on (guide only, not evidence; on-screen if unwired)`,
+      accepted: true,
+      state: task.status,
+    });
+  }
+
+  function turnOffShelfGuide() {
+    const lit = Object.keys(state.shelfLeds).filter((id) => state.shelfLeds[id]);
+    for (const id of Object.keys(state.shelfLeds)) state.shelfLeds[id] = false;
+    if (lit.length) {
+      log({
+        type: "led",
+        payload: protocolLedLine(lit[0], false, { shelf: true }),
+        message: `shelf guide ${lit[0]} off (guide only, not evidence)`,
+        accepted: true,
+      });
+    }
+  }
+
+  function setCartLed(slot, on) {
+    if (!slot) return;
+    hardware.setLed?.(slot, Boolean(on));
+    syncLedsFromHardware();
+    log({
+      type: "led",
+      payload: protocolLedLine(slot, on),
+      message: on ? `${slot} LED on` : `${slot} LED off`,
+      accepted: true,
+    });
+  }
+
+  function rejectScan(message, extra = {}) {
+    setMessage(message, true);
+    turnOffShelfGuide();
+    if (extra.log !== false) {
+      log({ type: extra.type ?? "scan", rule: extra.rule ?? "", accepted: false, message, payload: extra.payload ?? "", state: extra.state ?? restock()?.status });
+    }
+  }
+
+  function cancelTask() {
+    const task = restock();
+    if (task.status === "VERIFIED") return getState();
+    setLedsAllOff();
+    setMessage("cancelled");
+    log({ type: "cancel", message: "cancelled", state: task.status, accepted: true });
+    return getState();
+  }
+
+  function getState() {
+    const task = restock();
+    const pickTask = pick();
+    const shelfObs = state.observations.filter((o) => (fixture(o.bayId)?.kind ?? "shelf") === "shelf");
+    const sight = latestSkuSighting(shelfObs, task.sku, state.fixtures, now(), rules);
+    const bays = ["A1", "A2", "A3", "B1", "B2", "B3"].map(bayView);
+    const a2 = bays.find((b) => b.bayId === "A2");
+    const b3 = bays.find((b) => b.bayId === "B3");
+    return {
+      simulated: true,
+      mode: "laptop-only",
+      rules,
+      mapRev: state.mapRev,
+      endcapMoved: state.endcapMoved,
+      endcapFrom: state.endcapFrom,
+      endcapTo: state.endcapTo,
+      honesty: state.honesty,
+      message: state.message,
+      fixtures: state.fixtures,
+      skus: state.skus,
+      totes: state.totes,
+      observations: state.observations,
+      restockTask: task,
+      pickTask,
+      cradle: state.cradle,
+      shelfLeds: { ...state.shelfLeds },
+      cartLeds: { S1: state.cradle.S1.led, S2: state.cradle.S2.led },
+      bays,
+      locate: {
+        sku: task.sku,
+        current: sight.trusted,
+        currentBay: sight.trusted?.bayId ?? (b3?.trusted ? "B3" : null),
+        staleEndcapFrom: a2?.stale ? "A2" : null,
+        a2Stale: a2?.stale === true,
+        b3Current: b3?.trusted === true && b3?.lastSku === task.sku,
+        sighting: sight,
+      },
+      toteCustody: {
+        T01: {
+          holder: task.status === "OPEN" ? "staged" : "stocker",
+          sku: tote("T01")?.contentsSku,
+          slot: state.cradle.S1.occupancy === "T01" ? "S1" : (tote("T01")?.slot ?? null),
+          status: tote("T01")?.status,
+        },
+        T02: {
+          holder: "staged",
+          sku: tote("T02")?.contentsSku,
+          slot: tote("T02")?.slot,
+          status: tote("T02")?.status,
+        },
+      },
+      events: events.slice(),
+      runMeta,
+      validTargets: state.fixtures.filter((f) => f.validTarget).map((f) => f.bayId),
+    };
+  }
+
+  function setMessage(msg, rejection = false) {
+    state.message = msg ?? "";
+    const task = restock();
+    task.lastMessage = state.message;
+    if (rejection) task.lastRejection = state.message;
+    else if (!msg) task.lastRejection = null;
+  }
+
+  function claim(taskId) {
+    const task = restock();
+    if (taskId && task.id !== taskId) {
+      setMessage("Unknown task", true);
+      return getState();
+    }
+    if (task.status !== "OPEN") {
+      setMessage(`Task already ${task.status}`);
+      return getState();
+    }
+    task.status = "CLAIMED";
+    setMessage("");
+    log({ type: "claim", state: "CLAIMED", accepted: true, taskId: task.id });
+    return getState();
+  }
+
+  function tryEnterLoaded() {
+    const task = restock();
+    if (task.status !== "CLAIMED") return;
+    if (!task.scannedTote || !task.scannedCase) return;
+    const slotWithTote = ["S1", "S2"].find((s) => state.cradle[s].occupancy === task.toteId);
+    const slotWithMass = ["S1", "S2"].find((s) => state.cradle[s].grams > 0 && state.cradle[s].occupancy === task.toteId);
+    const slot = slotWithTote || slotWithMass;
+    if (!slot) return;
+    task.slot = slot;
+    task.status = "LOADED";
+    const t = tote(task.toteId);
+    if (t) {
+      t.slot = slot;
+      t.status = "loaded";
+    }
+    setMessage("");
+    log({ type: "loaded", state: "LOADED", rule: "R2+R3", accepted: true, payload: slot, message: `LOADED on ${slot}` });
+    turnOnShelfGuide(task.targetBay);
+  }
+
+  function scan(payload, meta = {}) {
+    const parsed = parseQr(payload);
+    const task = restock();
+    const prev = task.status;
+
+    if (parsed.kind === "foreign") {
+      rejectScan(MESSAGES.foreign, { payload, state: prev });
+      return getState();
+    }
+
+    if (parsed.kind === "tote") {
+      const ev = evaluateToteScan(parsed, task);
+      if (task.status !== "CLAIMED" && task.status !== "OPEN") {
+        if (!ev.accepted) setMessage(ev.message, true);
+        log({ type: "scan", rule: "R2", accepted: ev.accepted, message: ev.message ?? "", payload, state: prev });
+        return getState();
+      }
+      if (task.status === "OPEN") {
+        setMessage("Claim the task first");
+        log({ type: "scan", rule: "R2", accepted: false, message: "Claim the task first", payload, state: prev });
+        return getState();
+      }
+      if (!ev.accepted) {
+        rejectScan(ev.message, { rule: "R2", payload, state: prev });
+        return getState();
+      }
+      task.scannedTote = parsed.toteId;
+      setMessage("");
+      log({ type: "scan", rule: "R2", accepted: true, payload, state: prev });
+      tryEnterLoaded();
+      return getState();
+    }
+
+    if (parsed.kind === "sku") {
+      if (task.status === "CLAIMED" || task.status === "OPEN") {
+        const ev = evaluateCaseScan(parsed, task);
+        if (task.status === "OPEN") {
+          setMessage("Claim the task first");
+          log({ type: "scan", rule: "R3", accepted: false, message: "Claim the task first", payload, state: prev });
+          return getState();
+        }
+        if (!ev.accepted) {
+          rejectScan(ev.message, { rule: "R3", payload, state: prev });
+          return getState();
+        }
+        task.scannedCase = parsed.sku;
+        setMessage("");
+        log({ type: "scan", rule: "R3", accepted: true, payload, state: prev });
+        tryEnterLoaded();
+        return getState();
+      }
+      if (task.status === "PLACED" || task.status === "PARTIAL") {
+        task.pendingCheck = task.pendingCheck ?? {};
+        task.pendingCheck.sku = parsed.sku;
+        task.pendingCheck.skuDecoded = true;
+        setMessage("");
+        log({ type: "scan", rule: "R7", accepted: true, payload, state: prev, message: "item QR in check" });
+        return getState();
+      }
+      log({ type: "scan", rule: "R3", accepted: true, payload, state: prev });
+      return getState();
+    }
+
+    if (parsed.kind === "loc") {
+      const ev = evaluateBayScan(parsed, task, state.fixtures);
+      rejectScan(ev.message, { rule: "R4", payload, state: prev });
+      return getState();
+    }
+
+    if (parsed.kind === "bay") {
+      if (task.status === "LOADED") {
+        const ev = evaluateBayScan(parsed, task, state.fixtures);
+        if (!ev.accepted) {
+          rejectScan(ev.message, { rule: "R4", payload, state: prev, log: false });
+          log({ type: "scan", rule: "R4", accepted: false, message: ev.message, payload, state: prev });
+          return getState();
+        }
+        task.status = "AT_BAY";
+        setCartLed(task.slot, true);
+        setMessage("");
+        log({
+          type: "scan",
+          rule: "R4",
+          accepted: true,
+          payload,
+          state: "AT_BAY",
+          message: `${task.slot} LED on`,
+        });
+        return getState();
+      }
+      if (task.status === "PLACED" || task.status === "PARTIAL") {
+        task.pendingCheck = task.pendingCheck ?? {};
+        task.pendingCheck.bayId = parsed.bayId;
+        task.pendingCheck.bayDecoded = true;
+        setMessage("");
+        log({ type: "scan", rule: "R7", accepted: true, payload, state: prev, message: "bay QR in check" });
+        return getState();
+      }
+      const ev = evaluateBayScan(parsed, task, state.fixtures);
+      if (!ev.accepted) rejectScan(ev.message, { rule: "R4", payload, state: prev, log: false });
+      log({ type: "scan", rule: "R4", accepted: ev.accepted, message: ev.message ?? "", payload, state: prev });
+      return getState();
+    }
+
+    return getState();
+  }
+
+  function applyCradleEvents(evs, hintSlot) {
+    const task = restock();
+    syncLedsFromHardware();
+    for (const ev of evs) {
+      if (ev.t === "load") {
+        const slot = ev.bay === 1 ? "S1" : ev.bay === 2 ? "S2" : hintSlot;
+        log({ type: "load", message: `cradle load on ${slot}`, payload: String(ev.g), accepted: true });
+        tryEnterLoaded();
+      } else if (ev.t === "unload") {
+        if (task.status === "AT_BAY") {
+          const slot = ev.bay === 1 ? "S1" : ev.bay === 2 ? "S2" : hintSlot;
+          task.status = "PLACED";
+          task.removalAt = now();
+          setLedsAllOff();
+          const t = tote(task.toteId);
+          if (t) t.status = "placed";
+          if (slot && state.cradle[slot]?.occupancy === task.toteId) state.cradle[slot].occupancy = null;
+          setMessage("");
+          log({ type: "removed", rule: "R5", accepted: true, state: "PLACED", payload: slot, message: "PLACED, LED off" });
+        }
+      } else if (ev.t === "wrong_slot") {
+        setMessage(MESSAGES.wrongSlot, true);
+        log({ type: "load", rule: "R5", accepted: false, message: MESSAGES.wrongSlot, payload: hintSlot ?? String(ev.bay), state: task.status });
+      }
+    }
+    syncLedsFromHardware();
+    return getState();
+  }
+
+  function placeTote(slot, toteId) {
+    const t = tote(toteId);
+    if (!t) {
+      setMessage("Unknown tote", true);
+      return getState();
+    }
+    const cell = state.cradle[slot];
+    if (!cell) {
+      setMessage("Unknown slot", true);
+      return getState();
+    }
+    cell.occupancy = toteId;
+    t.slot = slot;
+    t.status = "loaded";
+    const evs = hardware.feedStable ? hardware.feedStable(slot, t.calibratedMassG) : [];
+    cell.grams = t.calibratedMassG;
+    log({ type: "load", message: `place ${toteId} on ${slot}`, payload: String(t.calibratedMassG), accepted: true });
+    applyCradleEvents(evs, slot);
+    tryEnterLoaded();
+    return getState();
+  }
+
+  function applyLoadSamples(slot, samples) {
+    const evs = [];
+    for (const s of samples) evs.push(...(hardware.feedWeight?.(slot, s.grams) ?? []));
+    return applyCradleEvents(evs, slot);
+  }
+
+  /**
+   * Laptop-only lift: feed a stable window into Pulse's CradleSimulator
+   * (same load / unload / wrong_slot rules as the ESP32 firmware).
+   * dropFraction 1 = full lift; 0.60 = exactly the R5 threshold.
+   */
+  function simulateRemoval(slot, opts = {}) {
+    const dropFraction = opts.dropFraction ?? 1;
+    const sampleCount = opts.sampleCount ?? 10;
+    const intervalMs = opts.intervalMs ?? 100;
+    const task = restock();
+    const occ = state.cradle[slot]?.occupancy;
+    const t = tote(occ ?? task.toteId);
+    const cal = opts.startG ?? t?.calibratedMassG ?? state.cradle[slot]?.grams ?? 0;
+    const target = cal - dropFraction * cal;
+    const evs = [];
+    for (let i = 0; i < sampleCount; i++) {
+      if (clock.isFrozen() && i > 0) clock.advance(intervalMs);
+      evs.push(...(hardware.feedWeight?.(slot, target) ?? []));
+    }
+    return applyCradleEvents(evs, slot);
+  }
+
+  function shelfCheck(input) {
+    const task = restock();
+    const pending = task.pendingCheck ?? {};
+    const check = {
+      bayId: input.bayId ?? pending.bayId,
+      sku: input.sku ?? pending.sku,
+      visibleQty: input.visibleQty,
+      capturedAt: input.capturedAt ?? (clock.isFrozen()
+        ? clock.advance(1000)
+        : Math.max(now(), (task.removalAt ?? 0) + 1)),
+      skuDecoded: input.skuDecoded ?? pending.skuDecoded ?? input.sku != null,
+      bayDecoded: input.bayDecoded ?? pending.bayDecoded ?? input.bayId != null,
+      source: input.source ?? "handheld",
+      readable: input.readable,
+    };
+    if (task.status !== "PLACED" && task.status !== "PARTIAL") {
+      if (task.status !== "AT_BAY" && task.status !== "LOADED" && task.status !== "CLAIMED" && task.status !== "OPEN") {
+        // fall through only for unexpected, still evaluate freshness vs removal
+      }
+    }
+    const ev = evaluateShelfCheck({ check, removalAt: task.removalAt, task, rules });
+    if (ev.close) {
+      task.status = "VERIFIED";
+      task.pendingCheck = null;
+      const obs = {
+        id: `obs-check-${now()}`,
+        bayId: check.bayId,
+        mapRev: state.mapRev,
+        sku: check.sku,
+        visibleQty: check.visibleQty,
+        capturedAt: check.capturedAt,
+        source: check.source,
+        readable: true,
+        simulated: true,
+      };
+      state.observations.push(obs);
+      setMessage("");
+      log({ type: "shelf-check", rule: "R6+R7+R8", accepted: true, state: "VERIFIED", message: "VERIFIED", payload: `qty=${check.visibleQty}` });
+      runMeta.endAt = now();
+      return getState();
+    }
+    if (ev.partial) {
+      task.status = "PARTIAL";
+      task.pendingCheck = null;
+      const obs = {
+        id: `obs-check-${now()}`,
+        bayId: check.bayId,
+        mapRev: state.mapRev,
+        sku: check.sku,
+        visibleQty: check.visibleQty,
+        capturedAt: check.capturedAt,
+        source: check.source,
+        readable: true,
+        simulated: true,
+      };
+      state.observations.push(obs);
+      setMessage("PARTIAL");
+      log({ type: "shelf-check", rule: "R8", accepted: false, state: "PARTIAL", message: "PARTIAL", payload: `qty=${check.visibleQty}` });
+      return getState();
+    }
+    setMessage(ev.message, true);
+    log({
+      type: "shelf-check",
+      rule: ev.r6 && !ev.r6.accepted ? "R6" : ev.r7 && !ev.r7.accepted ? "R7" : "R8",
+      accepted: false,
+      state: task.status,
+      message: ev.message,
+      payload: `qty=${check.visibleQty ?? ""}`,
+    });
+    return getState();
+  }
+
+  function recordTare(phase, grams, slot = "S1") {
+    const tareG = state.cradle[slot].tareG ?? 0;
+    const ev = evaluateScaleHealth(grams, tareG, rules);
+    if (phase === "before") runMeta.tareBefore = grams;
+    if (phase === "after") runMeta.tareAfter = grams;
+    if (!ev.accepted) {
+      runMeta.tareOk = "N";
+      runMeta.runValid = false;
+      setMessage(MESSAGES.recalibrate, true);
+      log({ type: "tare", rule: "SCALE", accepted: false, message: MESSAGES.recalibrate, payload: String(grams) });
+    } else {
+      if (runMeta.tareOk !== "N") runMeta.tareOk = "Y";
+      log({ type: "tare", rule: "SCALE", accepted: true, message: `${phase} tare ok`, payload: String(grams) });
+    }
+    return ev;
+  }
+
+  function recordPick(outcome) {
+    const p = pick();
+    p.status = outcome;
+    p.outcomeAt = now();
+    log({ type: "pick", message: outcome, state: outcome, accepted: true });
+    return getState();
+  }
+
+  function litCartSlot() {
+    if (state.cradle.S1.led) return "S1";
+    if (state.cradle.S2.led) return "S2";
+    return null;
+  }
+
+  function appendTrial(row) {
+    trials.push(emptyTrialRow(row));
+  }
+
+  function exportTrialsCsv() {
+    return formatTrialCsv(trials);
+  }
+
+  function exportEventsCsv() {
+    return formatEventCsv(events);
+  }
+
+  function getTrials() {
+    return trials.slice();
+  }
+
+  function clearTrials() {
+    trials.length = 0;
+  }
+
+  reset();
+  return {
+    clock,
+    rules,
+    hardware,
+    reset,
+    getState,
+    claim,
+    scan,
+    placeTote,
+    applyLoadSamples,
+    simulateRemoval,
+    shelfCheck,
+    recordTare,
+    recordPick,
+    cancelTask,
+    litCartSlot,
+    log,
+    events,
+    now,
+    appendTrial,
+    exportTrialsCsv,
+    exportEventsCsv,
+    getTrials,
+    clearTrials,
+    runMeta,
+    chicagoParts,
+    getRunMeta: () => runMeta,
+  };
+}
+
+export function buildTrialRow(engine, overrides = {}) {
+  const s = engine.getState();
+  const meta = engine.getRunMeta();
+  const start = meta.startAt ?? engine.now();
+  const end = meta.endAt ?? engine.now();
+  const startP = engine.chicagoParts(start);
+  const endP = engine.chicagoParts(end);
+  const t01 = s.totes.find((t) => t.toteId === "T01");
+  const t02 = s.totes.find((t) => t.toteId === "T02");
+  const task = s.restockTask;
+  const lastCheck = [...s.observations].reverse().find((o) => String(o.id).startsWith("obs-check-"));
+  const actual = task.status;
+  const expected = overrides.expected_state ?? "";
+  const falseClose =
+    actual === "VERIFIED" && expected && expected !== "VERIFIED" ? "Y" : actual === "VERIFIED" && overrides.shouldNotClose ? "Y" : "N";
+  let pass = overrides.pass_fail;
+  if (!pass) {
+    if (expected && expected !== "n/a" && expected !== "unchanged") {
+      pass = actual === expected ? "PASS" : "FAIL";
+    } else {
+      pass = overrides.pass ?? "";
+    }
+  }
+  if (meta.runValid === false && overrides.invalidMeansFail !== false) {
+    // SCALE-OVER-15 is a pass if we correctly flagged the run invalid.
+  }
+  return emptyTrialRow({
+    run_set: overrides.run_set ?? "adhoc",
+    run_no: overrides.run_no ?? engine.getTrials().length + 1,
+    date: startP.date,
+    mode: overrides.mode ?? "laptop-only",
+    card_id: overrides.card_id ?? "",
+    commit: overrides.commit ?? "",
+    picker: overrides.picker ?? "",
+    stocker: overrides.stocker ?? "",
+    observer: overrides.observer ?? "",
+    props_checklist_ok: overrides.props_checklist_ok ?? "",
+    props_reset: overrides.props_reset ?? "Y",
+    endcap_at_B3: s.endcapMoved && s.endcapTo === "B3" ? "Y" : "N",
+    t01_weight_g: t01?.calibratedMassG ?? "",
+    t02_weight_g: t02?.calibratedMassG ?? "",
+    map_rev: s.mapRev,
+    tare_before_g: meta.tareBefore ?? "",
+    tare_after_g: meta.tareAfter ?? "",
+    tare_ok: meta.tareBefore == null && meta.tareAfter == null ? "NA" : meta.tareOk,
+    start_time: startP.time,
+    end_time: endP.time,
+    picker_s: overrides.picker_s ?? "",
+    stocker_s: overrides.stocker_s ?? (meta.endAt != null ? Math.round((end - start) / 1000) : ""),
+    expected_state: expected,
+    actual_state: actual,
+    expected_result: overrides.expected_result ?? "",
+    actual_result: overrides.actual_result ?? task.lastMessage ?? actual,
+    visible_qty: lastCheck?.visibleQty ?? "",
+    observer_sku: overrides.observer_sku ?? lastCheck?.sku ?? "",
+    observer_qty: overrides.observer_qty ?? lastCheck?.visibleQty ?? "",
+    observer_match: overrides.observer_match ?? "",
+    false_close: overrides.false_close ?? falseClose,
+    repeat_trip: overrides.repeat_trip ?? "",
+    pick_rescued: overrides.pick_rescued ?? "",
+    pass_fail: pass,
+    defects: overrides.defects ?? "",
+    notes: overrides.notes ?? "",
+  });
+}

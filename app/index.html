@@ -1,1 +1,44 @@
-<!doctype html><meta charset="utf-8"><title>StockTrace</title><p>StockTrace demo placeholder. Forge replaces this.</p>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StockTrace — laptop-only demo (SIMULATED)</title>
+  <link rel="stylesheet" href="/app/styles.css">
+</head>
+<body>
+  <div id="app">
+    <header class="top">
+      <div class="brand">
+        <span class="logo">ST</span>
+        <div>
+          <h1>StockTrace</h1>
+          <p class="sub">Laptop-only demo · IGNITE Brain Corp pitch</p>
+        </div>
+      </div>
+      <div class="banners">
+        <span class="tag sim">SIMULATED</span>
+        <span class="tag">Not live Walmart or BrainOS data</span>
+      </div>
+      <nav class="tabs" id="tabs">
+        <a href="#picker" data-view="picker">Picker</a>
+        <a href="#stocker" data-view="stocker">Stocker</a>
+        <a href="#twin" data-view="twin">Twin view</a>
+        <a href="#runner" data-view="runner">Scenario runner</a>
+      </nav>
+    </header>
+
+    <div class="honesty" id="honesty"></div>
+
+    <main id="main">
+      <p class="boot">Loading simulated aisle…</p>
+    </main>
+
+    <footer class="foot">
+      <span>Thresholds from SPEC.md v0.1 (tunable in config/rules.json). Hardware is simulated: cart LEDs, load cells, and shelf checks.</span>
+      <span>LocateAnything, if shown, is recorded — research evaluation, not part of the product.</span>
+    </footer>
+  </div>
+  <script src="/app/ui.js" type="module"></script>
+</body>
+</html>

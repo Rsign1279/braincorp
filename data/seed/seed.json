@@ -1,0 +1,89 @@
+{
+  "label": "SIMULATED aisle seed. Not live Walmart or BrainOS data.",
+  "mapRev": 2,
+  "endcapMoved": true,
+  "endcapFrom": "A2",
+  "endcapTo": "B3",
+  "fixtures": [
+    { "bayId": "A1", "mapRev": 2, "label": "A1", "row": "A", "kind": "shelf", "validTarget": false },
+    { "bayId": "A2", "mapRev": 2, "label": "A2", "row": "A", "kind": "shelf", "validTarget": false, "note": "Original seasonal bay. After the endcap move, mapRev no longer matches older sightings." },
+    { "bayId": "A3", "mapRev": 2, "label": "A3", "row": "A", "kind": "shelf", "validTarget": false },
+    { "bayId": "B1", "mapRev": 2, "label": "B1", "row": "B", "kind": "shelf", "validTarget": false },
+    { "bayId": "B2", "mapRev": 2, "label": "B2", "row": "B", "kind": "shelf", "validTarget": false },
+    { "bayId": "B3", "mapRev": 2, "label": "B3", "row": "B", "kind": "shelf", "validTarget": true, "note": "Moved endcap. Current home of DEMO-CEREAL. Bay confirmed only by ST:BAY:B3." },
+    { "bayId": "BACKROOM-01", "mapRev": 2, "label": "Backroom 01", "kind": "staging", "validTarget": false, "payload": "ST:LOC:BACKROOM-01" },
+    { "bayId": "ENDCAP-01", "mapRev": 2, "label": "Endcap 01", "kind": "sign", "validTarget": false, "payload": "ST:LOC:ENDCAP-01", "note": "Informational location sign. Never satisfies R4." }
+  ],
+  "skus": [
+    { "sku": "DEMO-CEREAL", "name": "Demo Cereal", "payload": "ST:SKU:DEMO-CEREAL", "role": "target" },
+    { "sku": "DEMO-LOOKALIKE", "name": "Demo Lookalike", "payload": "ST:SKU:DEMO-LOOKALIKE", "role": "wrong-case" },
+    { "sku": "DEMO-OATS", "name": "Demo Oats", "payload": "ST:SKU:DEMO-OATS", "role": "similar-prop" }
+  ],
+  "totes": [
+    { "toteId": "T01", "payload": "ST:TOTE:T01", "slot": null, "contentsSku": "DEMO-CEREAL", "status": "staged", "calibratedMassG": 2500 },
+    { "toteId": "T02", "payload": "ST:TOTE:T02", "slot": null, "contentsSku": "DEMO-LOOKALIKE", "status": "staged", "calibratedMassG": 2490 }
+  ],
+  "wrongCase": {
+    "id": "W1",
+    "sku": "DEMO-LOOKALIKE",
+    "note": "Similar-weight lookalike case. Identity is by QR only, never by weight."
+  },
+  "observations": [
+    {
+      "id": "obs-a2-premove",
+      "bayId": "A2",
+      "mapRev": 1,
+      "sku": "DEMO-CEREAL",
+      "visibleQty": 2,
+      "capturedAtOffsetMs": -600000,
+      "source": "replay",
+      "readable": true,
+      "note": "SIMULATED cleaning-pass sighting before the endcap moved. Stale after mapRev bump."
+    },
+    {
+      "id": "obs-b3-empty",
+      "bayId": "B3",
+      "mapRev": 2,
+      "sku": "DEMO-CEREAL",
+      "visibleQty": 0,
+      "capturedAtOffsetMs": -180000,
+      "source": "replay",
+      "readable": true,
+      "note": "SIMULATED current location after the move: B3 is the home bay, shelf shows 0, needs restock."
+    },
+    {
+      "id": "obs-backroom-t01",
+      "bayId": "BACKROOM-01",
+      "mapRev": 2,
+      "sku": "DEMO-CEREAL",
+      "visibleQty": 2,
+      "capturedAtOffsetMs": -120000,
+      "source": "replay",
+      "readable": true,
+      "note": "SIMULATED: T01 staged from backroom with two units of DEMO-CEREAL."
+    }
+  ],
+  "restockTasks": [
+    {
+      "id": "RST-001",
+      "sku": "DEMO-CEREAL",
+      "targetBay": "B3",
+      "targetQty": 2,
+      "toteId": "T01",
+      "slot": null,
+      "status": "OPEN"
+    }
+  ],
+  "pickTasks": [
+    {
+      "id": "PCK-001",
+      "sku": "DEMO-CEREAL",
+      "deadlineOffsetMs": 3600000,
+      "status": "open"
+    }
+  ],
+  "cradle": {
+    "S1": { "slot": "S1", "side": "left", "grams": 0, "tareG": 0, "led": false, "occupancy": null },
+    "S2": { "slot": "S2", "side": "right", "grams": 0, "tareG": 0, "led": false, "occupancy": null }
+  }
+}

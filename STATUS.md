@@ -4,7 +4,7 @@ Updated by Alfred. Pitch ~Dec 1, 2026. Full rehearsal Nov 28. Freeze Nov 29. Bud
 
 | Owner | Role | Working on now | Done (proof) |
 | --- | --- | --- | --- |
-| Scout (Startup Architect) | CAD + spec | Cradle `.stl` (placeholder dims until real measurements) | SPEC.md v0.1, QR IDs aligned (`0eee395`), 10-run bar (`e0bbc23`) |
+| Scout (Startup Architect) | CAD + spec | Waiting on cart/tote measurements + load-cell label to finalize placeholders | SPEC.md v0.1 (`0eee395`, `e0bbc23`); cradle STLs `2f05437` (spacers + corner lips final, plate/clip/box mount/assembly PLACEHOLDER) |
 | Forge (Startup Prototyper) | App code + integration | Milestone 1: QR-verified tote handoff, laptop-only | — |
 | Pulse (Lingxi's Engineer Bot) | Repo, CI, ESP32 firmware | ESP32 firmware + USB serial link | Repo + CI + run script (`20972d1`) |
 | Signal (SEO & AEO Desk) | Store setup + pitch script | Pitch script, due Fri Nov 20 | QR label sheet (`ed16c45`, PDF posted), props checklist (`9e63f33`, file posted) |

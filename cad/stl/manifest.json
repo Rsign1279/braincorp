@@ -1,0 +1,198 @@
+{
+  "loadcell_model": "TAL220",
+  "parts": [
+    {
+      "file": "loadcell_base_spacer.stl",
+      "desc": "TAL220 base spacer, cable end, M5 bolts",
+      "printable": true,
+      "watertight": true,
+      "winding_consistent": true,
+      "volume_cm3": 12.53,
+      "bbox_mm": [
+        25.0,
+        50.0,
+        12.0
+      ],
+      "fits_bed": true,
+      "faces": 3064
+    },
+    {
+      "file": "loadcell_platform_spacer.stl",
+      "desc": "TAL220 platform spacer, free end, M4 bolts",
+      "printable": true,
+      "watertight": true,
+      "winding_consistent": true,
+      "volume_cm3": 12.89,
+      "bbox_mm": [
+        25.0,
+        50.0,
+        12.0
+      ],
+      "fits_bed": true,
+      "faces": 3060
+    },
+    {
+      "file": "loadcell_base_spacer_TAL220B.stl",
+      "desc": "TAL220B base spacer, cable end, M5 bolts",
+      "printable": true,
+      "watertight": true,
+      "winding_consistent": true,
+      "volume_cm3": 11.3,
+      "bbox_mm": [
+        22.0,
+        50.0,
+        12.0
+      ],
+      "fits_bed": true,
+      "faces": 2544
+    },
+    {
+      "file": "loadcell_platform_spacer_TAL220B.stl",
+      "desc": "TAL220B platform spacer, free end, M5 bolts",
+      "printable": true,
+      "watertight": true,
+      "winding_consistent": true,
+      "volume_cm3": 11.3,
+      "bbox_mm": [
+        22.0,
+        50.0,
+        12.0
+      ],
+      "fits_bed": true,
+      "faces": 2544
+    },
+    {
+      "file": "tote_corner_lip.stl",
+      "desc": "anti-slide corner lip, 4 per platform",
+      "printable": true,
+      "watertight": true,
+      "winding_consistent": true,
+      "volume_cm3": 11.28,
+      "bbox_mm": [
+        45.0,
+        45.0,
+        20.0
+      ],
+      "fits_bed": true,
+      "faces": 1098
+    },
+    {
+      "file": "cable_strain_relief_clip_PLACEHOLDER_cable5mm.stl",
+      "desc": "cable clip (print-ready, flat top down)",
+      "printable": true,
+      "watertight": true,
+      "winding_consistent": true,
+      "volume_cm3": 1.22,
+      "bbox_mm": [
+        30.0,
+        12.0,
+        7.0
+      ],
+      "fits_bed": true,
+      "faces": 1168
+    },
+    {
+      "file": "electronics_box_mount_PLACEHOLDER_box200x120x75mm.stl",
+      "desc": "hanger strap for project box, 2 per box (print-ready, on its side)",
+      "printable": true,
+      "watertight": true,
+      "winding_consistent": true,
+      "volume_cm3": 23.49,
+      "bbox_mm": [
+        173.0,
+        84.0,
+        25.0
+      ],
+      "fits_bed": true,
+      "faces": 606
+    },
+    {
+      "file": "platform_plate_S1_PLACEHOLDER_394x294x12mm.stl",
+      "desc": "CUT FROM 12 mm PLYWOOD, NOT PRINTED (holes = pilot marks)",
+      "printable": false,
+      "watertight": true,
+      "winding_consistent": true,
+      "volume_cm3": 1389.33,
+      "bbox_mm": [
+        394.0,
+        294.0,
+        12.0
+      ],
+      "fits_bed": null,
+      "faces": 3132
+    },
+    {
+      "file": "cradle_assembly_PLACEHOLDER.stl",
+      "desc": "viewing only: cradle on simplified cart deck",
+      "printable": false,
+      "watertight": true,
+      "winding_consistent": true,
+      "volume_cm3": 17053.54,
+      "bbox_mm": [
+        1000.0,
+        555.99,
+        297.7
+      ],
+      "fits_bed": null,
+      "faces": 31844
+    }
+  ],
+  "geometry": {
+    "z_bar0": 10.0,
+    "z_bar1": 22.7,
+    "z_plate0": 32.7,
+    "z_plate1": 44.7
+  },
+  "gaps_mm": {
+    "bar_free_end_to_deck": 10.0,
+    "bar_top_to_plate_underside": 10.000000000000004,
+    "base_spacer_top_to_plate_underside": 20.700000000000003,
+    "slot_to_slot_gap": 40.0,
+    "clip_top_to_plate_underside": 25.700000000000003
+  },
+  "interference_mm3": {
+    "S1 platform/plate/lips vs base spacer": 0.0,
+    "S1 platform/plate/lips vs deck": 0.0,
+    "S1 plate vs cable clip": 0.0,
+    "S1 tote vs corner lips": 0.0,
+    "S2 platform/plate/lips vs base spacer": 0.0,
+    "S2 platform/plate/lips vs deck": 0.0,
+    "S2 plate vs cable clip": 0.0,
+    "S2 tote vs corner lips": 0.0,
+    "S1 platform+tote vs S2 platform+tote": 0.0
+  },
+  "slots": {
+    "S1": {
+      "xc": -217.0,
+      "cable_end_x": -177.0,
+      "free_end_x": -257.0,
+      "deck_hole_x": -140.0
+    },
+    "S2": {
+      "xc": 217.0,
+      "cable_end_x": 177.0,
+      "free_end_x": 257.0,
+      "deck_hole_x": 140.0
+    }
+  },
+  "estimates": [
+    "DECK_L",
+    "DECK_W",
+    "DECK_T",
+    "DECK_LIP_H",
+    "ATTACH_METHOD",
+    "TOTE_RIM_L",
+    "TOTE_RIM_W",
+    "TOTE_BASE_L",
+    "TOTE_BASE_W",
+    "TOTE_H",
+    "TOTE_MASS_EMPTY_G",
+    "TOTE_MASS_LOADED_G",
+    "TOTE_WALL",
+    "CABLE_OD",
+    "EBOX_L",
+    "EBOX_W",
+    "EBOX_H",
+    "LED_D"
+  ]
+}

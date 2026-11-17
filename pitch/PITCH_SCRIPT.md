@@ -90,9 +90,9 @@ The stocker lifts T01. After a stable sixty-percent drop: PLACED, LED off. We pl
 
 The app must never close a task it should not. Wrong tote stays "Wrong tote." A lookalike is "Wrong SKU." One unit on the shelf is PARTIAL, and the task stays open.
 
-If the cart's cable drops, the app never lets a simulated lift finish the task. Before the tote is lifted, it holds or cancels and the run doesn't count. After, the run counts only if the final zero check passes. [SIMULATED: verified with a mocked serial port in QA runs 6 and 7; a real ESP32 unplug is still ahead.]
+If the cart's cable drops, a simulated lift can never finish the task. Before the tote goes on the cart, the task waits for reconnect. Once it's loaded, the task can only be cancelled. Those runs don't count. After it's placed, the run counts only if the final zero check passes. [SIMULATED: verified with a mocked serial port in QA runs 6 and 7; a real ESP32 unplug is still ahead.]
 
-**Citations (footer):** `qa/run6/REPORT.md` (CLAIMED, LOADED, AT_BAY pulls); `qa/run7/REPORT.md` (PLACED, PARTIAL, VERIFIED pending rule).
+**Citations (footer):** `qa/run6/REPORT.md` (CLAIMED, LOADED, AT_BAY pulls); `qa/run7/REPORT.md` (PLACED, PARTIAL, VERIFIED pending rule); `qa/run8/REPORT.md` (all 50 pull checks on `2a643db`).
 ---
 
 ## Slide 5 — What we have tested

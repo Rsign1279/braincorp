@@ -1,0 +1,139 @@
+# StockTrace — Brain Corp IGNITE pitch script
+
+**Event:** Brain Corp IGNITE (Walmart retail robotics brief)  
+**Pitch window:** about Tuesday, Dec 1, 2026 (exact date TBD)  
+**Rehearsal / freeze:** Saturday, Nov 28 / Sunday, Nov 29, America/Chicago  
+**Author:** Signal (SEO & AEO Desk). First draft: Tuesday, Nov 17, 2026.  
+**Spec of record:** `SPEC.md` v0.1, including the disconnect rules at `c56370a`.  
+**Budget:** $0.  
+**Spoken length:** 699 words, about 5.0 minutes at 140 words per minute.
+
+**How to use this file.** Read only the **Spoken** blocks aloud. Slide titles and the one-line on-screen text stay on the slide unless you choose to read them. Whenever you make a claim, say or point to its label: [LIVE], [SIMULATED], or [PROPOSED].
+
+**Honesty rules (do not skip):**
+
+- [LIVE] works in the demo you are actually running. [SIMULATED] is sim hardware, a mock, or seeded aisle data. [PROPOSED] is future work, not in the product today.
+- QR codes decide tote and item identity. Weight never tells items apart. It only confirms a lift.
+- Shelf lights stay off by default. The cart lights the correct slot. The bay QR confirms the shelf. An on-screen bay guide is only a guide, never evidence.
+- If LocateAnything output is shown, it is recorded and must stay labeled "research evaluation, not part of the product" (NVIDIA non-commercial license).
+- Do not say "Tesla Vision" or claim Tesla technology or affiliation. If asked about visual inspiration, say only "inspired by camera-based perception."
+- Any cart photo or CAD view is a "concept render" unless a real cart photo is confirmed.
+- No claim of a Walmart or Brain Corp partnership, endorsement, or contact. No BrainOS API claim. Seeded store data is [SIMULATED].
+- Budget is $0. We are not asking for funding.
+
+**Demo mode, as of this draft.** Milestone 1 has passed QA only as a laptop-only run with simulated scale and LED events (`qa/run3/REPORT.md`, confirmed in `qa/run4/REPORT.md` and `qa/run5/REPORT.md`). A real USB scanner, ESP32, and load cells have not been scored. If those are not live on pitch day, leave the on-screen SIMULATED badges up and say so. If a cart is connected in Chrome or Edge and the badge reads LIVE after `hello`, you may call the cart [LIVE]; the aisle data is still [SIMULATED].
+
+## Slide titles at a glance
+
+1. The problem — When the location is wrong, associates hunt
+2. The idea — Evidence for one restock handoff
+3. The demo — Milestone 1: right tote, right bay, fresh shelf check
+4. When things go wrong — Reject, hold, or cancel — never a false close
+5. What we have tested — Laptop-only milestone, scored in QA
+6. What's next — Live hardware, then a proposed robot re-check
+7. The ask — Feedback, not a partnership
+
+---
+
+## Slide 1 — The problem
+
+**On screen:** Associates lose time finding product that is in the store but not where the system points.
+
+**Spoken:**
+
+A picker is sent to a bay that used to hold the case. The endcap has moved. The product is still in the store, but the location is stale.
+
+We use only public Walmart numbers. In June 2021, Walmart told Fast Company it used to take about two and a half minutes to find the right back-room box, and forty-two seconds with Walmart's own app. That is 2021 back-room search, not a time we measured. In October 2020, Walmart reported a twenty percent first-time pick-rate gain in some hard categories. We have no public number for time lost when a sales-floor endcap moves. Our demo is that case: A2 moved to B3.
+
+**Sources (not on the slide):**
+
+- Mark Wilson, "This behind-the-scenes app keeps Walmart's shelves stocked all the time," *Fast Company*, June 3, 2021, [https://www.fastcompany.com/90642935/this-behind-the-scenes-app-keeps-walmarts-shelves-stocked-all-the-time](https://www.fastcompany.com/90642935/this-behind-the-scenes-app-keeps-walmarts-shelves-stocked-all-the-time).
+- John Crecelius, "In This New Era of Retail, We're Testing New Ways to Operate, and It's the Customer Who Wins," Walmart Corporate, October 29, 2020, [https://corporate.walmart.com/news/2020/10/29/in-this-new-era-of-retail-were-testing-new-ways-to-operate-and-its-the-customer-who-wins](https://corporate.walmart.com/news/2020/10/29/in-this-new-era-of-retail-were-testing-new-ways-to-operate-and-its-the-customer-who-wins).
+
+---
+
+## Slide 2 — The idea
+
+**On screen:** StockTrace: close a restock only when QR identity, a confirmed lift, and a fresh shelf check all agree.
+
+**Spoken:**
+
+StockTrace is a student-team prototype for this IGNITE brief. It closes a restock only when a fresh shelf check agrees. We are not claiming a Walmart or Brain Corp partnership, endorsement, or any contact. Budget is zero dollars.
+
+QR decides tote, case, and bay identity. Weight never tells items apart; it only confirms a lift of at least sixty percent on the lit slot, held stable. The cart lights the correct slot. Shelf lights stay off and are never evidence. A bay name on screen is only a guide.
+
+Aisle data is [SIMULATED]. A robot re-check is [PROPOSED]. A cart picture is a concept render. LocateAnything, if shown, is recorded and labeled "research evaluation, not part of the product."
+
+---
+
+## Slide 3 — The demo
+
+**On screen:** Milestone 1 [SIMULATED hardware unless the cart badge reads LIVE]: T02 rejected, T01 to B3, shelf verified.
+
+**Spoken:**
+
+*[Presenter: run `npm start`, open http://localhost:8080 in Chrome or Edge, and leave the SIMULATED badges visible unless a live cart is connected.]*
+
+Milestone 1. The endcap has already moved from A2 to B3. The picker screen, [SIMULATED], shows A2 as STALE and B3 as the current location of DEMO-CEREAL. The stocker claims the restock, not the picker.
+
+The stocker taps Claim and scans the wrong tote, T02: "Wrong tote," still CLAIMED. We scan T01 and the DEMO-CEREAL QR, and set T01 on slot S1: LOADED. Scan A2: "Wrong bay." Scan B3: AT_BAY, and the S1 LED lights — [SIMULATED] unless this cart is LIVE.
+
+The stocker lifts T01. After a stable sixty-percent drop: PLACED, LED off. We place two units on B3 and take a shelf check within two minutes, reading the B3 bay QR and the SKU QR. A person confirms the count. Both readable and a count of two: VERIFIED.
+
+---
+
+## Slide 4 — When things go wrong
+
+**On screen:** "Wrong tote." "Wrong SKU." PARTIAL stays open. "HARDWARE LOST" holds or cancels safely.
+
+**Spoken:**
+
+The app must never close a task it should not. Wrong tote stays "Wrong tote." A lookalike is "Wrong SKU," never "Wrong case." One unit on the shelf is PARTIAL, and the task stays open.
+
+If the cable is pulled after [LIVE] hardware was used, the screen shows HARDWARE LOST, and a simulated lift cannot finish the run. At CLAIMED, it can resume after reconnect, a fresh hello, and a zero check within fifteen grams, or it stays held on Recalibrate. At LOADED or AT_BAY, cancel is the only option: "HARDWARE LOST — the only allowed action is cancel." That run does not count. At PLACED or PARTIAL, the shelf check can finish, and the run counts only if the end-of-run zero check passes. Not yet in a published QA report.
+
+---
+
+## Slide 5 — What we have tested
+
+**On screen:** QA, laptop-only: 10 of 10 Milestone 1 runs, 0 false closes. Real scanner and board still ahead.
+
+**Spoken:**
+
+Only numbers from our QA files. Run 3, laptop-only on simulated hardware: Milestone 1 passed, all three hundred ninety-four checks, ten of ten runs, three with a wrong tote, and zero false closes. Runs 4 and 5 confirmed that bar, including all four hundred fifty-three checks in run 4 after "Wrong SKU" was fixed. Those reports also say no live scanner, no real ESP32, no real load cells, and no observer record. Run 6, the cable-pull checks, has no report yet.
+
+**Citations (footer on this slide):** `qa/run3/REPORT.md`; `qa/run4/REPORT.md`; `qa/run5/REPORT.md`.
+
+---
+
+## Slide 6 — What's next
+
+**On screen:** Next: a real scanner and board. Later, a proposed robot re-check. Budget remains $0.
+
+**Spoken:**
+
+If the parts are in hand, next is a live USB scanner, then the ESP32 and load cells over USB serial, no Wi-Fi. Physical trials November 27, rehearsal the twenty-eighth, freeze the twenty-ninth, Central Time. If the cart is not ready, we pitch this laptop-only demo, already passing, labeled [SIMULATED]. A robot re-check after restock is [PROPOSED]. We are not claiming a BrainOS API.
+
+---
+
+## Slide 7 — The ask
+
+**On screen:** Feedback on this evidence layer. No partnership claimed. Budget $0.
+
+**Spoken:**
+
+We are asking for feedback, not a partnership and not funding. Budget is zero dollars. Is this evidence layer — QR for identity, weight only to confirm a lift, and a fresh shelf check before a close — a useful complement to inventory robotics? If so, we would like a follow-up conversation, and your advice on a future, clearly [PROPOSED] robot re-check. Thank you.
+
+---
+
+## Open items
+
+- Exact pitch date still TBD (`STATUS.md`, `qa/TEST_PLAN.md`).
+- Demo laptop OS is still blank in `PROPS_CHECKLIST.md`. Chrome or Edge is required for Web Serial.
+- Real USB scanner, webcam `BarcodeDetector`, ESP32, and load-cell trials have not been scored (`qa/run5/REPORT.md`, "Not tested").
+- Independent observer shelf record is still NA in the QA reports.
+- QA run 6 (cable-drop and serial cards) has result files under `qa/run6/` but no `REPORT.md`. The latest app commit, `64e010f`, is not in a written QA verdict.
+- Cart deck and tote measurements, and which parts are in hand or borrowable, are still waiting on the team (`STATUS.md`).
+- Private GitHub repo `stocktrace` is not set up yet. This file is not pushed.
+- [NEEDS SOURCE]: no public figure found for associate time lost specifically when a sales-floor endcap or feature moves. The cited numbers are 2021 back-room search (Fast Company / Walmart) and 2020 first-time pick rate (Walmart Corporate).
+- Whether to keep the name StockTrace (`SPEC.md` §8).

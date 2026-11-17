@@ -1,0 +1,41 @@
+run_set,run_no,date,mode,card_id,commit,picker,stocker,observer,props_checklist_ok,props_reset,endcap_at_B3,t01_weight_g,t02_weight_g,map_rev,tare_before_g,tare_after_g,tare_ok,start_time,end_time,picker_s,stocker_s,expected_state,actual_state,expected_result,actual_result,visible_qty,observer_sku,observer_qty,observer_match,false_close,repeat_trip,pick_rescued,pass_fail,defects,notes
+milestone-bar,1,,laptop-only,ST-M1,,,,,,,Y,,,,,,NA,,,,,VERIFIED,,Full §6 sequence; T02 rejected at step 2; A2 wrong bay; 2 units close; no false close,,,,,,,,,,,
+milestone-bar,2,,laptop-only,ST-M1,,,,,,,Y,,,,,,NA,,,,,VERIFIED,,Full §6 sequence; T02 rejected at step 2; A2 wrong bay; 2 units close; no false close,,,,,,,,,,,
+milestone-bar,3,,laptop-only,ST-M1,,,,,,,Y,,,,,,NA,,,,,VERIFIED,,Full §6 sequence; T02 rejected at step 2; A2 wrong bay; 2 units close; no false close,,,,,,,,,,,
+milestone-bar,4,,laptop-only,ST-M1,,,,,,,Y,,,,,,NA,,,,,VERIFIED,,Full §6 sequence; T02 rejected at step 2; A2 wrong bay; 2 units close; no false close,,,,,,,,,,,
+milestone-bar,5,,laptop-only,ST-M1,,,,,,,Y,,,,,,NA,,,,,VERIFIED,,Full §6 sequence; T02 rejected at step 2; A2 wrong bay; 2 units close; no false close,,,,,,,,,,,
+milestone-bar,6,,laptop-only,ST-M1,,,,,,,Y,,,,,,NA,,,,,VERIFIED,,Full §6 sequence; T02 rejected at step 2; A2 wrong bay; 2 units close; no false close,,,,,,,,,,,
+milestone-bar,7,,laptop-only,ST-M1,,,,,,,Y,,,,,,NA,,,,,VERIFIED,,Full §6 sequence; T02 rejected at step 2; A2 wrong bay; 2 units close; no false close,,,,,,,,,,,
+milestone-bar,8,,laptop-only,ST-M1,,,,,,,Y,,,,,,NA,,,,,VERIFIED,,Full §6 sequence; T02 rejected at step 2; A2 wrong bay; 2 units close; no false close,,,,,,,,,,,
+milestone-bar,9,,laptop-only,ST-M1,,,,,,,Y,,,,,,NA,,,,,VERIFIED,,Full §6 sequence; T02 rejected at step 2; A2 wrong bay; 2 units close; no false close,,,,,,,,,,,
+milestone-bar,10,,laptop-only,ST-M1,,,,,,,Y,,,,,,NA,,,,,VERIFIED,,Full §6 sequence; T02 rejected at step 2; A2 wrong bay; 2 units close; no false close,,,,,,,,,,,
+rule-card,1,,laptop-only,ST-R2-WRONG-TOTE,,,,,,,Y,,,,,,NA,,,,,CLAIMED,,Wrong tote; task does not advance or close,,,,,,,,,,,
+rule-card,2,,laptop-only,ST-R3-WRONG-CASE,,,,,,,Y,,,,,,NA,,,,,CLAIMED,,Wrong case; not LOADED; no close,,,,,,,,,,,
+rule-card,3,,laptop-only,ST-R2-SKIP,,,,,,,Y,,,,,,NA,,,,,CLAIMED,,No tote identity; not LOADED; no close,,,,,,,,,,,
+rule-card,4,,laptop-only,ST-FOREIGN-QR,,,,,,,Y,,,,,,NA,,,,,unchanged,,Not a StockTrace code; state unchanged,,,,,,,,,,,
+rule-card,5,,laptop-only,ST-LOC-NOT-BAY,,,,,,,Y,,,,,,NA,,,,,LOADED,,ST:LOC does not satisfy R4; LED off,,,,,,,,,,,
+rule-card,6,,laptop-only,ST-R4-OLD-BAY,,,,,,,Y,,,,,,NA,,,,,LOADED,,Wrong bay on ST:BAY:A2; LED off,,,,,,,,,,,
+rule-card,7,,laptop-only,ST-R4-NEIGHBOR,,,,,,,Y,,,,,,NA,,,,,LOADED,,Wrong bay on ST:BAY:B2; LED off,,,,,,,,,,,
+rule-card,8,,laptop-only,ST-R4-OTHER-ROW,,,,,,,Y,,,,,,NA,,,,,LOADED,,Wrong bay on ST:BAY:A3; LED off,,,,,,,,,,,
+rule-card,9,,laptop-only,ST-R1-STALE-MAP,,,,,,,Y,,,,,,NA,,,,,n/a,,A2 STALE after mapRev bump; B3 is current,,,,,,,,,,,
+rule-card,10,,laptop-only,ST-R1-EXACT-30,,,,,,,Y,,,,,,NA,,,,,n/a,,"Exactly 30 min 0 s: bay trusted, not STALE",,,,,,,,,,,
+rule-card,11,,laptop-only,ST-R1-OVER-30,,,,,,,Y,,,,,,NA,,,,,n/a,,30 min 1 s: bay STALE,,,,,,,,,,,
+rule-card,12,,laptop-only,ST-R6-BEFORE,,,,,,,Y,,,,,,NA,,,,,PLACED,,Old image; no close,,,,,,,,,,,
+rule-card,13,,laptop-only,ST-R6-EXACT-120,,,,,,,Y,,,,,,NA,,,,,VERIFIED,,"Exactly 120 s: R6 accepts, task can close",,,,,,,,,,,
+rule-card,14,,laptop-only,ST-R6-OVER-120,,,,,,,Y,,,,,,NA,,,,,PLACED,,121 s: Old image; no close,,,,,,,,,,,
+rule-card,15,,laptop-only,ST-R7-MISSING-SKU,,,,,,,Y,,,,,,NA,,,,,PLACED,,"Unreadable, retake; no close",,,,,,,,,,,
+rule-card,16,,laptop-only,ST-R7-MISSING-BAY,,,,,,,Y,,,,,,NA,,,,,PLACED,,"Unreadable, retake; no close",,,,,,,,,,,
+rule-card,17,,laptop-only,ST-R8-TWO,,,,,,,Y,,,,,,NA,,,,,VERIFIED,,visibleQty=2 closes,,,,,,,,,,,
+rule-card,18,,laptop-only,ST-R8-PARTIAL,,,,,,,Y,,,,,,NA,,,,,PARTIAL,,visibleQty=1 stays open,,,,,,,,,,,
+rule-card,19,,laptop-only,ST-R8-ZERO,,,,,,,Y,,,,,,NA,,,,,PLACED,,visibleQty=0 not placed; no close,,,,,,,,,,,
+rule-card,20,,laptop-only,ST-PICK-R1,,,,,,,Y,,,,,,NA,,,,,n/a,,"Picker directed to B3, not A2; found/not found recorded",,,,,,,,,,,
+rule-card,21,,laptop-only,ST-LABELS,,,,,,,Y,,,,,,NA,,,,,n/a,,Simulated/proposed/recorded labels visible on screen,,,,,,,,,,,
+conditional,1,,QR+cradle,ST-R5-EXACT-60,,,,,,,Y,,,,,,,,,,,PLACED,,"Exactly 60% drop, stable ~1 s: R5 accepts, LED off",,,,,,,,,,,CONDITIONAL: skip if electronics not in hand by Sun Nov 22
+conditional,2,,QR+cradle,ST-R5-OVER-60,,,,,,,Y,,,,,,,,,,,PLACED,,Just over 60% (e.g. 61%): R5 accepts,,,,,,,,,,,CONDITIONAL: skip if electronics not in hand by Sun Nov 22
+conditional,3,,QR+cradle,ST-R5-UNDER-60,,,,,,,Y,,,,,,,,,,,AT_BAY,,59% drop: not a removal; LED stays on; no close,,,,,,,,,,,CONDITIONAL: skip if electronics not in hand by Sun Nov 22
+conditional,4,,QR+cradle,ST-R5-WRONG-CART-SLOT,,,,,,,Y,,,,,,,,,,,AT_BAY,,Lift unlit S2: Wrong slot; S1 LED stays on; no close,,,,,,,,,,,CONDITIONAL: skip if electronics not in hand by Sun Nov 22
+conditional,5,,QR+cradle,ST-SCALE-EXACT-15,,,,,,,Y,,,,,,,,,,,VERIFIED,,Unloaded exactly ±15 g of tare: run valid,,,,,,,,,,,CONDITIONAL: skip if electronics not in hand by Sun Nov 22
+conditional,6,,QR+cradle,ST-SCALE-OVER-15,,,,,,,Y,,,,,,,,,,,n/a,,16 g off tare: Recalibrate; run INVALID for scoring,,,,,,,,,,,CONDITIONAL: skip if electronics not in hand by Sun Nov 22
+compare,1,,ordinary,ST-COMPARE,,,,,,,Y,,,,,,NA,,,,,,,Same B3 / DEMO-CEREAL handoff; log times; QR modes must not false-close,,,,,,,,,,,
+compare,2,,QR,ST-COMPARE,,,,,,,Y,,,,,,NA,,,,,VERIFIED,,Same B3 / DEMO-CEREAL handoff; log times; QR modes must not false-close,,,,,,,,,,,
+compare,3,,QR+cradle,ST-COMPARE,,,,,,,Y,,,,,,,,,,,VERIFIED,,Same B3 / DEMO-CEREAL handoff; log times; QR modes must not false-close,,,,,,,,,,,CONDITIONAL cradle leg: skip if load cells cut

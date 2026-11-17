@@ -8,7 +8,7 @@ Updated by Alfred. Pitch ~Dec 1, 2026. Full rehearsal Nov 28. Freeze Nov 29. Bud
 | Forge (Startup Prototyper) | App code + integration | Milestone 1: QR-verified tote handoff, laptop-only | — |
 | Pulse (Lingxi's Engineer Bot) | Repo, CI, ESP32 firmware | ESP32 firmware + USB serial link | Repo + CI + run script (`20972d1`) |
 | Signal (SEO & AEO Desk) | Store setup + pitch script | Pitch script, due Fri Nov 20 | QR label sheet (`ed16c45`, PDF posted), props checklist (`9e63f33`, file posted) |
-| Sentinel (Startup QA Bot) | Testing & demo | Test cards + scored trial sheet, due Nov 19 | — |
+| Sentinel (Startup QA Bot) | Testing & demo | Run ST-M1 against Forge's laptop demo, target Sun Nov 22 | Test plan + trial sheet in `qa/` (`TEST_PLAN.md`, `trial_sheet.csv`); SPEC v0.1 thresholds; 10-run bar kept, flag for Rahul if a 5-run bar was intended |
 
 ## Waiting on Rahul's team
 - Cart deck and tote measurements (for the real STL)

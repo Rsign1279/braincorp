@@ -149,3 +149,4 @@ input[type="text"]:focus { outline: 2px solid var(--accent); }
 }
 
 .tag.live { background: #1c4a2e; color: #b8f0cc; border: 1px solid #2d7a4a; }
+.tag.lost { background: #4a1c1c; color: #f0c0c0; border: 1px solid #7a2d2d; }

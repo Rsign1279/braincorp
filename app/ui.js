@@ -6,6 +6,7 @@ import {
   SERIAL_UNSUPPORTED,
   SERIAL_DISCONNECTED,
 } from "./lib/web-serial.mjs";
+import { HARDWARE_LOST, SIM_WEIGHT_REJECTED } from "./lib/serial-resume.mjs";
 
 const views = ["picker", "stocker", "twin", "runner"];
 const STATES = ["OPEN", "CLAIMED", "LOADED", "AT_BAY", "PLACED", "PARTIAL", "VERIFIED"];
@@ -78,12 +79,22 @@ function bayCard(b) {
   </div>`;
 }
 
+
+function hardwareMode() {
+  return state?.hardware?.mode ?? "SIMULATED";
+}
+
+function isLiveTask() {
+  const mode = hardwareMode();
+  return mode === "LIVE" || mode === "HARDWARE LOST" || state?.hardware?.usedLive === true;
+}
+
 function cradle() {
   const c = state.cradle;
   const led = (slot) => `<span class="led ${c[slot].led ? "on" : ""}"></span>`;
   return `<div class="cradle">
     ${["S1", "S2"].map((slot) => `<div class="bay">
-      <p class="sim-caption">${state.hardware?.mode === "LIVE" ? "LIVE" : "SIMULATED"} load cell · ${slot} ${slot === "S1" ? "(left)" : "(right)"}</p>
+      <p class="sim-caption">${hardwareMode()} load cell · ${slot} ${slot === "S1" ? "(left)" : "(right)"}</p>
       <div>${led(slot)} cart LED</div>
       <div class="mass">${Number(c[slot].grams).toFixed(1)} g</div>
       <p>occupancy: ${c[slot].occupancy ?? "empty"}</p>
@@ -176,11 +187,12 @@ function stocker() {
       <h2>Cradle &amp; shelf check</h2>
       ${cradle()}
       <div class="row" style="margin-top:12px">
-        <button class="btn" data-act="place" data-slot="S1" data-tote="T01">Place T01 on S1</button>
-        <button class="btn" data-act="place" data-slot="S2" data-tote="T02">Place T02 on S2</button>
-        <button class="btn warn" data-act="remove" data-slot="S1">Lift S1 (SIMULATED)</button>
-        <button class="btn warn" data-act="remove" data-slot="S2">Lift S2 (SIMULATED)</button>
+        <button class="btn" data-act="place" data-slot="S1" data-tote="T01"${isLiveTask() ? " disabled" : ""}>Place T01 on S1</button>
+        <button class="btn" data-act="place" data-slot="S2" data-tote="T02"${isLiveTask() ? " disabled" : ""}>Place T02 on S2</button>
+        <button class="btn warn" data-act="remove" data-slot="S1"${isLiveTask() ? " disabled" : ""}>Lift S1 (SIMULATED)</button>
+        <button class="btn warn" data-act="remove" data-slot="S2"${isLiveTask() ? " disabled" : ""}>Lift S2 (SIMULATED)</button>
       </div>
+      ${isLiveTask() ? `<p class="muted">${SIM_WEIGHT_REJECTED}. Simulated place/lift are disabled for this run (SPEC 139cec8).</p>` : ""}
       <h2 style="margin-top:18px">Fresh shelf check <span class="tag">associate confirms qty</span></h2>
       <p class="muted">Proof is the bay QR + a fresh check (R6–R8). The shelf guide is not evidence.</p>
       <form id="check-form" class="row">
@@ -210,7 +222,7 @@ function twin() {
     </section>
     <div class="grid">
       <section class="card">
-        <h2>Cart <span class="tag ${state.hardware?.mode === "LIVE" ? "live" : "sim"}">${state.hardware?.mode === "LIVE" ? "LIVE" : "SIMULATED"}</span></h2>
+        <h2>Cart <span class="tag ${hardwareMode() === "LIVE" ? "live" : hardwareMode() === "HARDWARE LOST" ? "lost" : "sim"}">${hardwareMode()}</span></h2>
         ${cradle()}
         <p class="muted" style="margin-top:8px">Cart LEDs (S1/S2) tell the stocker which tote to lift after the bay QR. Shelf-bay lights stay off for the MVP (SPEC c4b521a). A shelf light is never evidence.</p>
       </section>
@@ -262,17 +274,24 @@ function runner() {
 }
 
 function hardwareBadge() {
-  const live = state?.hardware?.mode === "LIVE";
+  const mode = hardwareMode();
+  const live = mode === "LIVE";
+  const lost = mode === "HARDWARE LOST";
   const badge = $("#hw-badge");
   if (badge) {
-    badge.textContent = live ? "LIVE" : "SIMULATED";
-    badge.classList.toggle("sim", !live);
+    badge.textContent = mode;
+    badge.classList.toggle("sim", mode === "SIMULATED");
     badge.classList.toggle("live", live);
+    badge.classList.toggle("lost", lost);
   }
   const disconnect = $("#cart-disconnect");
   const connect = $("#cart-connect");
   if (disconnect) disconnect.classList.toggle("hidden", !live);
   if (connect) connect.classList.toggle("hidden", live);
+  if (lost) {
+    const status = $("#cart-status");
+    if (status && !(status.textContent || "").includes(HARDWARE_LOST)) status.textContent = HARDWARE_LOST;
+  }
 }
 
 function render() {
@@ -286,7 +305,7 @@ function render() {
 }
 
 async function flushSerial() {
-  if (!cartSerial || state?.hardware?.mode !== "LIVE") return;
+  if (!cartSerial || cartSerial.session?.getState?.().status !== "live") return;
   const res = await api("/api/hardware/outbound", { method: "POST", body: "{}" });
   await cartSerial.writeLines(res.pendingCommands);
 }

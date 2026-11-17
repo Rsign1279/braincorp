@@ -140,6 +140,11 @@ export async function handleApi(req, res, session) {
       const state = engine.ingestSerialEvents(evs);
       return json(res, 200, { ...state, pendingCommands: engine.takeSerialOutbound() });
     }
+    if (pathname === "/api/hardware/zero" && method === "POST") {
+      const body = await readBody(req);
+      const state = engine.resumeZeroCheck({ grams: body.grams ?? body.g, slot: body.slot ?? "S1" });
+      return json(res, 200, { ...state, pendingCommands: engine.takeSerialOutbound() });
+    }
     if (pathname === "/api/hardware/outbound" && (method === "GET" || method === "POST")) {
       return json(res, 200, { ...engine.getState(), pendingCommands: engine.takeSerialOutbound() });
     }

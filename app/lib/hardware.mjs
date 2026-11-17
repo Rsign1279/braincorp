@@ -122,11 +122,14 @@ export class SwitchableCradle extends HardwareBus {
     this.fw = null;
     this.leds = { S1: false, S2: false };
     this.grams = { S1: 0, S2: 0 };
+    this.lost = false;
     this.goSim();
   }
 
   get mode() {
-    return this.live ? "LIVE" : "SIMULATED";
+    if (this.lost) return "HARDWARE LOST";
+    if (this.live) return "LIVE";
+    return "SIMULATED";
   }
 
   get label() {
@@ -135,6 +138,7 @@ export class SwitchableCradle extends HardwareBus {
 
   goLive({ fw } = {}) {
     this.live = true;
+    this.lost = false;
     this.fw = fw ?? null;
     this.sim = null;
     this.leds = { S1: false, S2: false };
@@ -142,8 +146,16 @@ export class SwitchableCradle extends HardwareBus {
     this.outbound = [];
   }
 
+  goLost() {
+    this.live = false;
+    this.lost = true;
+    this.sim = null;
+    this.outbound = [];
+  }
+
   goSim() {
     this.live = false;
+    this.lost = false;
     this.fw = null;
     this.sim = new CradleSimulator(this._opts);
     this.leds = { S1: false, S2: false };
@@ -152,6 +164,10 @@ export class SwitchableCradle extends HardwareBus {
   }
 
   reset(opts = {}) {
+    if (this.lost) {
+      this.goSim();
+      return;
+    }
     if (this.live) {
       this.leds = { S1: false, S2: false };
       this.grams = { S1: 0, S2: 0 };
@@ -163,12 +179,12 @@ export class SwitchableCradle extends HardwareBus {
   }
 
   getLeds() {
-    if (this.live) return { ...this.leds };
+    if (this.live || this.lost) return { ...this.leds };
     return { ...this.sim.leds };
   }
 
   getBay(slotOrBay) {
-    if (this.live) {
+    if (this.live || this.lost) {
       const slot = typeof slotOrBay === "number" ? (slotOrBay === 1 ? "S1" : slotOrBay === 2 ? "S2" : null) : slotOrBay;
       return { samples: [this.grams[slot] ?? 0] };
     }
@@ -177,7 +193,8 @@ export class SwitchableCradle extends HardwareBus {
   }
 
   command(cmd, fields = {}) {
-    if (this.live) {
+    if (this.live || this.lost) {
+      if (this.lost) return [];
       const built = buildOutboundCommand(cmd, fields);
       if (built.ok && built.line) this.outbound.push(built.line);
       if (cmd === "led" && !isShelfLedCommand(cmd, fields)) {
@@ -212,7 +229,7 @@ export class SwitchableCradle extends HardwareBus {
   }
 
   feedWeight(slotOrBay, grams) {
-    if (this.live) return [];
+    if (this.live || this.lost) return [];
     const bay = typeof slotOrBay === "number" ? slotOrBay : SerialProtocol.bayForSlot(slotOrBay);
     const events = this.sim.feedWeight(bay, grams);
     for (const ev of events) this.emit("cradle", ev);
@@ -220,7 +237,7 @@ export class SwitchableCradle extends HardwareBus {
   }
 
   feedStable(slotOrBay, grams, count = SerialProtocol.STABLE_SAMPLES) {
-    if (this.live) return [];
+    if (this.live || this.lost) return [];
     const out = [];
     for (let i = 0; i < count; i++) out.push(...this.feedWeight(slotOrBay, grams));
     return out;

@@ -15,6 +15,12 @@ import {
 } from "./rules.mjs";
 import { SimulatedCradle, SerialProtocol } from "./hardware.mjs";
 import { emptyTrialRow, formatEventCsv, formatTrialCsv } from "./csv.mjs";
+import {
+  evaluateResumeAfterReconnect,
+  HARDWARE_LOST,
+  SIM_WEIGHT_REJECTED,
+  MODE_SWITCH_MID_RUN,
+} from "./serial-resume.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../", "../");
 
@@ -51,6 +57,8 @@ export function createEngine(options = {}) {
   const seedTemplate = options.seed ?? loadJson("data/seed/seed.json");
   const clock = options.clock ?? createClock();
   const hardware = options.hardware ?? new SimulatedCradle();
+  let usedLiveHardware = false;
+  let hardwareLost = false;
 
   let state;
   const events = [];
@@ -174,7 +182,9 @@ export function createEngine(options = {}) {
     };
     events.length = 0;
     runMeta = { tareBefore: null, tareAfter: null, tareOk: "NA", runValid: true, startAt: t0, endAt: null };
+    hardwareLost = false;
     if (typeof hardware.reset === "function") hardware.reset();
+    usedLiveHardware = hardware.live === true || hardware.mode === "LIVE";
     setLedsAllOff();
     if (prevStatus !== "OPEN") options.onTaskStateChange?.("OPEN", prevStatus);
     log({ type: "reset", message: "clean seed", state: "OPEN" });
@@ -331,6 +341,9 @@ export function createEngine(options = {}) {
     if (slot && state.cradle[slot]?.occupancy === task.toteId) state.cradle[slot].occupancy = null;
     turnOffShelfGuide();
     setLedsAllOff();
+    hardwareLost = false;
+    if (hardware.lost || hardware.mode === "HARDWARE LOST") hardware.goSim?.();
+    usedLiveHardware = hardware.live === true || hardware.mode === "LIVE";
     setMessage("");
     log({ type: "task_cancelled", accepted: true, message: "task_cancelled", state: left });
     return getState();
@@ -345,7 +358,7 @@ export function createEngine(options = {}) {
     const a2 = bays.find((b) => b.bayId === "A2");
     const b3 = bays.find((b) => b.bayId === "B3");
     return {
-      simulated: hardwareView().mode !== "LIVE",
+      simulated: hardwareView().mode === "SIMULATED",
       mode: "laptop-only",
       hardware: hardwareView(),
       rules,
@@ -467,6 +480,11 @@ export function createEngine(options = {}) {
     const parsed = parseQr(payload);
     const task = restock();
     const prev = task.status;
+    if (hardwareLost) {
+      setMessage(HARDWARE_LOST, true);
+      log({ type: "scan", accepted: false, message: HARDWARE_LOST, payload, state: prev });
+      return getState();
+    }
 
     if (parsed.kind === "foreign") {
       rejectScan(MESSAGES.foreign, { payload, state: prev });
@@ -617,6 +635,12 @@ export function createEngine(options = {}) {
   function applyCradleEvents(evs, hintSlot, opts = {}) {
     const source = eventSource(opts);
     const task = restock();
+    if (hardwareLost) return getState();
+    if (usedLiveHardware && source === "sim") {
+      if ((evs ?? []).some((ev) => ev.t === "unload" || ev.t === "load" || ev.t === "weight")) {
+        return rejectSimWeight(hintSlot);
+      }
+    }
     syncLedsFromHardware();
     for (const ev of evs) {
       if (ev.t === "weight") {
@@ -659,30 +683,100 @@ export function createEngine(options = {}) {
     return getState();
   }
 
+  function runInProgress() {
+    const status = restock()?.status;
+    return Boolean(status && status !== "OPEN");
+  }
+
   function hardwareView() {
-    const mode = hardware.mode === "LIVE" || hardware.live === true ? "LIVE" : "SIMULATED";
+    const mode = hardwareLost
+      ? "HARDWARE LOST"
+      : (hardware.mode === "LIVE" || hardware.live === true ? "LIVE" : "SIMULATED");
     return {
       mode,
       live: mode === "LIVE",
+      lost: mode === "HARDWARE LOST",
       fw: hardware.fw ?? null,
-      label: hardware.label ?? "SIMULATED",
+      label: mode,
+      usedLive: usedLiveHardware,
+      runValid: runMeta.runValid,
     };
   }
 
   function connectSerial({ fw } = {}) {
+    if (runInProgress() && !usedLiveHardware && !hardwareLost) {
+      setMessage(MODE_SWITCH_MID_RUN, true);
+      log({ type: "serial", accepted: false, message: MODE_SWITCH_MID_RUN, state: restock()?.status, source: "serial" });
+      return getState();
+    }
     hardware.goLive?.({ fw });
+    usedLiveHardware = true;
     log({ type: "serial", message: fw ? `cart connected (fw ${fw})` : "cart connected", accepted: true, source: "serial" });
+    if (hardwareLost) {
+      hardware.command?.("zero_report");
+      const decision = evaluateResumeAfterReconnect({ hello: true, zeroCheck: null });
+      setMessage(decision.message || HARDWARE_LOST, true);
+    }
     return getState();
   }
 
   function disconnectSerial({ reason } = {}) {
+    if (usedLiveHardware && runInProgress()) {
+      hardware.goLost?.();
+      hardwareLost = true;
+      runMeta.runValid = false;
+      setMessage(HARDWARE_LOST, true);
+      log({ type: "serial", message: HARDWARE_LOST, accepted: false, source: "serial", payload: reason ?? "", state: restock()?.status });
+      return getState();
+    }
     hardware.goSim?.();
+    hardwareLost = false;
+    usedLiveHardware = false;
     log({ type: "serial", message: "cart disconnected", accepted: true, source: "serial", payload: reason ?? "" });
+    return getState();
+  }
+
+  function resumeZeroCheck({ grams, slot = "S1" } = {}) {
+    const hello = hardware.live === true || hardware.mode === "LIVE";
+    const tareG = state.cradle[slot]?.tareG ?? 0;
+    const zeroCheck = grams == null ? null : evaluateScaleHealth(Number(grams), tareG, rules);
+    if (zeroCheck) {
+      log({
+        type: "tare",
+        rule: "SCALE",
+        accepted: zeroCheck.accepted,
+        message: zeroCheck.accepted ? "zero check ok" : (zeroCheck.message || MESSAGES.recalibrate),
+        payload: String(grams),
+        source: "serial",
+      });
+    }
+    const decision = evaluateResumeAfterReconnect({
+      hello,
+      zeroCheck,
+      status: restock()?.status,
+      occupancy: state.cradle[slot]?.occupancy ?? null,
+    });
+    if (decision.resume) {
+      hardwareLost = false;
+      setMessage("");
+      log({ type: "serial", message: "resumed", accepted: true, source: "serial", rule: "SCALE" });
+    } else {
+      setMessage(decision.message || HARDWARE_LOST, true);
+    }
     return getState();
   }
 
   function ingestSerialEvents(evs) {
     const list = Array.isArray(evs) ? evs : evs ? [evs] : [];
+    if (hardwareLost) {
+      const hello = hardware.live === true || hardware.mode === "LIVE";
+      const reading = list.find((ev) => (ev.t === "weight" || ev.t === "zero_report") && ev.g != null);
+      if (hello && reading) {
+        const slot = reading.bay === 1 ? "S1" : reading.bay === 2 ? "S2" : "S1";
+        resumeZeroCheck({ grams: reading.g, slot });
+      }
+      if (hardwareLost) return getState();
+    }
     return applyCradleEvents(list, undefined, { source: "serial" });
   }
 
@@ -690,7 +784,14 @@ export function createEngine(options = {}) {
     return hardware.takeOutbound?.() ?? [];
   }
 
+  function rejectSimWeight(slot) {
+    setMessage(SIM_WEIGHT_REJECTED, true);
+    log({ type: "load", rule: "R5", accepted: false, message: SIM_WEIGHT_REJECTED, payload: slot ?? "", source: "sim", state: restock()?.status });
+    return getState();
+  }
+
   function placeTote(slot, toteId) {
+    if (usedLiveHardware || hardwareLost) return rejectSimWeight(slot);
     const t = tote(toteId);
     if (!t) {
       setMessage("Unknown tote", true);
@@ -713,6 +814,7 @@ export function createEngine(options = {}) {
   }
 
   function applyLoadSamples(slot, samples) {
+    if (usedLiveHardware || hardwareLost) return rejectSimWeight(slot);
     const evs = [];
     for (const s of samples) evs.push(...(hardware.feedWeight?.(slot, s.grams) ?? []));
     return applyCradleEvents(evs, slot);
@@ -724,6 +826,11 @@ export function createEngine(options = {}) {
    * dropFraction 1 = full lift; 0.60 = exactly the R5 threshold.
    */
   function simulateRemoval(slot, opts = {}) {
+    if (usedLiveHardware || hardwareLost) {
+      setMessage(SIM_WEIGHT_REJECTED, true);
+      log({ type: "removed", rule: "R5", accepted: false, message: SIM_WEIGHT_REJECTED, payload: slot ?? "", source: "sim", state: restock()?.status });
+      return getState();
+    }
     const dropFraction = opts.dropFraction ?? 1;
     const sampleCount = opts.sampleCount ?? 10;
     const intervalMs = opts.intervalMs ?? 100;
@@ -741,6 +848,11 @@ export function createEngine(options = {}) {
   }
 
   function shelfCheck(input) {
+    if (hardwareLost) {
+      setMessage(HARDWARE_LOST, true);
+      log({ type: "shelf-check", accepted: false, message: HARDWARE_LOST, state: restock()?.status });
+      return getState();
+    }
     const task = restock();
     const pending = task.pendingCheck ?? {};
     const check = {
@@ -883,6 +995,7 @@ export function createEngine(options = {}) {
     connectSerial,
     disconnectSerial,
     ingestSerialEvents,
+    resumeZeroCheck,
     takeSerialOutbound,
     hardwareView,
     litCartSlot,

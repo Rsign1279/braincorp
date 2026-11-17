@@ -201,8 +201,9 @@ export function createEngine(options = {}) {
   /* SPEC c4b521a: shelf-bay lights stay OFF for the MVP (shelfGuide false).
      Optional on-screen-only cue uses state.screenGuide, never shelfLeds, never a
      shelf led log line, and never advances the task.
-     SPEC b4f4d7c guide lifecycle: on from LOADED through AT_BAY; clears at
+     SPEC be67f23 guide lifecycle: on from LOADED through AT_BAY; clears at
      PLACED, on cancel, and on ANY rejection (wrong tote, SKU, bay, or slot);
+     a duplicate scan is not a rejection and does not clear the guide;
      reappears on the next accepted step still in LOADED or AT_BAY.
      If Rahul enables store-shelf lights (shelfGuide true), the same lifecycle
      drives shelfLeds plus PROTOCOL.md led lines. A lit shelf is never evidence. */
@@ -258,6 +259,13 @@ export function createEngine(options = {}) {
     if (extra.log !== false) {
       log({ type: extra.type ?? "scan", rule: extra.rule ?? "", accepted: false, message, payload: extra.payload ?? "", state: extra.state ?? restock()?.status });
     }
+  }
+
+  // SPEC be67f23: a repeat of already-recorded evidence is accepted:false
+  // with reason "duplicate". It changes nothing and does not clear the guide.
+  function logDuplicate(rule, payload, state) {
+    setMessage("duplicate");
+    log({ type: "scan", rule, accepted: false, message: "duplicate", payload, state });
   }
 
   function cancelTask() {
@@ -410,6 +418,10 @@ export function createEngine(options = {}) {
         rejectScan("Claim the task first", { rule: "R2", payload, state: prev });
         return getState();
       }
+      if (ev.accepted && task.scannedTote === parsed.toteId) {
+        logDuplicate("R2", payload, prev);
+        return getState();
+      }
       if (task.status !== "CLAIMED") {
         const message = ev.accepted ? `Ignored: tote scan is not valid at ${prev}` : ev.message;
         rejectScan(message, { rule: "R2", payload, state: prev });
@@ -437,6 +449,10 @@ export function createEngine(options = {}) {
           rejectScan(ev.message, { rule: "R3", payload, state: prev });
           return getState();
         }
+        if (task.scannedCase === parsed.sku) {
+          logDuplicate("R3", payload, prev);
+          return getState();
+        }
         task.scannedCase = parsed.sku;
         setMessage("");
         tryEnterLoaded();
@@ -450,6 +466,10 @@ export function createEngine(options = {}) {
           rejectScan("Wrong SKU", { rule: "R7", payload, state: prev });
           return getState();
         }
+        if (task.pendingCheck?.sku === parsed.sku) {
+          logDuplicate("R7", payload, prev);
+          return getState();
+        }
         task.pendingCheck = task.pendingCheck ?? {};
         task.pendingCheck.sku = parsed.sku;
         task.pendingCheck.skuDecoded = true;
@@ -457,7 +477,12 @@ export function createEngine(options = {}) {
         log({ type: "scan", rule: "R7", accepted: true, payload, state: prev, message: "item QR in check" });
         return getState();
       }
-      rejectScan(`Ignored: case scan is not valid at ${prev}`, { rule: "R3", payload, state: prev });
+      if (task.scannedCase === parsed.sku) {
+        logDuplicate("R3", payload, prev);
+        return getState();
+      }
+      const ev = evaluateCaseScan(parsed, task);
+      rejectScan(ev.accepted ? `Ignored: case scan is not valid at ${prev}` : ev.message, { rule: "R3", payload, state: prev });
       return getState();
     }
 
@@ -495,6 +520,10 @@ export function createEngine(options = {}) {
           rejectScan("Wrong bay", { rule: "R7", payload, state: prev });
           return getState();
         }
+        if (task.pendingCheck?.bayId === parsed.bayId) {
+          logDuplicate("R7", payload, prev);
+          return getState();
+        }
         task.pendingCheck = task.pendingCheck ?? {};
         task.pendingCheck.bayId = parsed.bayId;
         task.pendingCheck.bayDecoded = true;
@@ -502,7 +531,12 @@ export function createEngine(options = {}) {
         log({ type: "scan", rule: "R7", accepted: true, payload, state: prev, message: "bay QR in check" });
         return getState();
       }
-      rejectScan(`Ignored: bay scan is not valid at ${prev}`, { rule: "R4", payload, state: prev });
+      const ev = evaluateBayScan(parsed, task, state.fixtures);
+      if (ev.accepted && (task.status === "AT_BAY" || task.status === "VERIFIED")) {
+        logDuplicate("R4", payload, prev);
+        return getState();
+      }
+      rejectScan(ev.accepted ? `Ignored: bay scan is not valid at ${prev}` : ev.message, { rule: "R4", payload, state: prev });
       return getState();
     }
 

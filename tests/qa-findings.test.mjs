@@ -100,10 +100,13 @@ test("F4: valid-but-wrong-step scans are logged accepted:false with a reason", (
   assert.equal(lookalike.accepted, false);
   assert.match(String(lookalike.message), /not valid at LOADED|Wrong case/);
 
-  loaded.scan("ST:TOTE:T01");
-  const toteAtLoaded = lastAcceptedFlag(loaded);
+  const toteEngine = engine();
+  reachLoaded(toteEngine);
+  toteEngine.scan("ST:TOTE:T01");
+  const toteAtLoaded = lastAcceptedFlag(toteEngine);
   assert.equal(toteAtLoaded.accepted, false);
-  assert.match(String(toteAtLoaded.message), /not valid at LOADED|Wrong tote/);
+  assert.equal(toteAtLoaded.message, "duplicate");
+  assert.equal(toteEngine.getState().screenGuide, "B3", "duplicate T01 at LOADED must not clear the guide");
 
   const claimed = engine();
   claimed.claim();
@@ -232,7 +235,7 @@ test("N1: after a rejected shelf-check scan, a correct bay+SKU check still reach
   }
 });
 
-test("N1: a first correct shelf-check QR is still recorded accepted:true (N2 repeat behavior unchanged)", () => {
+test("N1: a first correct shelf-check QR is still recorded accepted:true", () => {
   const e = engine();
   reachPlaced(e);
   e.scan("ST:SKU:DEMO-CEREAL");
@@ -240,12 +243,101 @@ test("N1: a first correct shelf-check QR is still recorded accepted:true (N2 rep
   assert.equal(sku.accepted, true);
   assert.equal(sku.message, "item QR in check");
   assert.equal(e.getState().restockTask.pendingCheck.sku, "DEMO-CEREAL");
-  e.scan("ST:SKU:DEMO-CEREAL");
-  const repeat = lastScan(e);
-  assert.equal(repeat.accepted, true, "N2: repeat of a recorded check QR is left as accepted:true");
   e.scan("ST:BAY:B3");
   const bay = lastScan(e);
   assert.equal(bay.accepted, true);
   assert.equal(bay.message, "bay QR in check");
   assert.equal(e.getState().restockTask.pendingCheck.bayId, "B3");
+});
+
+test("N2: a repeat of already-recorded evidence is accepted:false with reason duplicate and changes nothing", () => {
+  const claimed = engine();
+  claimed.claim();
+  claimed.scan("ST:TOTE:T01");
+  assert.equal(lastScan(claimed).accepted, true);
+  const afterTote = claimed.getState();
+  claimed.scan("ST:TOTE:T01");
+  const toteDup = lastScan(claimed);
+  assert.equal(toteDup.accepted, false);
+  assert.equal(toteDup.message, "duplicate");
+  assert.equal(claimed.getState().restockTask.status, "CLAIMED");
+  assert.equal(claimed.getState().restockTask.scannedTote, "T01");
+  assert.deepEqual(
+    { ...claimed.getState().restockTask, lastRejection: afterTote.restockTask.lastRejection },
+    { ...afterTote.restockTask, lastRejection: afterTote.restockTask.lastRejection },
+  );
+
+  claimed.scan("ST:SKU:DEMO-CEREAL");
+  assert.equal(lastScan(claimed).accepted, true);
+  const afterCase = claimed.getState();
+  claimed.scan("ST:SKU:DEMO-CEREAL");
+  const caseDup = lastScan(claimed);
+  assert.equal(caseDup.accepted, false);
+  assert.equal(caseDup.message, "duplicate");
+  assert.equal(claimed.getState().restockTask.scannedCase, "DEMO-CEREAL");
+  assert.equal(claimed.getState().restockTask.scannedTote, "T01");
+  assert.equal(claimed.getState().restockTask.status, afterCase.restockTask.status);
+
+  for (const start of ["PLACED", "PARTIAL"]) {
+    const e = engine();
+    reachPlaced(e);
+    if (start === "PARTIAL") passingFreshCheck(e, { visibleQty: 1 });
+    e.scan("ST:SKU:DEMO-CEREAL");
+    e.scan("ST:BAY:B3");
+    const pending = { ...(e.getState().restockTask.pendingCheck ?? {}) };
+    e.scan("ST:SKU:DEMO-CEREAL");
+    assert.equal(lastScan(e).accepted, false);
+    assert.equal(lastScan(e).message, "duplicate");
+    e.scan("ST:BAY:B3");
+    assert.equal(lastScan(e).accepted, false);
+    assert.equal(lastScan(e).message, "duplicate");
+    assert.equal(e.getState().restockTask.status, start);
+    assert.deepEqual(e.getState().restockTask.pendingCheck, pending);
+    assertGuideOff(e, `duplicate at ${start}`);
+    passingFreshCheck(e, { visibleQty: 2 });
+    assert.equal(e.getState().restockTask.status, "VERIFIED", `duplicate at ${start} must not block a later check`);
+  }
+});
+
+test("N2: a duplicate at LOADED or AT_BAY does not clear the guide", () => {
+  const e = engine();
+  reachLoaded(e);
+  assert.equal(e.getState().screenGuide, "B3");
+  e.scan("ST:TOTE:T01");
+  assert.equal(lastScan(e).message, "duplicate");
+  assert.equal(e.getState().restockTask.status, "LOADED");
+  assert.equal(e.getState().screenGuide, "B3");
+  e.scan("ST:SKU:DEMO-CEREAL");
+  assert.equal(lastScan(e).message, "duplicate");
+  assert.equal(e.getState().screenGuide, "B3");
+
+  e.scan("ST:BAY:B3");
+  assert.equal(e.getState().restockTask.status, "AT_BAY");
+  assert.equal(e.getState().screenGuide, "B3");
+  assert.equal(e.getState().cartLeds.S1, true);
+  e.scan("ST:BAY:B3");
+  assert.equal(lastScan(e).accepted, false);
+  assert.equal(lastScan(e).message, "duplicate");
+  assert.equal(e.getState().restockTask.status, "AT_BAY");
+  assert.equal(e.getState().screenGuide, "B3");
+  assert.equal(e.getState().cartLeds.S1, true);
+  e.scan("ST:TOTE:T01");
+  assert.equal(lastScan(e).message, "duplicate");
+  assert.equal(e.getState().screenGuide, "B3");
+
+  const g = engine({ shelfGuide: true });
+  reachLoaded(g);
+  assert.equal(g.getState().shelfLeds.B3, true);
+  g.scan("ST:TOTE:T01");
+  assert.equal(lastScan(g).message, "duplicate");
+  assert.equal(g.getState().shelfLeds.B3, true, "guide-mode shelf light stays on after duplicate at LOADED");
+  g.scan("ST:BAY:B3");
+  assert.equal(g.getState().restockTask.status, "AT_BAY");
+  assert.equal(g.getState().shelfLeds.B3, true);
+  g.scan("ST:SKU:DEMO-CEREAL");
+  assert.equal(lastScan(g).message, "duplicate");
+  assert.equal(g.getState().shelfLeds.B3, true, "guide-mode shelf light stays on after duplicate at AT_BAY");
+  g.scan("ST:BAY:B3");
+  assert.equal(lastScan(g).message, "duplicate");
+  assert.equal(g.getState().shelfLeds.B3, true);
 });

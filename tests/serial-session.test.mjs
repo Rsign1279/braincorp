@@ -15,7 +15,7 @@ import {
   HELLO_TIMEOUT_MESSAGE,
   SERIAL_DISCONNECTED,
 } from "../app/lib/serial-session.mjs";
-import { reachLoaded } from "../app/lib/scenarios.mjs";
+import { reachLoaded, passingFreshCheck } from "../app/lib/scenarios.mjs";
 import {
   evaluateResumeAfterReconnect,
   hardwareLostMessage,
@@ -55,6 +55,13 @@ function liveTo(e, status = "AT_BAY") {
   e.ingestSerialEvents([{ t: "load", bay: 1, g: 2500 }]);
   if (status === "LOADED") return e;
   e.scan("ST:BAY:B3");
+  if (status === "AT_BAY") return e;
+  e.ingestSerialEvents([{ t: "unload", bay: 1, g: 0, tote_g: 2500 }]);
+  if (status === "PLACED") return e;
+  if (status === "PARTIAL") {
+    passingFreshCheck(e, { visibleQty: 1 });
+    return e;
+  }
   return e;
 }
 
@@ -168,10 +175,11 @@ test("engine tags serial cradle events and does not auto-advance on disconnect",
   assert.equal(outbound.some((line) => /"slot":"(A[123]|B[123])"/.test(line)), false);
   e.disconnectSerial({ reason: SERIAL_DISCONNECTED });
   assert.equal(e.getState().hardware.mode, "HARDWARE LOST");
+  assert.equal(e.getState().hardware.held, false);
   assert.equal(e.getState().restockTask.status, "PLACED", "disconnect must not change the task");
   assert.equal(e.getState().message, HARDWARE_LOST);
   assert.equal(lastOf(e, "serial").message, HARDWARE_LOST);
-  assert.equal(e.getRunMeta().runValid, false);
+  assert.equal(e.getState().hardware.endOfRunZeroRequired, true);
   assert.equal(statusBefore, "AT_BAY");
 });
 
@@ -207,8 +215,20 @@ test("evaluateResumeAfterReconnect resumes only CLAIMED after hello + passing ze
     const d = evaluateResumeAfterReconnect({ status, hello: true, zeroCheck: pass });
     assert.equal(d.resume, false);
     assert.equal(d.cancelOnly, true);
+    assert.equal(d.hold, true);
     assert.equal(d.message, CANCEL_ONLY);
     assert.equal(hardwareLostMessage(d), `${HARDWARE_LOST} — ${CANCEL_ONLY}`);
+  }
+  for (const status of ["PLACED", "PARTIAL"]) {
+    const d = evaluateResumeAfterReconnect({ status, hello: true, zeroCheck: pass });
+    assert.equal(d.hold, false);
+    assert.equal(d.resume, false);
+    assert.equal(d.endOfRunZero, true);
+    assert.equal(d.runValid, true);
+    assert.equal(d.invalidateOnDisconnect, false);
+    const noHello = evaluateResumeAfterReconnect({ status, hello: false, zeroCheck: pass });
+    assert.equal(noHello.hold, false);
+    assert.equal(noHello.runValid, false);
   }
 });
 
@@ -325,3 +345,51 @@ test("cancel during HARDWARE LOST works per F3", () => {
   assert.equal(e.getState().restockTask.status, "CLAIMED");
   assert.equal(e.getRunMeta().runValid, false);
 });
+
+for (const status of ["PLACED", "PARTIAL"]) {
+  test(`pull at ${status}: shelf check completes without the cart; run invalid if no reconnect`, () => {
+    const hw = new SwitchableCradle();
+    const e = engine(hw);
+    liveTo(e, status);
+    assert.equal(e.getState().restockTask.status, status);
+    e.disconnectSerial({ reason: SERIAL_DISCONNECTED });
+    const st = e.getState();
+    assert.equal(st.hardware.mode, "HARDWARE LOST");
+    assert.equal(st.hardware.held, false);
+    assert.equal(st.hardware.cancelOnly, false);
+    assert.equal(st.restockTask.status, status);
+    e.scan("ST:BAY:B3");
+    e.scan("ST:SKU:DEMO-CEREAL");
+    const checked = passingFreshCheck(e, { visibleQty: 2 });
+    assert.equal(checked.restockTask.status, "VERIFIED");
+    assert.equal(e.getRunMeta().runValid, false, "reconnect never happened, so the run is invalid");
+  });
+
+  test(`pull at ${status}: run valid after reconnect + hello + passing zero`, () => {
+    const hw = new SwitchableCradle();
+    const e = engine(hw);
+    liveTo(e, status);
+    e.disconnectSerial({ reason: SERIAL_DISCONNECTED });
+    e.connectSerial({ fw: "0.1.0" });
+    const zero = e.ingestSerialEvents([{ t: "weight", bay: 1, g: 0, stable: true }]);
+    assert.equal(zero.hardware.endOfRunZeroPassed, true);
+    assert.equal(e.getRunMeta().runValid, true);
+    const checked = passingFreshCheck(e, { visibleQty: 2 });
+    assert.equal(checked.restockTask.status, "VERIFIED");
+    assert.equal(e.getRunMeta().runValid, true);
+  });
+
+  test(`pull at ${status}: run invalid if the end-of-run zero check fails`, () => {
+    const hw = new SwitchableCradle();
+    const e = engine(hw);
+    liveTo(e, status);
+    e.disconnectSerial({ reason: SERIAL_DISCONNECTED });
+    e.connectSerial({ fw: "0.1.0" });
+    const failed = e.resumeZeroCheck({ grams: 2500 });
+    assert.equal(failed.message, MESSAGES.recalibrate);
+    assert.equal(e.getRunMeta().runValid, false);
+    const checked = passingFreshCheck(e, { visibleQty: 2 });
+    assert.equal(checked.restockTask.status, "VERIFIED");
+    assert.equal(e.getRunMeta().runValid, false);
+  });
+}

@@ -6,7 +6,7 @@ import {
   SERIAL_UNSUPPORTED,
   SERIAL_DISCONNECTED,
 } from "./lib/web-serial.mjs";
-import { HARDWARE_LOST, SIM_WEIGHT_REJECTED, CANCEL_ONLY, END_OF_RUN_TARE } from "./lib/serial-resume.mjs";
+import { HARDWARE_LOST, SIM_WEIGHT_REJECTED, CANCEL_ONLY, END_OF_RUN_TARE, VALIDITY_PENDING } from "./lib/serial-resume.mjs";
 
 const views = ["picker", "stocker", "twin", "runner"];
 const STATES = ["OPEN", "CLAIMED", "LOADED", "AT_BAY", "PLACED", "PARTIAL", "VERIFIED"];
@@ -176,7 +176,7 @@ function stocker() {
         <button class="btn ghost" data-act="cancel">Cancel (lights off)</button>
       </div>
       ${hardwareMode() === "HARDWARE LOST" && state.hardware?.cancelOnly ? `<p class="muted">${HARDWARE_LOST} — ${CANCEL_ONLY}. Remove the tote, then a tare check on empty slots after reconnect, and restart from CLAIMED.</p>` : ""}
-      ${state.hardware?.endOfRunZeroRequired && !state.hardware?.endOfRunZeroPassed ? `<p class="muted">${HARDWARE_LOST}. The shelf check (R6–R8, QR + person) may finish normally. ${END_OF_RUN_TARE}.</p>` : ""}
+      ${state.hardware?.endOfRunZeroRequired && state.hardware?.runValid === VALIDITY_PENDING ? `<p class="muted">${HARDWARE_LOST}. The shelf check (R6–R8, QR + person) may finish normally. Validity: ${VALIDITY_PENDING}. ${END_OF_RUN_TARE}.</p>` : ""}
       <h2 style="margin-top:18px">QR input <span class="tag">manual / SIMULATED</span></h2>
       <form id="qr-form" class="row">
         <input type="text" id="qr" name="qr" autocomplete="off" placeholder="ST:TOTE:T01" aria-label="QR payload">
@@ -295,8 +295,10 @@ function hardwareBadge() {
     if (statusEl) {
       statusEl.textContent = state.hardware?.cancelOnly
         ? `${HARDWARE_LOST} — ${CANCEL_ONLY}`
-        : state.hardware?.endOfRunZeroRequired
-          ? `${HARDWARE_LOST}. The shelf check (R6–R8, QR + person) may finish normally. ${END_OF_RUN_TARE}.`
+        : state.hardware?.endOfRunZeroRequired && state.hardware?.runValid === VALIDITY_PENDING
+          ? `${HARDWARE_LOST}. Validity: ${VALIDITY_PENDING}. The shelf check (R6–R8, QR + person) may finish normally. ${END_OF_RUN_TARE}.`
+          : state.hardware?.endOfRunZeroRequired && state.hardware?.runValid === false
+            ? `${HARDWARE_LOST}. Validity: invalid. ${END_OF_RUN_TARE}.`
           : HARDWARE_LOST;
     }
   }

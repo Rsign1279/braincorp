@@ -19,6 +19,7 @@ import {
   evaluateResumeAfterReconnect,
   hardwareLostMessage,
   HARDWARE_LOST,
+  VALIDITY_PENDING,
   SIM_WEIGHT_REJECTED,
   MODE_SWITCH_MID_RUN,
 } from "./serial-resume.mjs";
@@ -145,6 +146,7 @@ export function createEngine(options = {}) {
   }
 
   function reset() {
+    if (state) endRun();
     const prevStatus = state?.restockTasks?.[0]?.status;
     const t0 = now();
     const raw = deepClone(seedTemplate);
@@ -711,17 +713,24 @@ export function createEngine(options = {}) {
 
   function applyEndOfRunZero(zeroCheck, { hello } = {}) {
     if (!endOfRunZeroRequired) return;
+    if (runMeta.runValid === true || runMeta.runValid === false) return;
     if (hello && zeroCheck?.accepted === true) {
       endOfRunZeroPassed = true;
       runMeta.runValid = true;
+      log({ type: "tare", rule: "SCALE", accepted: true, message: "end-of-run tare check passed", source: "serial" });
     } else if (hello && zeroCheck) {
       endOfRunZeroPassed = false;
       runMeta.runValid = false;
     }
   }
 
-  function finalizeEndOfRunValidity() {
-    if (endOfRunZeroRequired && !endOfRunZeroPassed) runMeta.runValid = false;
+  function endRun() {
+    if (endOfRunZeroRequired && runMeta.runValid === VALIDITY_PENDING) {
+      runMeta.runValid = false;
+      log({ type: "tare", rule: "SCALE", accepted: false, message: "end-of-run tare check did not pass", source: "serial", state: restock()?.status });
+    }
+    if (runMeta.endAt == null) runMeta.endAt = now();
+    return getState();
   }
 
   function hardwareView() {
@@ -770,13 +779,18 @@ export function createEngine(options = {}) {
       hardware.goLost?.();
       hardwareLost = true;
       const decision = evaluateResumeAfterReconnect(resumeArgs({ hello: false }));
-      if (decision.invalidateOnDisconnect !== false) runMeta.runValid = false;
       if (decision.endOfRunZero) {
         endOfRunZeroRequired = true;
         endOfRunZeroPassed = false;
+        if (runMeta.runValid !== false) runMeta.runValid = VALIDITY_PENDING;
+        setMessage(hardwareLostMessage(decision), true);
+        log({ type: "serial", message: hardwareLostMessage(decision), accepted: VALIDITY_PENDING, source: "serial", payload: reason ?? "", state: restock()?.status });
+        log({ type: "tare", rule: "SCALE", accepted: VALIDITY_PENDING, message: VALIDITY_PENDING, source: "serial", state: restock()?.status });
+      } else {
+        if (decision.invalidateOnDisconnect !== false) runMeta.runValid = false;
+        setMessage(hardwareLostMessage(decision), true);
+        log({ type: "serial", message: hardwareLostMessage(decision), accepted: false, source: "serial", payload: reason ?? "", state: restock()?.status });
       }
-      setMessage(hardwareLostMessage(decision), true);
-      log({ type: "serial", message: hardwareLostMessage(decision), accepted: false, source: "serial", payload: reason ?? "", state: restock()?.status });
       return getState();
     }
     hardware.goSim?.();
@@ -942,7 +956,6 @@ export function createEngine(options = {}) {
       setMessage("");
       log({ type: "shelf-check", rule: "R6+R7+R8", accepted: true, state: "VERIFIED", message: "VERIFIED", payload: `qty=${check.visibleQty}` });
       runMeta.endAt = now();
-      finalizeEndOfRunValidity();
       return getState();
     }
     if (ev.partial) {
@@ -962,7 +975,6 @@ export function createEngine(options = {}) {
       state.observations.push(obs);
       setMessage("PARTIAL");
       log({ type: "shelf-check", rule: "R8", accepted: false, state: "PARTIAL", message: "PARTIAL", payload: `qty=${check.visibleQty}` });
-      finalizeEndOfRunValidity();
       return getState();
     }
     setMessage(ev.message, true);
@@ -1009,6 +1021,7 @@ export function createEngine(options = {}) {
   }
 
   function appendTrial(row) {
+    endRun();
     trials.push(emptyTrialRow(row));
   }
 
@@ -1049,6 +1062,7 @@ export function createEngine(options = {}) {
     disconnectSerial,
     ingestSerialEvents,
     resumeZeroCheck,
+    endRun,
     takeSerialOutbound,
     hardwareView,
     litCartSlot,
@@ -1067,6 +1081,7 @@ export function createEngine(options = {}) {
 }
 
 export function buildTrialRow(engine, overrides = {}) {
+  engine.endRun?.();
   const s = engine.getState();
   const meta = engine.getRunMeta();
   const start = meta.startAt ?? engine.now();

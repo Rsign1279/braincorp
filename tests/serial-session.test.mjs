@@ -23,6 +23,7 @@ import {
   CANCEL_ONLY,
   SIM_WEIGHT_REJECTED,
   MODE_SWITCH_MID_RUN,
+  VALIDITY_PENDING,
 } from "../app/lib/serial-resume.mjs";
 import { MESSAGES } from "../app/lib/qr.mjs";
 
@@ -60,6 +61,10 @@ function liveTo(e, status = "AT_BAY") {
   if (status === "PLACED") return e;
   if (status === "PARTIAL") {
     passingFreshCheck(e, { visibleQty: 1 });
+    return e;
+  }
+  if (status === "VERIFIED") {
+    passingFreshCheck(e, { visibleQty: 2 });
     return e;
   }
   return e;
@@ -219,7 +224,7 @@ test("evaluateResumeAfterReconnect resumes only CLAIMED after hello + passing ze
     assert.equal(d.message, CANCEL_ONLY);
     assert.equal(hardwareLostMessage(d), `${HARDWARE_LOST} — ${CANCEL_ONLY}`);
   }
-  for (const status of ["PLACED", "PARTIAL"]) {
+  for (const status of ["PLACED", "PARTIAL", "VERIFIED"]) {
     const d = evaluateResumeAfterReconnect({ status, hello: true, zeroCheck: pass });
     assert.equal(d.hold, false);
     assert.equal(d.resume, false);
@@ -228,7 +233,11 @@ test("evaluateResumeAfterReconnect resumes only CLAIMED after hello + passing ze
     assert.equal(d.invalidateOnDisconnect, false);
     const noHello = evaluateResumeAfterReconnect({ status, hello: false, zeroCheck: pass });
     assert.equal(noHello.hold, false);
-    assert.equal(noHello.runValid, false);
+    assert.equal(noHello.runValid, VALIDITY_PENDING);
+    const noZero = evaluateResumeAfterReconnect({ status, hello: true, zeroCheck: null });
+    assert.equal(noZero.runValid, VALIDITY_PENDING);
+    const failed = evaluateResumeAfterReconnect({ status, hello: true, zeroCheck: fail });
+    assert.equal(failed.runValid, false);
   }
 });
 
@@ -347,7 +356,7 @@ test("cancel during HARDWARE LOST works per F3", () => {
 });
 
 for (const status of ["PLACED", "PARTIAL"]) {
-  test(`pull at ${status}: shelf check completes without the cart; run invalid if no reconnect`, () => {
+  test(`pull at ${status}: shelf check before reconnect leaves validity pending, then passing zero is valid`, () => {
     const hw = new SwitchableCradle();
     const e = engine(hw);
     liveTo(e, status);
@@ -358,14 +367,48 @@ for (const status of ["PLACED", "PARTIAL"]) {
     assert.equal(st.hardware.held, false);
     assert.equal(st.hardware.cancelOnly, false);
     assert.equal(st.restockTask.status, status);
+    assert.equal(e.getRunMeta().runValid, VALIDITY_PENDING);
+    assert.equal(lastOf(e, "tare").accepted, VALIDITY_PENDING);
+    assert.equal(lastOf(e, "tare").message, VALIDITY_PENDING);
     e.scan("ST:BAY:B3");
     e.scan("ST:SKU:DEMO-CEREAL");
     const checked = passingFreshCheck(e, { visibleQty: 2 });
     assert.equal(checked.restockTask.status, "VERIFIED");
-    assert.equal(e.getRunMeta().runValid, false, "reconnect never happened, so the run is invalid");
+    assert.equal(e.getRunMeta().runValid, VALIDITY_PENDING, "shelf check must not mark the run invalid");
+    e.connectSerial({ fw: "0.1.0" });
+    const zero = e.ingestSerialEvents([{ t: "weight", bay: 1, g: 0, stable: true }]);
+    assert.equal(zero.hardware.endOfRunZeroPassed, true);
+    assert.equal(e.getRunMeta().runValid, true);
   });
 
-  test(`pull at ${status}: run valid after reconnect + hello + passing zero`, () => {
+  test(`pull at ${status}: shelf check before reconnect leaves validity pending, then failing zero is invalid`, () => {
+    const hw = new SwitchableCradle();
+    const e = engine(hw);
+    liveTo(e, status);
+    e.disconnectSerial({ reason: SERIAL_DISCONNECTED });
+    const checked = passingFreshCheck(e, { visibleQty: 2 });
+    assert.equal(checked.restockTask.status, "VERIFIED");
+    assert.equal(e.getRunMeta().runValid, VALIDITY_PENDING);
+    e.connectSerial({ fw: "0.1.0" });
+    const failed = e.resumeZeroCheck({ grams: 2500 });
+    assert.equal(failed.message, MESSAGES.recalibrate);
+    assert.equal(e.getRunMeta().runValid, false);
+  });
+
+  test(`pull at ${status}: never reconnect at run end marks the run invalid`, () => {
+    const hw = new SwitchableCradle();
+    const e = engine(hw);
+    liveTo(e, status);
+    e.disconnectSerial({ reason: SERIAL_DISCONNECTED });
+    const checked = passingFreshCheck(e, { visibleQty: 2 });
+    assert.equal(checked.restockTask.status, "VERIFIED");
+    assert.equal(e.getRunMeta().runValid, VALIDITY_PENDING);
+    const ended = e.endRun();
+    assert.equal(e.getRunMeta().runValid, false, "ending the run without a passing end-of-run zero is invalid");
+    assert.equal(ended.restockTask.status, "VERIFIED");
+  });
+
+  test(`pull at ${status}: run valid after reconnect + hello + passing zero (zero before shelf check)`, () => {
     const hw = new SwitchableCradle();
     const e = engine(hw);
     liveTo(e, status);
@@ -379,7 +422,7 @@ for (const status of ["PLACED", "PARTIAL"]) {
     assert.equal(e.getRunMeta().runValid, true);
   });
 
-  test(`pull at ${status}: run invalid if the end-of-run zero check fails`, () => {
+  test(`pull at ${status}: run invalid if the end-of-run zero check fails (zero before shelf check)`, () => {
     const hw = new SwitchableCradle();
     const e = engine(hw);
     liveTo(e, status);
@@ -393,3 +436,45 @@ for (const status of ["PLACED", "PARTIAL"]) {
     assert.equal(e.getRunMeta().runValid, false);
   });
 }
+
+test("drop after VERIFIED: task unchanged, validity pending, then same end-of-run zero rule", () => {
+  const hw = new SwitchableCradle();
+  const e = engine(hw);
+  liveTo(e, "VERIFIED");
+  assert.equal(e.getState().restockTask.status, "VERIFIED");
+  e.disconnectSerial({ reason: SERIAL_DISCONNECTED });
+  const lost = e.getState();
+  assert.equal(lost.restockTask.status, "VERIFIED", "task is unchanged after a drop at VERIFIED");
+  assert.equal(lost.hardware.held, false);
+  assert.equal(lost.hardware.endOfRunZeroRequired, true);
+  assert.equal(e.getRunMeta().runValid, VALIDITY_PENDING);
+  assert.equal(lastOf(e, "tare").message, VALIDITY_PENDING);
+
+  e.connectSerial({ fw: "0.1.0" });
+  const zero = e.ingestSerialEvents([{ t: "weight", bay: 1, g: 0, stable: true }]);
+  assert.equal(zero.restockTask.status, "VERIFIED");
+  assert.equal(zero.hardware.endOfRunZeroPassed, true);
+  assert.equal(e.getRunMeta().runValid, true);
+});
+
+test("drop after VERIFIED: failing zero is invalid; never reconnect at run end is invalid", () => {
+  const hw = new SwitchableCradle();
+  const fail = engine(hw);
+  liveTo(fail, "VERIFIED");
+  fail.disconnectSerial({ reason: SERIAL_DISCONNECTED });
+  assert.equal(fail.getState().restockTask.status, "VERIFIED");
+  assert.equal(fail.getRunMeta().runValid, VALIDITY_PENDING);
+  fail.connectSerial({ fw: "0.1.0" });
+  const failed = fail.resumeZeroCheck({ grams: 2500 });
+  assert.equal(failed.message, MESSAGES.recalibrate);
+  assert.equal(failed.restockTask.status, "VERIFIED");
+  assert.equal(fail.getRunMeta().runValid, false);
+
+  const none = engine(new SwitchableCradle());
+  liveTo(none, "VERIFIED");
+  none.disconnectSerial({ reason: SERIAL_DISCONNECTED });
+  assert.equal(none.getRunMeta().runValid, VALIDITY_PENDING);
+  none.endRun();
+  assert.equal(none.getState().restockTask.status, "VERIFIED");
+  assert.equal(none.getRunMeta().runValid, false);
+});

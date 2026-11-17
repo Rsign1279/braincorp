@@ -13,12 +13,13 @@
  *   action is cancel — the stocker removes the tote, the tare check runs
  *   on empty slots after reconnect, and the task restarts from CLAIMED.
  *   The run is invalid for scoring.
- * - At PLACED or PARTIAL the cart has already done its job (removal
- *   recorded under R5), so a disconnect does not hold the task: the shelf
- *   check (R6–R8, QR + person) may finish normally, and the run stays
- *   valid only if the end-of-run tare check passes after reconnect
- *   (SPEC c56370a). If that check never passes or reconnect never
- *   happens, the run is invalid.
+ * - At PLACED, PARTIAL, or after VERIFIED the cart has already done its
+ *   job (removal recorded under R5), so a disconnect does not hold the
+ *   task: the shelf check (R6–R8, QR + person) may finish normally.
+ *   Validity is pending until it is decided once at the end-of-run tare
+ *   check (±15 g after reconnect + hello). Pass → valid; fail or never
+ *   reconnect (run ended via endRun / trial record / reset) → invalid.
+ *   The shelf check finishing does not mark the run invalid (c56370a).
  */
 export const HARDWARE_LOST = "HARDWARE LOST";
 export const SIM_WEIGHT_REJECTED = "simulated weight events can never satisfy R5";
@@ -27,6 +28,7 @@ export const MODE_SWITCH_MID_RUN =
 export const CANCEL_ONLY = "the only allowed action is cancel";
 export const END_OF_RUN_TARE =
   "the run stays valid only if the end-of-run tare check passes after reconnect";
+export const VALIDITY_PENDING = "pending";
 
 export function toteOnASlot(occupancy) {
   if (occupancy == null || occupancy === false) return false;
@@ -35,16 +37,16 @@ export function toteOnASlot(occupancy) {
 }
 
 export function isPostPlacementStatus(status) {
-  return status === "PLACED" || status === "PARTIAL";
+  return status === "PLACED" || status === "PARTIAL" || status === "VERIFIED";
 }
 
 export function evaluateResumeAfterReconnect({ hello, zeroCheck, status, occupancy } = {}) {
   if (isPostPlacementStatus(status)) {
     const base = { hold: false, cancelOnly: false, endOfRunZero: true, invalidateOnDisconnect: false };
-    if (!hello) {
-      return { ...base, ok: false, resume: false, runValid: false, message: HARDWARE_LOST };
+    if (!hello || zeroCheck == null) {
+      return { ...base, ok: false, resume: false, runValid: "pending", message: HARDWARE_LOST };
     }
-    if (!zeroCheck || zeroCheck.accepted !== true) {
+    if (zeroCheck.accepted !== true) {
       return {
         ...base,
         ok: false,

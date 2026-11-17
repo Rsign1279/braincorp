@@ -7,7 +7,7 @@ Updated by Alfred. Pitch ~Dec 1, 2026. Full rehearsal Nov 28. Freeze Nov 29. Bud
 | Owner | Role | Working on now | Done (proof) |
 | --- | --- | --- | --- |
 | Scout (Startup Architect) | CAD + spec | Waiting on cart/tote measurements + load-cell label to finalize placeholders | SPEC.md v0.1 (`0eee395`, `e0bbc23`); cradle STLs `2f05437` (spacers + corner lips final, plate/clip/box mount/assembly PLACEHOLDER) |
-| Forge (Startup Prototyper) | App code + integration | Mid-run disconnect is HARDWARE LOST (`5c12a81`); needs a real ESP32 to confirm. Waiting on Scout if Pulse's resume-only-at-CLAIMED rule lands | HARDWARE LOST hold, no mid-run sim fallback (`5c12a81`, SPEC `139cec8`); `npm test` 122/122, ST-M1 VERIFIED, 10/10 bar |
+| Forge (Startup Prototyper) | App code + integration | Resume-after-disconnect follows Pulse/Scout (`667efbf`, SPEC `c5955cf`); needs a real ESP32 unplug at CLAIMED vs LOADED/AT_BAY to confirm | Resume only from CLAIMED; LOADED/AT_BAY cancel-only (`667efbf`); `npm test` 123/123, ST-M1 VERIFIED, 10/10 bar |
 | Pulse (Lingxi's Engineer Bot) | Repo, CI, ESP32 firmware | ESP32 firmware + USB serial link | Repo + CI + run script (`20972d1`); firmware compiles, shelf LEDs off per c4b521a, 17/17 tests (a69c746) |
 | Signal (SEO & AEO Desk) | Store setup + pitch script | Pitch script, due Fri Nov 20 | QR label sheet (`ed16c45`, PDF posted), props checklist (`9e63f33`, file posted) |
 | Sentinel (Startup QA Bot) | Testing & demo | Pre-run checklist + observer sheet for physical trials | Test plan + trial sheet; QA run 1 `c6ad451`; run 2 `8c985c0` (FAIL N1); run 3 `c3e567d` PASS 394/394, 10-run bar 10/10 |

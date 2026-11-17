@@ -34,6 +34,9 @@ Matches SPEC.md v0.1 section 2 (QR IDs) and section 6 (milestone 1). Budget is $
 - [ ] Laptop, a USB webcam on a stand, and a QR scanner or second webcam.
 - [ ] The demo laptop has Chrome or Edge installed, because Web Serial does not work in Firefox or Safari (SPEC `a6d9db9`). Before each run, open the localhost page, click Connect, and pick the ESP32's port. If no port is connected, the app stays on simulated hardware and labels it SIMULATED.
 - [ ] Short USB data cable from the ESP32 to the laptop, plus a spare. Some cables carry power only.
+- [ ] Silicon Labs' free CP210x USB driver is installed on the demo laptop, because the DevKitC talks USB through a CP210x chip. Check that the port shows up before the venue.
+- [ ] USB QR scanner set to send Enter after each code. While scanning, click on the page background, not a text box, or the scan types into the box instead.
+- [ ] Webcam scanning: allow camera access in Chrome or Edge ahead of time, so the permission prompt doesn't come up mid-demo.
 - [ ] The ESP32 powered from the laptop's USB cable, with strain relief on the load-cell wires.
 
 ## Day-of reset (before every run)

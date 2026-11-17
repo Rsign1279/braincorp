@@ -106,10 +106,8 @@ test("validateEvent allows extra fields but requires typed core fields", () => {
 });
 
 test("validateCommand accepts documented commands and rejects invalid ones", () => {
-  commandOk({ cmd: "led", slot: "S2", on: true });
-  // SPEC v0.1 §1: shelf LEDs are not in the MVP, so they are rejected unless explicitly enabled.
-  commandFail({ cmd: "led", slot: "A1", on: true }, /shelf LEDs disabled/);
-  assert.equal(SerialProtocol.validateCommand({ cmd: "led", slot: "B3", on: false }, { shelfLeds: true }).ok, true);
+  commandOk({ cmd: "led", slot: "A1", on: true });
+  commandOk({ cmd: "led", slot: "B3", on: false });
   commandOk({ cmd: "led", slot: "S1", on: true });
   commandOk({ cmd: "led", slot: "S2", on: false });
   commandOk({ cmd: "leds_off" });
@@ -125,8 +123,8 @@ test("validateCommand accepts documented commands and rejects invalid ones", () 
   commandFail({ cmd: "led", slot: "A4", on: true }, /slot/);
   commandFail({ cmd: "led", slot: "a1", on: true }, /slot/);
   commandFail({ cmd: "led", slot: "1", on: true }, /slot/);
-  commandFail({ cmd: "led", slot: "S1" }, /on/);
-  commandFail({ cmd: "led", slot: "S1", on: "true" }, /on/);
+  commandFail({ cmd: "led", slot: "A1" }, /on/);
+  commandFail({ cmd: "led", slot: "A1", on: "true" }, /on/);
   commandFail({ cmd: "led", on: true }, /slot/);
   commandFail({ cmd: "tare" }, /bay/);
   commandFail({ cmd: "tare", bay: 0 }, /bay/);
@@ -140,7 +138,7 @@ test("validateCommand accepts documented commands and rejects invalid ones", () 
 
 test("buildCommand emits parseable, valid command lines with a trailing newline", () => {
   const cases = [
-    ["led", { slot: "S2", on: true }, '{"cmd":"led","slot":"S2","on":true}\n'],
+    ["led", { slot: "A1", on: true }, '{"cmd":"led","slot":"A1","on":true}\n'],
     ["led", { slot: "S1", on: false }, '{"cmd":"led","slot":"S1","on":false}\n'],
     ["leds_off", {}, '{"cmd":"leds_off"}\n'],
     ["tare", { bay: 1 }, '{"cmd":"tare","bay":1}\n'],
@@ -249,16 +247,8 @@ test("simulator: a drop under 60% of tote mass is not an unload", () => {
   assert.ok(unload, "a 60% drop on the lit slot should unload");
 });
 
-test("simulator: shelf LEDs are off by default and a shelf led command errors", () => {
+test("simulator: at most one cradle LED and one shelf LED are on", () => {
   const sim = new CradleSimulator();
-  const out = sim.handleCommand({ cmd: "led", slot: "A2", on: true });
-  assert.equal(out[0].t, "error");
-  assert.match(out[0].msg, /shelf LEDs disabled/);
-  assert.equal(sim.leds.A2, false);
-});
-
-test("simulator (shelf LEDs enabled): at most one cradle LED and one shelf LED are on", () => {
-  const sim = new CradleSimulator({ shelfLeds: true });
   sim.handleCommand({ cmd: "led", slot: "S1", on: true });
   sim.handleCommand({ cmd: "led", slot: "A2", on: true });
   assert.equal(sim.leds.S1, true);

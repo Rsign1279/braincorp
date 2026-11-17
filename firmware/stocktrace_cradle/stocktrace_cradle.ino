@@ -35,10 +35,6 @@ static const int CRADLE_LED_BEGIN = 0;
 static const int CRADLE_LED_END = 2;  // S1, S2
 static const int SHELF_LED_BEGIN = 2;
 static const int SHELF_LED_END = 8;   // A1–B3
-// SPEC v0.1 §1: shelf lights are NOT in the MVP. Off by default; a lit shelf is never evidence.
-#ifndef SHELF_LEDS_ENABLED
-#define SHELF_LEDS_ENABLED 0
-#endif
 
 // SPEC v0.1 evidence rules (R5 + scale health). MIN_LOAD_G is a firmware default.
 static const float UNLOAD_DROP_FRAC = 0.6f;
@@ -256,10 +252,6 @@ static void handleLine(const String &raw) {
     int idx = slotIndex(slot);
     if (idx < 0) {
       emitError("unknown slot");
-      return;
-    }
-    if (!SHELF_LEDS_ENABLED && !isCradleGroup(idx)) {
-      emitError("shelf LEDs disabled (SPEC v0.1: not in MVP)");
       return;
     }
     setLed(idx, on);

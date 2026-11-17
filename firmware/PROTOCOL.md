@@ -68,7 +68,9 @@ Two groups, independent of each other:
 
 `{"cmd":"led","slot":"S1","on":true}` turns `S2` off but leaves a shelf LED alone. The same for a shelf slot versus the other shelf slots. `leds_off` clears both groups. `on: false` turns only that slot off.
 
-This matches SPEC v0.1: the cart-slot LED tells the stocker which tote to take (MVP). Shelf LEDs are **off by default** (SPEC v0.1 leaves them out of the MVP): the firmware answers a shelf-slot `led` command with an `error`, and `SerialProtocol.validateCommand` rejects it unless called with `{ shelfLeds: true }`. Enabling them needs a rebuild with `-DSHELF_LEDS_ENABLED=1` and a spec change. A shelf LED being on does **not** count as the "lit slot" for R5. Only `S1` / `S2` do.
+**Boot state:** all eight LEDs (`S1`, `S2`, `A1`–`B3`) are driven LOW in `setup()` before `hello` is sent. The firmware never turns any LED on by itself; every LED change comes from a laptop `led` command. Unwired shelf pins idle low.
+
+**Shelf lights per SPEC `f6862d3`:** the cart-slot LED tells the stocker which tote to take. A shelf LED is a GUIDE only: the app lights the target bay after the correct tote is scanned (state LOADED) and turns it off at PLACED, on any rejection, or on cancel. The firmware just obeys commands; the app owns that sequencing. A shelf LED being on does **not** count as the "lit slot" for R5. Only `S1` / `S2` do.
 
 ## Detection rules (aligned with SPEC v0.1)
 

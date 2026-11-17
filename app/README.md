@@ -29,9 +29,9 @@ Live QR input is wired on this same app, with no extra npm dependencies:
 - Simulated chips and the typed QR field stay labeled SIMULATED and are tagged `source: "sim"`.
 - Known payloads are `ST:TOTE:*`, `ST:SKU:*`, `ST:BAY:*`, and `ST:LOC:*` (backroom / endcap). An unknown code is logged `accepted:false` with reason `unknown` (SPEC 2fe5eca). It changes nothing and, like `duplicate`, does not clear the guide.
 
-The input layer is a separate adapter (`app/lib/scan-input.mjs`) so a later Web Serial source (SPEC a6d9db9) can plug in the same way: open the port at 115200, wait for the ESP32 `hello` line after opening (opening resets the board), then run every line through `SerialProtocol.parseLine` / `buildCommand`. Serial is not built in this change.
+The QR input layer is a separate adapter (`app/lib/scan-input.mjs`) from the Web Serial cart hookup (SPEC a6d9db9).
 
-What will be real later, on this same app: the ESP32 cradle on USB serial at 115200 8N1 (Chrome/Edge Web Serial, no Wi-Fi), after live QR is checked with a physical scanner and webcam.
+Cart hardware uses Chrome/Edge Web Serial from this page (SPEC a6d9db9): a "Connect cart (USB)" button (user gesture) calls `navigator.serial.requestPort()`, opens at 115200, and waits for the ESP32 `hello` line before sending any command (opening resets the board; it times out after 5 s if hello never arrives). Every inbound line goes through `SerialProtocol.parseLine` and every outbound command through `buildCommand` (the firmware module is served as-is from `/firmware/host/serialProtocol.mjs`). Shelf LED commands are never sent. If no port is connected, or Web Serial is missing, the app stays on `CradleSimulator` and labels hardware SIMULATED. The badge shows LIVE only after hello. A disconnect falls back to SIMULATED, is logged, and does not advance the task. Weight events are tagged `source: "serial"` or `"sim"`.
 
 Proof that the right product reached the right bay is only the **bay QR scan (R4)** plus a **fresh shelf check (R6–R8)**. Quantity is confirmed by the associate; camera counting is not claimed.
 
@@ -53,7 +53,7 @@ These are Scout's proposed defaults, marked to be re-checked on real hardware.
 ## Hardware later
 
 1. USB scanner or webcam: already on the page. `POST /api/scan` with `{ payload, source }` (`usb` | `webcam` | `sim`) goes through the same engine scan path. A physical scanner and a laptop webcam still need a person to confirm them.
-2. ESP32 + 2× HX711 + cart LEDs: later, a Web Serial adapter (SPEC a6d9db9) opens the CDC port at 115200 after a user click, waits for `hello`, and parses `firmware/PROTOCOL.md` lines with `SerialProtocol`. QR stays on the laptop. No Wi-Fi. Until then the cradle stays on `CradleSimulator`.
+2. ESP32 + 2× HX711 + cart LEDs: the Connect cart (USB) button opens the CDC port at 115200 after a user click, waits for `hello`, and parses `firmware/PROTOCOL.md` lines with `SerialProtocol`. QR stays on the laptop. No Wi-Fi. Until a cart is connected the cradle stays on `CradleSimulator`. A real ESP32 still has to be checked at the venue.
 3. Shelf-light hardware stays off for the MVP. Enabling it needs `shelfGuide: true` in `config/rules.json`, a firmware rebuild with `-DSHELF_LEDS_ENABLED=1`, and Rahul's yes that he meant store-shelf lights.
 
 ## First milestone

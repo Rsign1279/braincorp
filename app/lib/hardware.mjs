@@ -8,10 +8,12 @@
  * QR is laptop-side only (SPEC). A USB scanner types like a keyboard: the
  * stocker screen's focused text field + Enter is the wedge adapter.
  *
- * Week-2 stub: UsbSerialAdapter would open the ESP32 at 115200 8N1, no Wi-Fi,
- * and feed the same SerialProtocol lines into the engine.
+ * Web Serial (SPEC a6d9db9): the browser opens the ESP32 at 115200 after a
+ * user click, waits for hello, and posts parsed events to the engine. When no
+ * port is connected, SwitchableCradle stays on CradleSimulator.
  */
 import { SerialProtocol, CradleSimulator } from "../../firmware/host/serialProtocol.mjs";
+import { buildOutboundCommand, isShelfLedCommand } from "./serial-session.mjs";
 
 export { SerialProtocol, CradleSimulator };
 
@@ -102,6 +104,138 @@ export class SimulatedCradle extends HardwareBus {
 
 /** @deprecated alias kept so older call sites still construct a simulator. */
 export const Simulator = SimulatedCradle;
+
+
+/**
+ * Starts on CradleSimulator. After the browser reports an ESP32 hello,
+ * goLive() queues buildCommand lines for the page to write, accepts
+ * feedWeight no-ops (simulated place/lift must not drive R5), and
+ * tracks S1/S2 LEDs and grams from serial events.
+ */
+export class SwitchableCradle extends HardwareBus {
+  constructor(opts = {}) {
+    super();
+    this.kind = "switchable-cradle";
+    this.protocol = SerialProtocol;
+    this._opts = opts;
+    this.outbound = [];
+    this.fw = null;
+    this.leds = { S1: false, S2: false };
+    this.grams = { S1: 0, S2: 0 };
+    this.goSim();
+  }
+
+  get mode() {
+    return this.live ? "LIVE" : "SIMULATED";
+  }
+
+  get label() {
+    return this.mode;
+  }
+
+  goLive({ fw } = {}) {
+    this.live = true;
+    this.fw = fw ?? null;
+    this.sim = null;
+    this.leds = { S1: false, S2: false };
+    this.grams = { S1: 0, S2: 0 };
+    this.outbound = [];
+  }
+
+  goSim() {
+    this.live = false;
+    this.fw = null;
+    this.sim = new CradleSimulator(this._opts);
+    this.leds = { S1: false, S2: false };
+    this.grams = { S1: 0, S2: 0 };
+    this.outbound = [];
+  }
+
+  reset(opts = {}) {
+    if (this.live) {
+      this.leds = { S1: false, S2: false };
+      this.grams = { S1: 0, S2: 0 };
+      this.outbound = [];
+      return;
+    }
+    if (opts && typeof opts === "object") Object.assign(this._opts, opts);
+    this.sim = opts.simulator ?? new CradleSimulator({ ...this._opts, ...opts });
+  }
+
+  getLeds() {
+    if (this.live) return { ...this.leds };
+    return { ...this.sim.leds };
+  }
+
+  getBay(slotOrBay) {
+    if (this.live) {
+      const slot = typeof slotOrBay === "number" ? (slotOrBay === 1 ? "S1" : slotOrBay === 2 ? "S2" : null) : slotOrBay;
+      return { samples: [this.grams[slot] ?? 0] };
+    }
+    const bay = typeof slotOrBay === "number" ? slotOrBay : SerialProtocol.bayForSlot(slotOrBay);
+    return bay == null ? null : this.sim.bays[bay];
+  }
+
+  command(cmd, fields = {}) {
+    if (this.live) {
+      const built = buildOutboundCommand(cmd, fields);
+      if (built.ok && built.line) this.outbound.push(built.line);
+      if (cmd === "led" && !isShelfLedCommand(cmd, fields)) {
+        this.leds[fields.slot] = Boolean(fields.on);
+      }
+      if (cmd === "leds_off") {
+        this.leds.S1 = false;
+        this.leds.S2 = false;
+      }
+      return [];
+    }
+    const line = SerialProtocol.buildCommand(cmd, fields);
+    const events = this.sim.handleCommand(line);
+    for (const ev of events) this.emit("cradle", ev);
+    return events;
+  }
+
+  setLed(slot, on) {
+    return this.command("led", { slot, on: Boolean(on) });
+  }
+
+  ledsOff() {
+    return this.command("leds_off");
+  }
+
+  tare(bay) {
+    return this.command("tare", { bay });
+  }
+
+  zeroReport() {
+    return this.command("zero_report");
+  }
+
+  feedWeight(slotOrBay, grams) {
+    if (this.live) return [];
+    const bay = typeof slotOrBay === "number" ? slotOrBay : SerialProtocol.bayForSlot(slotOrBay);
+    const events = this.sim.feedWeight(bay, grams);
+    for (const ev of events) this.emit("cradle", ev);
+    return events;
+  }
+
+  feedStable(slotOrBay, grams, count = SerialProtocol.STABLE_SAMPLES) {
+    if (this.live) return [];
+    const out = [];
+    for (let i = 0; i < count; i++) out.push(...this.feedWeight(slotOrBay, grams));
+    return out;
+  }
+
+  noteWeight(slot, grams) {
+    if (slot === "S1" || slot === "S2") this.grams[slot] = grams;
+  }
+
+  takeOutbound() {
+    const q = this.outbound;
+    this.outbound = [];
+    return q;
+  }
+}
 
 export class UsbSerialAdapter extends HardwareBus {
   constructor() {

@@ -1,4 +1,5 @@
 import { createEngine } from "./engine.mjs";
+import { SwitchableCradle } from "./hardware.mjs";
 import { createScanInput } from "./scan-input.mjs";
 import { runCard, runMilestone, runMilestoneBar } from "./scenarios.mjs";
 
@@ -34,6 +35,7 @@ function text(res, status, body, type) {
 export function createSession() {
   let scanInput;
   const engine = createEngine({
+    hardware: new SwitchableCradle(),
     onTaskStateChange: () => scanInput?.reset(),
   });
   scanInput = createScanInput({
@@ -122,6 +124,24 @@ export async function handleApi(req, res, session) {
       const body = await readBody(req);
       const result = runMilestoneBar(engine, body);
       return json(res, 200, result);
+    }
+    if (pathname === "/api/hardware/connect" && method === "POST") {
+      const body = await readBody(req);
+      const state = engine.connectSerial({ fw: body.fw });
+      return json(res, 200, { ...state, pendingCommands: engine.takeSerialOutbound() });
+    }
+    if (pathname === "/api/hardware/disconnect" && method === "POST") {
+      const body = await readBody(req);
+      return json(res, 200, engine.disconnectSerial({ reason: body.reason }));
+    }
+    if (pathname === "/api/hardware/events" && method === "POST") {
+      const body = await readBody(req);
+      const evs = body.events ?? (body.event ? [body.event] : []);
+      const state = engine.ingestSerialEvents(evs);
+      return json(res, 200, { ...state, pendingCommands: engine.takeSerialOutbound() });
+    }
+    if (pathname === "/api/hardware/outbound" && (method === "GET" || method === "POST")) {
+      return json(res, 200, { ...engine.getState(), pendingCommands: engine.takeSerialOutbound() });
     }
     if (pathname.startsWith("/api/cards/") && pathname.endsWith("/run") && method === "POST") {
       const id = decodeURIComponent(pathname.slice("/api/cards/".length, -"/run".length));

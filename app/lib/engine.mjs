@@ -286,7 +286,15 @@ export function createEngine(options = {}) {
     setMessage(message, true);
     turnOffShelfGuide();
     if (extra.log !== false) {
-      log({ type: extra.type ?? "scan", rule: extra.rule ?? "", accepted: false, message, payload: extra.payload ?? "", state: extra.state ?? restock()?.status });
+      log({
+        type: extra.type ?? "scan",
+        rule: extra.rule ?? "",
+        accepted: false,
+        message,
+        payload: extra.payload ?? "",
+        state: extra.state ?? restock()?.status,
+        source: extra.source,
+      });
     }
   }
 
@@ -337,8 +345,9 @@ export function createEngine(options = {}) {
     const a2 = bays.find((b) => b.bayId === "A2");
     const b3 = bays.find((b) => b.bayId === "B3");
     return {
-      simulated: true,
+      simulated: hardwareView().mode !== "LIVE",
       mode: "laptop-only",
+      hardware: hardwareView(),
       rules,
       mapRev: state.mapRev,
       endcapMoved: state.endcapMoved,
@@ -595,17 +604,44 @@ export function createEngine(options = {}) {
     return getState();
   }
 
-  function applyCradleEvents(evs, hintSlot) {
+  function eventSource(opts = {}) {
+    if (opts.source) return opts.source;
+    if (hardware.live === true || hardware.mode === "LIVE") return "serial";
+    return "sim";
+  }
+
+  function slotForEvent(ev, hintSlot) {
+    return ev.bay === 1 ? "S1" : ev.bay === 2 ? "S2" : hintSlot;
+  }
+
+  function applyCradleEvents(evs, hintSlot, opts = {}) {
+    const source = eventSource(opts);
     const task = restock();
     syncLedsFromHardware();
     for (const ev of evs) {
-      if (ev.t === "load") {
-        const slot = ev.bay === 1 ? "S1" : ev.bay === 2 ? "S2" : hintSlot;
-        log({ type: "load", message: `cradle load on ${slot}`, payload: String(ev.g), accepted: true });
+      if (ev.t === "weight") {
+        const slot = slotForEvent(ev, hintSlot);
+        if (slot && state.cradle[slot]) state.cradle[slot].grams = ev.g;
+        hardware.noteWeight?.(slot, ev.g);
+        if (ev.stable === true && source === "serial") {
+          log({ type: "weight", message: `stable ${ev.g} g on ${slot}`, payload: String(ev.g), accepted: true, source });
+        }
+      } else if (ev.t === "load") {
+        const slot = slotForEvent(ev, hintSlot);
+        if (slot && state.cradle[slot] && !state.cradle[slot].occupancy && task.toteId) {
+          state.cradle[slot].occupancy = task.toteId;
+          const t = tote(task.toteId);
+          if (t) {
+            t.slot = slot;
+            t.status = "loaded";
+          }
+        }
+        if (ev.g != null && slot && state.cradle[slot]) state.cradle[slot].grams = ev.g;
+        log({ type: "load", message: `cradle load on ${slot}`, payload: String(ev.g), accepted: true, source });
         tryEnterLoaded();
       } else if (ev.t === "unload") {
         if (task.status === "AT_BAY") {
-          const slot = ev.bay === 1 ? "S1" : ev.bay === 2 ? "S2" : hintSlot;
+          const slot = slotForEvent(ev, hintSlot);
           setTaskStatus("PLACED");
           task.removalAt = now();
           setLedsAllOff();
@@ -613,14 +649,45 @@ export function createEngine(options = {}) {
           if (t) t.status = "placed";
           if (slot && state.cradle[slot]?.occupancy === task.toteId) state.cradle[slot].occupancy = null;
           setMessage("");
-          log({ type: "removed", rule: "R5", accepted: true, state: "PLACED", payload: slot, message: "PLACED, LED off" });
+          log({ type: "removed", rule: "R5", accepted: true, state: "PLACED", payload: slot, message: "PLACED, LED off", source });
         }
       } else if (ev.t === "wrong_slot") {
-        rejectScan(MESSAGES.wrongSlot, { type: "load", rule: "R5", payload: hintSlot ?? String(ev.bay), state: task.status });
+        rejectScan(MESSAGES.wrongSlot, { type: "load", rule: "R5", payload: hintSlot ?? String(ev.bay), state: task.status, source });
       }
     }
     syncLedsFromHardware();
     return getState();
+  }
+
+  function hardwareView() {
+    const mode = hardware.mode === "LIVE" || hardware.live === true ? "LIVE" : "SIMULATED";
+    return {
+      mode,
+      live: mode === "LIVE",
+      fw: hardware.fw ?? null,
+      label: hardware.label ?? "SIMULATED",
+    };
+  }
+
+  function connectSerial({ fw } = {}) {
+    hardware.goLive?.({ fw });
+    log({ type: "serial", message: fw ? `cart connected (fw ${fw})` : "cart connected", accepted: true, source: "serial" });
+    return getState();
+  }
+
+  function disconnectSerial({ reason } = {}) {
+    hardware.goSim?.();
+    log({ type: "serial", message: "cart disconnected", accepted: true, source: "serial", payload: reason ?? "" });
+    return getState();
+  }
+
+  function ingestSerialEvents(evs) {
+    const list = Array.isArray(evs) ? evs : evs ? [evs] : [];
+    return applyCradleEvents(list, undefined, { source: "serial" });
+  }
+
+  function takeSerialOutbound() {
+    return hardware.takeOutbound?.() ?? [];
   }
 
   function placeTote(slot, toteId) {
@@ -813,6 +880,11 @@ export function createEngine(options = {}) {
     recordTare,
     recordPick,
     cancelTask,
+    connectSerial,
+    disconnectSerial,
+    ingestSerialEvents,
+    takeSerialOutbound,
+    hardwareView,
     litCartSlot,
     log,
     events,

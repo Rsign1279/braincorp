@@ -17,7 +17,7 @@
         </div>
       </div>
       <div class="banners">
-        <span class="tag sim">SIMULATED</span>
+        <span class="tag sim" id="hw-badge">SIMULATED</span>
         <span class="tag">Not live Walmart or BrainOS data</span>
       </div>
       <nav class="tabs" id="tabs">
@@ -34,6 +34,11 @@
       <div class="live-qr-copy">
         <h2>Live QR <span class="tag">USB scanner or webcam</span></h2>
         <p class="muted">USB keyboard-wedge: leave no text field focused, then scan (fast keystrokes ending in Enter). Webcam uses the browser BarcodeDetector API when available — no QR library is bundled. Shortcut chips stay <span class="tag sim">SIMULATED</span>.</p>
+      </div>
+      <div class="row" style="margin-bottom:8px">
+        <button type="button" class="btn" id="cart-connect">Connect cart (USB)</button>
+        <button type="button" class="btn ghost hidden" id="cart-disconnect">Disconnect cart</button>
+        <span class="muted" id="cart-status" role="status">Cart hardware is SIMULATED until a cart is connected in Chrome or Edge.</span>
       </div>
       <div class="row">
         <button type="button" class="btn" id="webcam-start">Start webcam</button>

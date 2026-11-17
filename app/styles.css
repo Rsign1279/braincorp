@@ -147,3 +147,5 @@ input[type="text"]:focus { outline: 2px solid var(--accent); }
   margin-top: 10px; width: min(360px, 100%); max-height: 220px; background: #000;
   border-radius: 8px; border: 1px solid var(--line);
 }
+
+.tag.live { background: #1c4a2e; color: #b8f0cc; border: 1px solid #2d7a4a; }

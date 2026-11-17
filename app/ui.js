@@ -1,5 +1,11 @@
 import { createWedgeParser, isTextEntryTarget } from "./lib/wedge.mjs";
 import { WEBCAM_UNSUPPORTED } from "./lib/scan-input.mjs";
+import {
+  createCartSerialClient,
+  webSerialAvailable,
+  SERIAL_UNSUPPORTED,
+  SERIAL_DISCONNECTED,
+} from "./lib/web-serial.mjs";
 
 const views = ["picker", "stocker", "twin", "runner"];
 const STATES = ["OPEN", "CLAIMED", "LOADED", "AT_BAY", "PLACED", "PARTIAL", "VERIFIED"];
@@ -77,7 +83,7 @@ function cradle() {
   const led = (slot) => `<span class="led ${c[slot].led ? "on" : ""}"></span>`;
   return `<div class="cradle">
     ${["S1", "S2"].map((slot) => `<div class="bay">
-      <p class="sim-caption">SIMULATED load cell · ${slot} ${slot === "S1" ? "(left)" : "(right)"}</p>
+      <p class="sim-caption">${state.hardware?.mode === "LIVE" ? "LIVE" : "SIMULATED"} load cell · ${slot} ${slot === "S1" ? "(left)" : "(right)"}</p>
       <div>${led(slot)} cart LED</div>
       <div class="mass">${Number(c[slot].grams).toFixed(1)} g</div>
       <p>occupancy: ${c[slot].occupancy ?? "empty"}</p>
@@ -204,7 +210,7 @@ function twin() {
     </section>
     <div class="grid">
       <section class="card">
-        <h2>Cart <span class="tag sim">SIMULATED</span></h2>
+        <h2>Cart <span class="tag ${state.hardware?.mode === "LIVE" ? "live" : "sim"}">${state.hardware?.mode === "LIVE" ? "LIVE" : "SIMULATED"}</span></h2>
         ${cradle()}
         <p class="muted" style="margin-top:8px">Cart LEDs (S1/S2) tell the stocker which tote to lift after the bay QR. Shelf-bay lights stay off for the MVP (SPEC c4b521a). A shelf light is never evidence.</p>
       </section>
@@ -255,18 +261,40 @@ function runner() {
   </div>`;
 }
 
+function hardwareBadge() {
+  const live = state?.hardware?.mode === "LIVE";
+  const badge = $("#hw-badge");
+  if (badge) {
+    badge.textContent = live ? "LIVE" : "SIMULATED";
+    badge.classList.toggle("sim", !live);
+    badge.classList.toggle("live", live);
+  }
+  const disconnect = $("#cart-disconnect");
+  const connect = $("#cart-connect");
+  if (disconnect) disconnect.classList.toggle("hidden", !live);
+  if (connect) connect.classList.toggle("hidden", live);
+}
+
 function render() {
   if (!state) return;
   honesty();
   nav();
+  hardwareBadge();
   const v = view();
   const fn = { picker, stocker, twin, runner }[v] ?? twin;
   $("#main").innerHTML = fn();
 }
 
+async function flushSerial() {
+  if (!cartSerial || state?.hardware?.mode !== "LIVE") return;
+  const res = await api("/api/hardware/outbound", { method: "POST", body: "{}" });
+  await cartSerial.writeLines(res.pendingCommands);
+}
+
 async function refresh() {
   state = await api("/api/state");
   render();
+  await flushSerial();
 }
 
 async function onClick(ev) {
@@ -414,4 +442,50 @@ window.addEventListener("hashchange", render);
 document.addEventListener("click", onClick);
 document.addEventListener("submit", onSubmit);
 initLiveQr();
+
+const cartSerial = createCartSerialClient({
+  async onHello(result) {
+    await api("/api/hardware/connect", { method: "POST", body: JSON.stringify({ fw: result.fw ?? result.event?.fw }) });
+    await refresh();
+  },
+  async onEvent(event) {
+    if (!event || event.t === "hello") return;
+    const res = await api("/api/hardware/events", { method: "POST", body: JSON.stringify({ event }) });
+    await cartSerial.writeLines(res.pendingCommands ?? []);
+    await refresh();
+  },
+  async onDisconnect(reason) {
+    await api("/api/hardware/disconnect", { method: "POST", body: JSON.stringify({ reason: reason ?? SERIAL_DISCONNECTED }) });
+    setCartStatus(reason ?? SERIAL_DISCONNECTED);
+    await refresh();
+  },
+  onStatus(st) {
+    if (st?.status === "unsupported") setCartStatus(SERIAL_UNSUPPORTED);
+    else if (st?.status === "waiting-hello") setCartStatus("Waiting for hello from the cart…");
+    else if (st?.status === "timed-out") setCartStatus(st.error);
+    else if (st?.status === "live") setCartStatus(`LIVE cart connected${st.fw ? ` (fw ${st.fw})` : ""}.`);
+    else if (st?.error) setCartStatus(st.error);
+  },
+});
+
+function setCartStatus(text) {
+  const el = $("#cart-status");
+  if (el) el.textContent = text ?? "";
+}
+
+function initCartSerial() {
+  if (!webSerialAvailable()) setCartStatus(SERIAL_UNSUPPORTED);
+  $("#cart-connect")?.addEventListener("click", async () => {
+    try {
+      const ev = await cartSerial.connect();
+      if (ev && ev.ok === false) setCartStatus(ev.error ?? SERIAL_UNSUPPORTED);
+    } catch (err) {
+      if (err?.name === "NotFoundError") setCartStatus("No port selected. Cart hardware stays SIMULATED.");
+      else setCartStatus(String(err.message ?? err));
+    }
+  });
+  $("#cart-disconnect")?.addEventListener("click", () => cartSerial.disconnect(SERIAL_DISCONNECTED));
+}
+
+initCartSerial();
 refresh();

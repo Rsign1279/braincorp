@@ -61,6 +61,8 @@ export function createEngine(options = {}) {
     return clock.now();
   }
 
+  let inputSource = "sim";
+
   function log(entry) {
     const rec = {
       at: now(),
@@ -71,6 +73,7 @@ export function createEngine(options = {}) {
       accepted: entry.accepted ?? "",
       message: entry.message ?? "",
       payload: entry.payload ?? "",
+      source: entry.source ?? (entry.type === "scan" ? inputSource : ""),
     };
     events.push(rec);
     return rec;
@@ -417,7 +420,28 @@ export function createEngine(options = {}) {
     turnOnShelfGuide(task.targetBay);
   }
 
+  function withInputSource(source, fn) {
+    const prevSource = inputSource;
+    inputSource = source === "usb" || source === "webcam" || source === "sim" ? source : "sim";
+    try {
+      return fn();
+    } finally {
+      inputSource = prevSource;
+    }
+  }
+
+  function recordRejectedInput(payload, { source = "sim", message = "Unknown code" } = {}) {
+    return withInputSource(source, () => {
+      rejectScan(message, { payload, state: restock()?.status });
+      return getState();
+    });
+  }
+
   function scan(payload, meta = {}) {
+    return withInputSource(meta.source ?? "sim", () => scanInner(payload, meta));
+  }
+
+  function scanInner(payload, meta = {}) {
     const parsed = parseQr(payload);
     const task = restock();
     const prev = task.status;
@@ -768,6 +792,7 @@ export function createEngine(options = {}) {
     getState,
     claim,
     scan,
+    recordRejectedInput,
     placeTote,
     applyLoadSamples,
     simulateRemoval,

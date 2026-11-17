@@ -30,6 +30,19 @@
 
     <div class="honesty" id="honesty"></div>
 
+    <section id="live-qr" class="live-qr" aria-label="Live QR input">
+      <div class="live-qr-copy">
+        <h2>Live QR <span class="tag">USB scanner or webcam</span></h2>
+        <p class="muted">USB keyboard-wedge: leave no text field focused, then scan (fast keystrokes ending in Enter). Webcam uses the browser BarcodeDetector API when available — no QR library is bundled. Shortcut chips stay <span class="tag sim">SIMULATED</span>.</p>
+      </div>
+      <div class="row">
+        <button type="button" class="btn" id="webcam-start">Start webcam</button>
+        <button type="button" class="btn ghost hidden" id="webcam-stop">Stop webcam</button>
+        <span class="muted" id="webcam-status" role="status"></span>
+      </div>
+      <video id="webcam-video" class="webcam hidden" autoplay muted playsinline></video>
+    </section>
+
     <main id="main">
       <p class="boot">Loading simulated aisle…</p>
     </main>

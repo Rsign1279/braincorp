@@ -136,3 +136,14 @@ input[type="text"]:focus { outline: 2px solid var(--accent); }
 .sim-caption { font-size: 11px; color: var(--sim); letter-spacing: .04em; text-transform: uppercase; margin: 0 0 8px; }
 .machine { display: flex; gap: 10px; align-items: stretch; }
 .hidden { display: none !important; }
+
+.live-qr {
+  margin: 0 20px 12px; padding: 12px 16px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+}
+.live-qr h2 { margin: 0 0 6px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.live-qr-copy { margin-bottom: 8px; }
+.webcam {
+  margin-top: 10px; width: min(360px, 100%); max-height: 220px; background: #000;
+  border-radius: 8px; border: 1px solid var(--line);
+}

@@ -1,3 +1,6 @@
+import { createWedgeParser, isTextEntryTarget } from "./lib/wedge.mjs";
+import { WEBCAM_UNSUPPORTED } from "./lib/scan-input.mjs";
+
 const views = ["picker", "stocker", "twin", "runner"];
 const STATES = ["OPEN", "CLAIMED", "LOADED", "AT_BAY", "PLACED", "PARTIAL", "VERIFIED"];
 let state = null;
@@ -155,12 +158,12 @@ function stocker() {
         <button class="btn good" data-act="claim">Claim task</button>
         <button class="btn ghost" data-act="cancel">Cancel (lights off)</button>
       </div>
-      <h2 style="margin-top:18px">QR input <span class="tag">USB scanner types here + Enter</span></h2>
+      <h2 style="margin-top:18px">QR input <span class="tag">manual / SIMULATED</span></h2>
       <form id="qr-form" class="row">
         <input type="text" id="qr" name="qr" autocomplete="off" placeholder="ST:TOTE:T01" aria-label="QR payload">
         <button class="btn" type="submit">Scan</button>
       </form>
-      <p class="sim-caption">SIMULATED shortcut chips — or type a real scanner payload</p>
+      <p class="sim-caption">SIMULATED shortcut chips — type a payload here only for manual entry. USB wedge scans when this field is not focused.</p>
       <div class="chips">${scans.map(([p, l]) => `<button class="btn ghost" data-act="scan" data-payload="${p}">${l}</button>`).join("")}</div>
     </section>
     <section class="card">
@@ -247,7 +250,7 @@ function runner() {
     </section>
     <section class="card">
       <h2>Event log</h2>
-      <div class="log">${log.map((e) => `<div>${fmtTime(e.at)} · ${e.type} · ${e.state} · ${e.rule} · ${e.message} ${e.payload ? "· " + e.payload : ""}</div>`).join("") || "<div class='muted'>No events</div>"}</div>
+      <div class="log">${log.map((e) => `<div>${fmtTime(e.at)} · ${e.type} · ${e.state} · ${e.rule} · ${e.message} ${e.payload ? "· " + e.payload : ""}${e.source ? " · " + e.source : ""}</div>`).join("") || "<div class='muted'>No events</div>"}</div>
     </section>
   </div>`;
 }
@@ -259,7 +262,6 @@ function render() {
   const v = view();
   const fn = { picker, stocker, twin, runner }[v] ?? twin;
   $("#main").innerHTML = fn();
-  $("#qr")?.focus();
 }
 
 async function refresh() {
@@ -273,7 +275,7 @@ async function onClick(ev) {
   const act = btn.dataset.act;
   if (act === "claim") await api("/api/claim", { method: "POST", body: "{}" });
   if (act === "cancel") await api("/api/cancel", { method: "POST", body: "{}" });
-  if (act === "scan") await api("/api/scan", { method: "POST", body: JSON.stringify({ payload: btn.dataset.payload }) });
+  if (act === "scan") await api("/api/scan", { method: "POST", body: JSON.stringify({ payload: btn.dataset.payload, source: "sim" }) });
   if (act === "place") await api("/api/place", { method: "POST", body: JSON.stringify({ slot: btn.dataset.slot, toteId: btn.dataset.tote }) });
   if (act === "remove") await api("/api/remove", { method: "POST", body: JSON.stringify({ slot: btn.dataset.slot, dropFraction: 1 }) });
   if (act === "reset") await api("/api/reset", { method: "POST", body: "{}" });
@@ -288,7 +290,7 @@ async function onSubmit(ev) {
   ev.preventDefault();
   if (ev.target.id === "qr-form") {
     const input = $("#qr");
-    await api("/api/scan", { method: "POST", body: JSON.stringify({ payload: input.value }) });
+    await api("/api/scan", { method: "POST", body: JSON.stringify({ payload: input.value, source: "sim" }) });
     input.value = "";
   }
   if (ev.target.id === "check-form") {
@@ -307,7 +309,109 @@ async function onSubmit(ev) {
   await refresh();
 }
 
+async function postScan(payload, source) {
+  await api("/api/scan", { method: "POST", body: JSON.stringify({ payload, source }) });
+}
+
+const wedge = createWedgeParser();
+let wedgeBusy = false;
+document.addEventListener("keydown", async (ev) => {
+  if (ev.isComposing) return;
+  const result = wedge.pushKey({
+    key: ev.key,
+    at: typeof performance !== "undefined" ? performance.now() : Date.now(),
+    isTextFieldFocused: isTextEntryTarget(document.activeElement),
+  });
+  if (result.action === "collect" || result.action === "scan") {
+    ev.preventDefault();
+  }
+  if (result.action !== "scan" || wedgeBusy) return;
+  wedgeBusy = true;
+  try {
+    await postScan(result.payload, "usb");
+    await refresh();
+  } finally {
+    wedgeBusy = false;
+  }
+});
+
+const webcam = { stream: null, timer: null, detector: null };
+
+function webcamSupported() {
+  return typeof window.BarcodeDetector === "function" && Boolean(navigator.mediaDevices?.getUserMedia);
+}
+
+function setWebcamStatus(text) {
+  const el = $("#webcam-status");
+  if (el) el.textContent = text ?? "";
+}
+
+async function startWebcam() {
+  if (!webcamSupported()) {
+    setWebcamStatus(WEBCAM_UNSUPPORTED);
+    return;
+  }
+  try {
+    webcam.detector = new BarcodeDetector({ formats: ["qr_code"] });
+    webcam.stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" } },
+      audio: false,
+    });
+    const video = $("#webcam-video");
+    video.srcObject = webcam.stream;
+    video.classList.remove("hidden");
+    $("#webcam-start")?.classList.add("hidden");
+    $("#webcam-stop")?.classList.remove("hidden");
+    setWebcamStatus("Webcam on — point at a StockTrace QR");
+    const tick = async () => {
+      if (!webcam.stream) return;
+      try {
+        if (video.readyState >= 2) {
+          const codes = await webcam.detector.detect(video);
+          for (const c of codes) {
+            const raw = String(c.rawValue ?? "").trim();
+            if (raw) {
+              await postScan(raw, "webcam");
+              await refresh();
+              break;
+            }
+          }
+        }
+      } catch {
+        /* blank or unsupported frame */
+      }
+      webcam.timer = setTimeout(tick, 200);
+    };
+    tick();
+  } catch {
+    setWebcamStatus("Could not start the webcam. Check the browser camera permission, or use the USB scanner.");
+  }
+}
+
+function stopWebcam() {
+  if (webcam.timer) clearTimeout(webcam.timer);
+  webcam.timer = null;
+  webcam.detector = null;
+  webcam.stream?.getTracks().forEach((t) => t.stop());
+  webcam.stream = null;
+  const video = $("#webcam-video");
+  if (video) {
+    video.srcObject = null;
+    video.classList.add("hidden");
+  }
+  $("#webcam-start")?.classList.remove("hidden");
+  $("#webcam-stop")?.classList.add("hidden");
+  setWebcamStatus(webcamSupported() ? "" : WEBCAM_UNSUPPORTED);
+}
+
+function initLiveQr() {
+  if (!webcamSupported()) setWebcamStatus(WEBCAM_UNSUPPORTED);
+  $("#webcam-start")?.addEventListener("click", startWebcam);
+  $("#webcam-stop")?.addEventListener("click", stopWebcam);
+}
+
 window.addEventListener("hashchange", render);
 document.addEventListener("click", onClick);
 document.addEventListener("submit", onSubmit);
+initLiveQr();
 refresh();

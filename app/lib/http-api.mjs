@@ -1,4 +1,5 @@
 import { createEngine } from "./engine.mjs";
+import { createScanInput } from "./scan-input.mjs";
 import { runCard, runMilestone, runMilestoneBar } from "./scenarios.mjs";
 
 async function readBody(req) {
@@ -32,13 +33,19 @@ function text(res, status, body, type) {
 
 export function createSession() {
   const engine = createEngine();
-  return { engine };
+  const scanInput = createScanInput({
+    now: () => engine.now(),
+    scan: (payload, meta) => engine.scan(payload, meta),
+    recordUnknown: (payload, meta) => engine.recordRejectedInput(payload, meta),
+    getState: () => engine.getState(),
+  });
+  return { engine, scanInput };
 }
 
 export async function handleApi(req, res, session) {
   const url = new URL(req.url, "http://127.0.0.1");
   const { pathname } = url;
-  const { engine } = session;
+  const { engine, scanInput } = session;
   const method = req.method || "GET";
 
   try {
@@ -61,6 +68,7 @@ export async function handleApi(req, res, session) {
       return text(res, 200, engine.exportEventsCsv(), "text/csv; charset=utf-8");
     }
     if (pathname === "/api/reset" && method === "POST") {
+      scanInput?.reset();
       engine.reset();
       return json(res, 200, engine.getState());
     }
@@ -70,7 +78,9 @@ export async function handleApi(req, res, session) {
     }
     if (pathname === "/api/scan" && method === "POST") {
       const body = await readBody(req);
-      return json(res, 200, engine.scan(body.payload ?? body.raw ?? ""));
+      const payload = body.payload ?? body.raw ?? "";
+      if (scanInput) return json(res, 200, scanInput.ingest(payload, body.source));
+      return json(res, 200, engine.scan(payload, { source: body.source ?? "sim" }));
     }
     if (pathname === "/api/place" && method === "POST") {
       const body = await readBody(req);

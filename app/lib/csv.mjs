@@ -62,7 +62,7 @@ export function formatTrialCsv(rows) {
 }
 
 export function formatEventCsv(events) {
-  const cols = ["at", "type", "taskId", "state", "rule", "accepted", "message", "payload"];
+  const cols = ["at", "type", "taskId", "state", "rule", "accepted", "message", "payload", "source"];
   const lines = [cols.join(",")];
   for (const e of events) {
     lines.push(cols.map((c) => csvEscape(e[c])).join(","));

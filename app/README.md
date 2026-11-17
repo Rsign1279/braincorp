@@ -22,7 +22,16 @@ Everything in this build is **SIMULATED** and labeled on screen:
 - Robot re-check after restock — **PROPOSED**.
 - LocateAnything, if shown — **recorded**, "research evaluation, not part of the product".
 
-What will be real later, on this same app: a USB / keyboard-wedge QR scanner (type a payload and press Enter — that field is already the adapter) and the ESP32 cradle on USB serial at 115200 8N1, no Wi-Fi.
+Live QR input is wired on this same app, with no extra npm dependencies:
+
+- USB keyboard-wedge scanner: when no text field is focused, a fast keystroke burst ending in Enter is parsed as a scan (`app/lib/wedge.mjs`) and posted with `source: "usb"`.
+- Webcam: the browser `BarcodeDetector` API, when available (localhost is a secure context). Repeat reads of the same code are debounced for 1.5 s. If the API is missing, the page shows "Webcam scanning not supported in this browser, use the USB scanner". No QR library is vendored.
+- Simulated chips and the typed QR field stay labeled SIMULATED and are tagged `source: "sim"`.
+- Known payloads are `ST:TOTE:*`, `ST:SKU:*`, `ST:BAY:*`, and `ST:LOC:*` (backroom / endcap). Unknown payloads show "Unknown code" and are logged `accepted:false`.
+
+The input layer is a separate adapter (`app/lib/scan-input.mjs`) so a later Web Serial source (SPEC a6d9db9) can plug in the same way: open the port at 115200, wait for the ESP32 `hello` line after opening (opening resets the board), then run every line through `SerialProtocol.parseLine` / `buildCommand`. Serial is not built in this change.
+
+What will be real later, on this same app: the ESP32 cradle on USB serial at 115200 8N1 (Chrome/Edge Web Serial, no Wi-Fi), after live QR is checked with a physical scanner and webcam.
 
 Proof that the right product reached the right bay is only the **bay QR scan (R4)** plus a **fresh shelf check (R6–R8)**. Quantity is confirmed by the associate; camera counting is not claimed.
 
@@ -43,8 +52,8 @@ These are Scout's proposed defaults, marked to be re-checked on real hardware.
 
 ## Hardware later
 
-1. USB scanner or webcam: keep using `POST /api/scan` / the stocker QR field (keyboard wedge).
-2. ESP32 + 2× HX711 + cart LEDs: replace `SimulatedCradle` with `UsbSerialAdapter` opening the CDC port, still parsing `firmware/PROTOCOL.md` lines. QR stays on the laptop. No Wi-Fi.
+1. USB scanner or webcam: already on the page. `POST /api/scan` with `{ payload, source }` (`usb` | `webcam` | `sim`) goes through the same engine scan path. A physical scanner and a laptop webcam still need a person to confirm them.
+2. ESP32 + 2× HX711 + cart LEDs: later, a Web Serial adapter (SPEC a6d9db9) opens the CDC port at 115200 after a user click, waits for `hello`, and parses `firmware/PROTOCOL.md` lines with `SerialProtocol`. QR stays on the laptop. No Wi-Fi. Until then the cradle stays on `CradleSimulator`.
 3. Shelf-light hardware stays off for the MVP. Enabling it needs `shelfGuide: true` in `config/rules.json`, a firmware rebuild with `-DSHELF_LEDS_ENABLED=1`, and Rahul's yes that he meant store-shelf lights.
 
 ## First milestone

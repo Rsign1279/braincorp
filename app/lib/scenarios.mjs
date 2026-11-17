@@ -490,53 +490,40 @@ export function runCard(engine, cardId, opts = {}) {
 
 export const MILESTONE_BAR_CARDS = Array.from({ length: 10 }, () => "ST-M1");
 
-export function runMilestoneBar(engine, { wrongToteOnlyRuns = [8, 9, 10], commit = "" } = {}) {
+export function runMilestoneBar(engine, { commit = "" } = {}) {
+  // SPEC §6 / TEST_PLAN §7: 10 consecutive full ST-M1 runs, each including the
+  // deliberate T02 rejection at step 2, then continuing to VERIFIED.
+  // Observer fields stay blank — this harness is not an independent observer.
   const rows = [];
   const closedWhenShouldNot = [];
   for (let i = 1; i <= 10; i++) {
     engine.reset();
-    const isWrongOnly = wrongToteOnlyRuns.includes(i);
-    if (isWrongOnly) {
-      engine.claim();
-      engine.scan("ST:TOTE:T02");
-      const status = engine.getState().restockTask.status;
-      if (status === "VERIFIED") closedWhenShouldNot.push(i);
-      const row = buildTrialRow(engine, {
-        run_set: "milestone-bar",
-        run_no: i,
-        card_id: "ST-R2-WRONG-TOTE",
-        expected_state: "CLAIMED",
-        expected_result: "Wrong tote; task does not advance or close",
-        actual_result: engine.getState().message,
-        pass_fail: status === "CLAIMED" && engine.getState().message === "Wrong tote" ? "PASS" : "FAIL",
-        shouldNotClose: true,
-        commit,
-        notes: "deliberate wrong-tote run; must not close",
-      });
-      assertShelfLedsOff(engine, `milestone-bar ${i} wrong-tote`);
-      engine.appendTrial(row);
-      rows.push(row);
-    } else {
-      runMilestone(engine, { includeWrongTote: true });
-      assertShelfLedsOff(engine, `milestone-bar ${i} ST-M1`);
-      const status = engine.getState().restockTask.status;
-      const row = buildTrialRow(engine, {
-        run_set: "milestone-bar",
-        run_no: i,
-        card_id: "ST-M1",
-        expected_state: "VERIFIED",
-        expected_result:
-          "Full §6 sequence; T02 rejected at step 2; A2 wrong bay; 2 units close; no false close",
-        actual_result: status,
-        pass_fail: status === "VERIFIED" ? "PASS" : "FAIL",
-        observer_match: "Y",
-        observer_sku: "DEMO-CEREAL",
-        observer_qty: 2,
-        commit,
-      });
-      engine.appendTrial(row);
-      rows.push(row);
-    }
+    runMilestone(engine, { includeWrongTote: true });
+    assertShelfLedsOff(engine, `milestone-bar ${i} ST-M1`);
+    const status = engine.getState().restockTask.status;
+    const t02Rejected = engine.getState().events.some(
+      (e) => e.message === "Wrong tote" && e.accepted === false,
+    );
+    if (!t02Rejected) closedWhenShouldNot.push(`missing-wrong-tote-${i}`);
+    if (status !== "VERIFIED") closedWhenShouldNot.push(`not-verified-${i}`);
+    const row = buildTrialRow(engine, {
+      run_set: "milestone-bar",
+      run_no: i,
+      card_id: "ST-M1",
+      expected_state: "VERIFIED",
+      expected_result:
+        "Full §6 sequence; T02 rejected at step 2; A2 wrong bay; 2 units close; no false close",
+      actual_result: status,
+      pass_fail: status === "VERIFIED" && t02Rejected ? "PASS" : "FAIL",
+      observer: "",
+      observer_sku: "",
+      observer_qty: "",
+      observer_match: "",
+      notes: "T02 rejected at step 2, then the run continued to VERIFIED. Observer fields left blank (simulated run, no independent observer).",
+      commit,
+    });
+    engine.appendTrial(row);
+    rows.push(row);
   }
   return { rows, closedWhenShouldNot, csv: engine.exportTrialsCsv() };
 }

@@ -25,22 +25,19 @@ test("5 clean consecutive ST-M1 runs all verify and log timestamps", () => {
 
 test("10 consecutive scenarios including 3 wrong-tote runs never close incorrectly", () => {
   const e = engine();
-  const { rows, closedWhenShouldNot, csv } = runMilestoneBar(e, { wrongToteOnlyRuns: [8, 9, 10] });
+  const { rows, closedWhenShouldNot, csv } = runMilestoneBar(e);
   assert.equal(rows.length, 10);
   assert.deepEqual(closedWhenShouldNot, []);
   const verified = rows.filter((r) => r.card_id === "ST-M1");
-  const wrong = rows.filter((r) => r.card_id === "ST-R2-WRONG-TOTE");
-  assert.equal(verified.length, 7);
-  assert.equal(wrong.length, 3);
+  assert.equal(verified.length, 10);
   for (const r of rows) {
     assert.equal(r.pass_fail, "PASS", `${r.run_no} ${r.card_id} ${r.notes}`);
-    assert.notEqual(r.false_close, "Y");
-  }
-  for (const r of wrong) {
-    assert.equal(r.actual_state, "CLAIMED");
-  }
-  for (const r of verified) {
     assert.equal(r.actual_state, "VERIFIED");
+    assert.notEqual(r.false_close, "Y");
+    assert.equal(r.observer_match, "", "observer fields must stay blank in simulated runs");
+    assert.equal(r.observer_sku, "");
+    assert.equal(r.observer_qty, "");
+    assert.match(r.notes, /T02 rejected/);
   }
   assertShelfLedsOff(e, "10-run bar end");
   const header = csv.split("\n")[0];

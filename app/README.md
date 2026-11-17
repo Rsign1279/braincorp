@@ -18,7 +18,7 @@ Everything in this build is **SIMULATED** and labeled on screen:
 
 - Aisle, SKUs, totes, observations, BrainOS / Walmart data — simulated, not live store data.
 - Load cells, cart LEDs, and lifts — Pulse's `CradleSimulator` (`firmware/host/serialProtocol.mjs`), the same rules the ESP32 will use over USB serial. Labeled SIMULATED.
-- Shelf-bay lights (A1–B3) — **off for the whole MVP run** (SPEC c4b521a). `config/rules.json` has `"shelfGuide": false`. In this mode the engine never turns `shelfLeds` on and never writes a shelf `led` command to the event log. ST-M1 fails if any of the six lights turns on. The twin view may show a text cue, "guide (on screen only, not a light, not evidence)", which does not count as a light and never advances the task. Set `"shelfGuide": true` only if Rahul later enables store-shelf lights as a guide (target bay on at LOADED, off at PLACED or on any rejection/cancel, plus PROTOCOL.md `led` lines). A lit shelf is never evidence.
+- Shelf-bay lights (A1–B3) — **off for the whole MVP run** (SPEC c4b521a). `config/rules.json` has `"shelfGuide": false`. In this mode the engine never turns `shelfLeds` on and never writes a shelf `led` command to the event log. ST-M1 fails if any of the six lights turns on. The twin view may show a text cue, "guide (on screen only, not a light, not evidence)", which does not count as a light and never advances the task. Set `"shelfGuide": true` only if Rahul later enables store-shelf lights. Guide lifecycle (SPEC b4f4d7c): on from LOADED through AT_BAY; clears at PLACED, on cancel, and on any rejection (wrong tote, SKU, bay, or slot); reappears on the next accepted step still in LOADED or AT_BAY. A lit shelf is never evidence.
 - Robot re-check after restock — **PROPOSED**.
 - LocateAnything, if shown — **recorded**, "research evaluation, not part of the product".
 
@@ -49,4 +49,8 @@ These are Scout's proposed defaults, marked to be re-checked on real hardware.
 
 ## First milestone
 
-ST-M1 in the Scenario runner walks SPEC §6: endcap moved A2→B3, wrong tote T02 rejected, T01 + DEMO-CEREAL loaded on S1, A2 is "Wrong bay", B3 turns the S1 cart LED on, lift, two units, fresh check → VERIFIED. Pass bar: 10 consecutive runs including 3 deliberate wrong-tote runs, no false closes.
+ST-M1 in the Scenario runner walks SPEC §6: endcap moved A2→B3, wrong tote T02 rejected, T01 + DEMO-CEREAL loaded on S1, A2 is "Wrong bay", B3 turns the S1 cart LED on, lift, two units, fresh check → VERIFIED. Pass bar: 10 consecutive full ST-M1 runs, each including the T02 rejection at step 2, then continuing to VERIFIED, with no false closes. Observer fields on simulated bar rows stay blank.
+
+Cancel (SPEC b4f4d7c): allowed only from CLAIMED, LOADED, or AT_BAY. Those return the task to OPEN, clear the slot assignment, turn both cart slot LEDs and the guide off, and log `task_cancelled` with the state the task left. Cancel at OPEN, or at PLACED or later (PARTIAL, VERIFIED), is rejected and logged `accepted:false`. At PLACED or later the stocker finishes the shelf check.
+
+Wrong-step scans (SPEC b4f4d7c): any valid-but-wrong-step scan (wrong tote, SKU, bay, or slot, or a scan that is not valid in the current state) is a rejection logged `accepted:false` with a reason. Only scans that advance or correctly record progress are `accepted:true`.

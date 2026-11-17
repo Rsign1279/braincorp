@@ -201,9 +201,11 @@ export function createEngine(options = {}) {
   /* SPEC c4b521a: shelf-bay lights stay OFF for the MVP (shelfGuide false).
      Optional on-screen-only cue uses state.screenGuide, never shelfLeds, never a
      shelf led log line, and never advances the task.
-     If Rahul enables store-shelf lights (shelfGuide true), the target bay's
-     shelfLed (and a PROTOCOL.md led command) turns on at LOADED and off at
-     PLACED, any rejected scan, or cancel. A lit shelf is never evidence. */
+     SPEC b4f4d7c guide lifecycle: on from LOADED through AT_BAY; clears at
+     PLACED, on cancel, and on ANY rejection (wrong tote, SKU, bay, or slot);
+     reappears on the next accepted step still in LOADED or AT_BAY.
+     If Rahul enables store-shelf lights (shelfGuide true), the same lifecycle
+     drives shelfLeds plus PROTOCOL.md led lines. A lit shelf is never evidence. */
   function turnOnShelfGuide(bay) {
     const task = restock();
     const target = bay ?? task.targetBay;
@@ -212,6 +214,7 @@ export function createEngine(options = {}) {
       state.screenGuide = target;
       return;
     }
+    if (state.shelfLeds[target] === true) return;
     for (const id of Object.keys(state.shelfLeds)) state.shelfLeds[id] = id === target;
     log({
       type: "led",
@@ -259,10 +262,32 @@ export function createEngine(options = {}) {
 
   function cancelTask() {
     const task = restock();
-    if (task.status === "VERIFIED") return getState();
+    const left = task.status;
+    const allowed = ["CLAIMED", "LOADED", "AT_BAY"];
+    if (!allowed.includes(left)) {
+      const message = (left === "PLACED" || left === "PARTIAL" || left === "VERIFIED")
+        ? `Cancel is not allowed at ${left}; finish the shelf check`
+        : `Cancel is not allowed at ${left}`;
+      setMessage(message, true);
+      log({ type: "task_cancelled", accepted: false, message, state: left });
+      return getState();
+    }
+    const slot = task.slot;
+    task.status = "OPEN";
+    task.slot = null;
+    task.scannedTote = null;
+    task.scannedCase = null;
+    task.pendingCheck = null;
+    const t = tote(task.toteId);
+    if (t) {
+      t.slot = null;
+      t.status = "staged";
+    }
+    if (slot && state.cradle[slot]?.occupancy === task.toteId) state.cradle[slot].occupancy = null;
+    turnOffShelfGuide();
     setLedsAllOff();
-    setMessage("cancelled");
-    log({ type: "cancel", message: "cancelled", state: task.status, accepted: true });
+    setMessage("");
+    log({ type: "task_cancelled", accepted: true, message: "task_cancelled", state: left });
     return getState();
   }
 
@@ -381,14 +406,13 @@ export function createEngine(options = {}) {
 
     if (parsed.kind === "tote") {
       const ev = evaluateToteScan(parsed, task);
-      if (task.status !== "CLAIMED" && task.status !== "OPEN") {
-        if (!ev.accepted) setMessage(ev.message, true);
-        log({ type: "scan", rule: "R2", accepted: ev.accepted, message: ev.message ?? "", payload, state: prev });
+      if (task.status === "OPEN") {
+        rejectScan("Claim the task first", { rule: "R2", payload, state: prev });
         return getState();
       }
-      if (task.status === "OPEN") {
-        setMessage("Claim the task first");
-        log({ type: "scan", rule: "R2", accepted: false, message: "Claim the task first", payload, state: prev });
+      if (task.status !== "CLAIMED") {
+        const message = ev.accepted ? `Ignored: tote scan is not valid at ${prev}` : ev.message;
+        rejectScan(message, { rule: "R2", payload, state: prev });
         return getState();
       }
       if (!ev.accepted) {
@@ -397,27 +421,26 @@ export function createEngine(options = {}) {
       }
       task.scannedTote = parsed.toteId;
       setMessage("");
-      log({ type: "scan", rule: "R2", accepted: true, payload, state: prev });
       tryEnterLoaded();
+      log({ type: "scan", rule: "R2", accepted: true, message: task.status !== prev ? "" : "tote recorded", payload, state: task.status });
       return getState();
     }
 
     if (parsed.kind === "sku") {
-      if (task.status === "CLAIMED" || task.status === "OPEN") {
+      if (task.status === "OPEN") {
+        rejectScan("Claim the task first", { rule: "R3", payload, state: prev });
+        return getState();
+      }
+      if (task.status === "CLAIMED") {
         const ev = evaluateCaseScan(parsed, task);
-        if (task.status === "OPEN") {
-          setMessage("Claim the task first");
-          log({ type: "scan", rule: "R3", accepted: false, message: "Claim the task first", payload, state: prev });
-          return getState();
-        }
         if (!ev.accepted) {
           rejectScan(ev.message, { rule: "R3", payload, state: prev });
           return getState();
         }
         task.scannedCase = parsed.sku;
         setMessage("");
-        log({ type: "scan", rule: "R3", accepted: true, payload, state: prev });
         tryEnterLoaded();
+        log({ type: "scan", rule: "R3", accepted: true, message: task.status !== prev ? "" : "case recorded", payload, state: task.status });
         return getState();
       }
       if (task.status === "PLACED" || task.status === "PARTIAL") {
@@ -428,7 +451,7 @@ export function createEngine(options = {}) {
         log({ type: "scan", rule: "R7", accepted: true, payload, state: prev, message: "item QR in check" });
         return getState();
       }
-      log({ type: "scan", rule: "R3", accepted: true, payload, state: prev });
+      rejectScan(`Ignored: case scan is not valid at ${prev}`, { rule: "R3", payload, state: prev });
       return getState();
     }
 
@@ -442,12 +465,12 @@ export function createEngine(options = {}) {
       if (task.status === "LOADED") {
         const ev = evaluateBayScan(parsed, task, state.fixtures);
         if (!ev.accepted) {
-          rejectScan(ev.message, { rule: "R4", payload, state: prev, log: false });
-          log({ type: "scan", rule: "R4", accepted: false, message: ev.message, payload, state: prev });
+          rejectScan(ev.message, { rule: "R4", payload, state: prev });
           return getState();
         }
         task.status = "AT_BAY";
         setCartLed(task.slot, true);
+        turnOnShelfGuide(task.targetBay);
         setMessage("");
         log({
           type: "scan",
@@ -467,9 +490,7 @@ export function createEngine(options = {}) {
         log({ type: "scan", rule: "R7", accepted: true, payload, state: prev, message: "bay QR in check" });
         return getState();
       }
-      const ev = evaluateBayScan(parsed, task, state.fixtures);
-      if (!ev.accepted) rejectScan(ev.message, { rule: "R4", payload, state: prev, log: false });
-      log({ type: "scan", rule: "R4", accepted: ev.accepted, message: ev.message ?? "", payload, state: prev });
+      rejectScan(`Ignored: bay scan is not valid at ${prev}`, { rule: "R4", payload, state: prev });
       return getState();
     }
 
@@ -497,8 +518,7 @@ export function createEngine(options = {}) {
           log({ type: "removed", rule: "R5", accepted: true, state: "PLACED", payload: slot, message: "PLACED, LED off" });
         }
       } else if (ev.t === "wrong_slot") {
-        setMessage(MESSAGES.wrongSlot, true);
-        log({ type: "load", rule: "R5", accepted: false, message: MESSAGES.wrongSlot, payload: hintSlot ?? String(ev.bay), state: task.status });
+        rejectScan(MESSAGES.wrongSlot, { type: "load", rule: "R5", payload: hintSlot ?? String(ev.bay), state: task.status });
       }
     }
     syncLedsFromHardware();

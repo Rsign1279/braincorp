@@ -117,7 +117,11 @@ test("guide mode: task cancel turns the shelf guide and cart LEDs off", () => {
   assert.equal(e.getState().cartLeds.S1, true);
   e.cancelTask();
   const s = e.getState();
+  assert.equal(s.restockTask.status, "OPEN");
+  assert.equal(s.restockTask.slot, null);
   assert.equal(s.cartLeds.S1, false);
+  assert.equal(s.cartLeds.S2, false);
+  assert.equal(s.screenGuide, null);
   assertShelfAllOff(s, "after cancel");
 });
 
@@ -155,4 +159,65 @@ test("default mode on-screen cue is not a light and is cleared at PLACED, reject
   e3.cancelTask();
   assert.equal(e3.getState().screenGuide, null);
   assertShelfLedsOff(e3, "cleared on cancel");
+});
+
+test("guide mode: guide clears on wrong tote or wrong slot, then returns on the next accepted AT_BAY step", () => {
+  const e = engine({ shelfGuide: true });
+  reachLoaded(e);
+  assertOnlyTargetLit(e.getState(), "B3");
+  e.scan("ST:TOTE:T02");
+  assert.equal(e.getState().message, "Wrong tote");
+  assert.equal(e.getState().restockTask.status, "LOADED");
+  assertShelfAllOff(e.getState(), "wrong tote at LOADED");
+  e.scan("ST:BAY:B3");
+  const atBay = e.getState();
+  assert.equal(atBay.restockTask.status, "AT_BAY");
+  assertOnlyTargetLit(atBay, "B3");
+  assert.equal(atBay.cartLeds.S1, true);
+
+  e.scan("ST:TOTE:T02");
+  assert.equal(e.getState().message, "Wrong tote");
+  assert.equal(e.getState().restockTask.status, "AT_BAY");
+  assertShelfAllOff(e.getState(), "wrong tote at AT_BAY");
+  assert.equal(e.getState().cartLeds.S1, true);
+
+  e.placeTote("S2", "T02");
+  e.simulateRemoval("S2", { dropFraction: 1 });
+  assert.equal(e.getState().message, "Wrong slot");
+  assert.equal(e.getState().restockTask.status, "AT_BAY");
+  assertShelfAllOff(e.getState(), "wrong slot");
+  assert.equal(e.getState().cartLeds.S1, true, "correct slot stays lit after wrong-slot reject");
+
+  e.simulateRemoval("S1", { dropFraction: 1 });
+  assert.equal(e.getState().restockTask.status, "PLACED");
+  assertShelfAllOff(e.getState(), "PLACED after recovery");
+  assert.equal(e.getState().cartLeds.S1, false);
+});
+
+test("default mode: screen guide clears on wrong tote (LOADED and AT_BAY) and on wrong slot", () => {
+  const e = engine({ shelfGuide: false });
+  reachLoaded(e);
+  assert.equal(e.getState().screenGuide, "B3");
+  e.scan("ST:TOTE:T02");
+  assert.equal(e.getState().message, "Wrong tote");
+  assert.equal(e.getState().screenGuide, null);
+  assertShelfLedsOff(e, "wrong tote at LOADED");
+
+  e.scan("ST:BAY:B3");
+  assert.equal(e.getState().restockTask.status, "AT_BAY");
+  assert.equal(e.getState().screenGuide, "B3", "guide reappears on accepted B3");
+  e.scan("ST:TOTE:T02");
+  assert.equal(e.getState().message, "Wrong tote");
+  assert.equal(e.getState().screenGuide, null);
+
+  const e2 = engine({ shelfGuide: false });
+  reachLoaded(e2);
+  e2.placeTote("S2", "T02");
+  e2.scan("ST:BAY:B3");
+  e2.simulateRemoval("S2", { dropFraction: 1 });
+  assert.equal(e2.getState().message, "Wrong slot");
+  assert.equal(e2.getState().restockTask.status, "AT_BAY");
+  assert.equal(e2.getState().screenGuide, null);
+  assert.equal(e2.getState().cartLeds.S1, true);
+  assertShelfLedsOff(e2, "wrong slot default");
 });

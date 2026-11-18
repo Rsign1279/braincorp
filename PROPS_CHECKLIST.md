@@ -32,13 +32,13 @@ Matches SPEC.md v0.1 section 2 (QR IDs) and section 6 (milestone 1). Budget is $
 - [ ] Cradle slots S1 and S2 labeled on the cart, each with its own LED (required).
 - [ ] Shelf lights A1 to B3, one LED per bay, mounted next to its bay QR label. These are a guide only: the bay QR scan and the fresh shelf check are the proof, never a lit shelf. Add them only if the parts are in hand by Nov 22.
 - [ ] Laptop and a USB webcam on a stand.
-- [ ] Demo laptop OS: ______ (Alfred is confirming with Rahul).
-- [ ] USB QR scanner as the main scan input on any OS. The webcam is a backup, since Chrome's built-in QR detection may be missing on Windows and Linux.
-- [ ] The demo laptop has Chrome or Edge installed, because Web Serial does not work in Firefox or Safari (SPEC `a6d9db9`). Before each run, open the localhost page, click Connect, and pick the ESP32's port. If no port is connected, the app stays on simulated hardware and labels it SIMULATED.
+- [ ] Demo computer: Raspberry Pi 5 running Linux with Chromium (confirmed by Rahul via Alfred, Nov 17).
+- [ ] USB QR scanner as the main scan input. Chromium on Linux has no built-in QR detection, so webcam scanning relies on the jsQR fallback (Forge) and stays a backup. Alfred is checking whether Rahul has a scanner.
+- [ ] Chromium on the Pi opens the localhost page (Web Serial does not work in Firefox or Safari; SPEC `a6d9db9`). Before each run, click Connect and pick the ESP32's port (usually `/dev/ttyUSB0`). If no port is connected, the app stays on simulated hardware and labels it SIMULATED.
 - [ ] Short USB data cable from the ESP32 to the laptop, plus a spare. Some cables carry power only.
-- [ ] Silicon Labs' free CP210x USB driver is installed on the demo laptop, because the DevKitC talks USB through a CP210x chip. Check that the port shows up before the venue.
+- [ ] CP210x driver: built into Linux, nothing to install. Plug in the DevKitC and check the port shows up before the venue. If Chromium can't open it, the Pi user may need to be in the `dialout` group (Pulse to confirm), then log out and back in.
 - [ ] USB QR scanner set to send Enter after each code. While scanning, click on the page background, not a text box, or the scan types into the box instead.
-- [ ] Webcam scanning: allow camera access in Chrome or Edge ahead of time, so the permission prompt doesn't come up mid-demo.
+- [ ] Webcam scanning (backup): allow camera access in Chromium ahead of time, so the permission prompt doesn't come up mid-demo.
 - [ ] The ESP32 powered from the laptop's USB cable, with strain relief on the load-cell wires.
 
 ## Day-of reset (before every run)

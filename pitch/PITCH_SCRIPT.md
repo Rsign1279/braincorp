@@ -21,7 +21,7 @@
 - No claim of a Walmart or Brain Corp partnership, endorsement, or contact. No BrainOS API claim. Seeded store data is [SIMULATED].
 - Budget is $0. We are not asking for funding.
 
-**Demo mode, as of this draft.** Milestone 1 has passed QA only as a laptop-only run with simulated scale and LED events (`qa/run3/REPORT.md`, confirmed in `qa/run4/REPORT.md` and `qa/run5/REPORT.md`). A real USB scanner, ESP32, and load cells have not been scored. If those are not live on pitch day, leave the on-screen SIMULATED badges up and say so. If a cart is connected in Chrome or Edge and the badge reads LIVE after `hello`, you may call the cart [LIVE]; the aisle data is still [SIMULATED].
+**Demo mode, as of this draft.** Milestone 1 has passed QA only as a laptop-only run with simulated scale and LED events (`qa/run3/REPORT.md`, confirmed in `qa/run4/REPORT.md` and `qa/run5/REPORT.md`). A real USB scanner, ESP32, and load cells have not been scored. If those are not live on pitch day, leave the on-screen SIMULATED badges up and say so. If a cart is connected in Chromium and the badge reads LIVE after `hello`, you may call the cart [LIVE]; the aisle data is still [SIMULATED].
 
 ## Slide titles at a glance
 
@@ -72,7 +72,7 @@ Aisle data is [SIMULATED]. A robot re-check is [PROPOSED]. A cart picture is lab
 
 **Spoken:**
 
-*[Presenter: run `npm start`, open http://localhost:8080 in Chrome or Edge, and leave the SIMULATED badges visible unless a live cart is connected.]*
+*[Presenter: run `npm start`, open http://localhost:8080 in Chromium on the Pi, and leave the SIMULATED badges visible unless a live cart is connected.]*
 
 Milestone 1. The endcap has already moved from A2 to B3. The picker screen, [SIMULATED], shows A2 as STALE and B3 as the current location of DEMO-CEREAL.
 
@@ -130,7 +130,7 @@ We are asking for feedback, not a partnership and not funding. Budget is zero do
 ## Open items
 
 - Exact pitch date still TBD (`STATUS.md`, `qa/TEST_PLAN.md`).
-- Demo laptop OS is still blank in `PROPS_CHECKLIST.md`. Chrome or Edge is required for Web Serial.
+- Demo computer is a Raspberry Pi 5 with Chromium (Linux). Webcam QR needs the jsQR fallback; USB scanner availability still being confirmed.
 - Real USB scanner, webcam `BarcodeDetector`, ESP32, and load-cell trials have not been scored (`qa/run5/REPORT.md`, "Not tested").
 - Independent observer shelf record is still NA in the QA reports.
 - Cable-drop rules pass QA runs 7 and 8 with a mocked port (`qa/run7/REPORT.md`, `qa/run8/REPORT.md`; R6-4 closed on `2a643db`). R8-1 closed on `4ef2c3b` (QA run 9, `af4bc5d`); the laptop-only build is confirmed. Still open: a real ESP32 unplug with live `hello` and load-cell zero.

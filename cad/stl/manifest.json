@@ -14,7 +14,8 @@
         12.0
       ],
       "fits_bed": true,
-      "faces": 3064
+      "faces": 3064,
+      "degenerate_faces": 0
     },
     {
       "file": "loadcell_platform_spacer.stl",
@@ -29,7 +30,8 @@
         12.0
       ],
       "fits_bed": true,
-      "faces": 3060
+      "faces": 3060,
+      "degenerate_faces": 0
     },
     {
       "file": "loadcell_base_spacer_TAL220B.stl",
@@ -44,7 +46,8 @@
         12.0
       ],
       "fits_bed": true,
-      "faces": 2544
+      "faces": 2544,
+      "degenerate_faces": 0
     },
     {
       "file": "loadcell_platform_spacer_TAL220B.stl",
@@ -59,7 +62,8 @@
         12.0
       ],
       "fits_bed": true,
-      "faces": 2544
+      "faces": 2544,
+      "degenerate_faces": 0
     },
     {
       "file": "tote_corner_lip.stl",
@@ -74,7 +78,8 @@
         20.0
       ],
       "fits_bed": true,
-      "faces": 1098
+      "faces": 1098,
+      "degenerate_faces": 0
     },
     {
       "file": "cable_strain_relief_clip_PLACEHOLDER_cable5mm.stl",
@@ -89,7 +94,8 @@
         7.0
       ],
       "fits_bed": true,
-      "faces": 1168
+      "faces": 1168,
+      "degenerate_faces": 0
     },
     {
       "file": "electronics_box_mount_PLACEHOLDER_box200x120x75mm.stl",
@@ -104,7 +110,8 @@
         25.0
       ],
       "fits_bed": true,
-      "faces": 606
+      "faces": 606,
+      "degenerate_faces": 0
     },
     {
       "file": "platform_plate_S1_PLACEHOLDER_394x294x12mm.stl",
@@ -119,7 +126,8 @@
         12.0
       ],
       "fits_bed": null,
-      "faces": 3132
+      "faces": 3132,
+      "degenerate_faces": 0
     },
     {
       "file": "cradle_assembly_PLACEHOLDER.stl",
@@ -134,7 +142,152 @@
         297.7
       ],
       "fits_bed": null,
-      "faces": 31844
+      "faces": 31844,
+      "degenerate_faces": 0
+    },
+    {
+      "file": "concept_bench_frame_PLACEHOLDER.stl",
+      "desc": "bench: aluminium square-tube frame, 4 legs, top apron, lower stretcher, NO wheels (as drawn)",
+      "printable": false,
+      "watertight": true,
+      "winding_consistent": true,
+      "volume_cm3": 6445.2,
+      "bbox_mm": [
+        1070.0,
+        570.0,
+        321.0
+      ],
+      "fits_bed": null,
+      "faces": 218,
+      "degenerate_faces": 0
+    },
+    {
+      "file": "concept_deck_PLACEHOLDER.stl",
+      "desc": "light-wood deck: decorative slat grooves, 2x 20 mm lead holes, 2 LED bumps on front edge",
+      "printable": false,
+      "watertight": true,
+      "winding_consistent": true,
+      "volume_cm3": 12397.74,
+      "bbox_mm": [
+        1100.0,
+        607.24,
+        19.0
+      ],
+      "fits_bed": null,
+      "faces": 3216,
+      "degenerate_faces": 0
+    },
+    {
+      "file": "concept_weigh_stacks_PLACEHOLDER.stl",
+      "desc": "S1+S2: base spacer, ONE TAL220 bar, platform spacer, plate, 4 corner lips, cable clip (each slot)",
+      "printable": false,
+      "watertight": true,
+      "winding_consistent": true,
+      "volume_cm3": 2948.0,
+      "bbox_mm": [
+        828.0,
+        294.0,
+        64.7
+      ],
+      "fits_bed": null,
+      "faces": 29548,
+      "degenerate_faces": 0
+    },
+    {
+      "file": "concept_tote_T01_PLACEHOLDER.stl",
+      "desc": "blue stacking tote T01 on S1 (visual only)",
+      "printable": false,
+      "watertight": true,
+      "winding_consistent": true,
+      "volume_cm3": 1298.16,
+      "bbox_mm": [
+        412.0,
+        312.0,
+        220.0
+      ],
+      "fits_bed": null,
+      "faces": 604,
+      "degenerate_faces": 0
+    },
+    {
+      "file": "concept_tote_T02_PLACEHOLDER.stl",
+      "desc": "blue stacking tote T02 on S2 (visual only)",
+      "printable": false,
+      "watertight": true,
+      "winding_consistent": true,
+      "volume_cm3": 1298.16,
+      "bbox_mm": [
+        412.0,
+        312.0,
+        220.0
+      ],
+      "fits_bed": null,
+      "faces": 604,
+      "degenerate_faces": 0
+    },
+    {
+      "file": "concept_electronics_enclosure_PLACEHOLDER.stl",
+      "desc": "black open-top enclosure under deck, standoffs for ESP32-DevKitC + 2x HX711, ONE USB exit (left)",
+      "printable": false,
+      "watertight": true,
+      "winding_consistent": true,
+      "volume_cm3": 308.93,
+      "bbox_mm": [
+        320.0,
+        152.0,
+        75.0
+      ],
+      "fits_bed": null,
+      "faces": 7560,
+      "degenerate_faces": 0
+    },
+    {
+      "file": "concept_shelf_unit_PLACEHOLDER.stl",
+      "desc": "2-tier shelf: tube frame, wood trays, bays A1-A3 / B1-B3, QR plaques, engraved labels",
+      "printable": false,
+      "watertight": true,
+      "winding_consistent": true,
+      "volume_cm3": 7103.42,
+      "bbox_mm": [
+        480.0,
+        300.0,
+        400.0
+      ],
+      "fits_bed": null,
+      "faces": 2426,
+      "degenerate_faces": 0
+    },
+    {
+      "file": "concept_props_PLACEHOLDER.stl",
+      "desc": "PROPS ONLY: Raspberry Pi 5, monitor on stand, USB scanner in stand, webcam",
+      "printable": false,
+      "watertight": true,
+      "winding_consistent": true,
+      "volume_cm3": 1177.68,
+      "bbox_mm": [
+        420.0,
+        325.0,
+        270.0
+      ],
+      "fits_bed": null,
+      "faces": 1832,
+      "degenerate_faces": 0
+    },
+    {
+      "file": "concept_rig_assembly_PLACEHOLDER.stl",
+      "desc": "concept rig, everything in position, mm, Z up (viewing only)",
+      "printable": false,
+      "watertight": true,
+      "winding_consistent": true,
+      "volume_cm3": 32983.17,
+      "bbox_mm": [
+        2185.0,
+        607.24,
+        604.7
+      ],
+      "fits_bed": null,
+      "faces": 46110,
+      "degenerate_faces": 0
     }
   ],
   "geometry": {
@@ -193,6 +346,80 @@
     "EBOX_L",
     "EBOX_W",
     "EBOX_H",
-    "LED_D"
-  ]
+    "LED_D",
+    "CONCEPT_DECK_L",
+    "CONCEPT_DECK_W",
+    "CONCEPT_DECK_T",
+    "CONCEPT_DECK_TOP_Z",
+    "CONCEPT_TUBE",
+    "CONCEPT_LEG_INSET",
+    "CONCEPT_STRETCHER_Z",
+    "CONCEPT_LED_D",
+    "CONCEPT_TOTE_RIM_L",
+    "CONCEPT_TOTE_RIM_W",
+    "CONCEPT_TOTE_H",
+    "CONCEPT_EBOX_L",
+    "CONCEPT_EBOX_W",
+    "CONCEPT_EBOX_H",
+    "CONCEPT_ESP32_BOARD",
+    "CONCEPT_HX711_BOARD",
+    "CONCEPT_SHELF_GAP",
+    "CONCEPT_SHELF_L",
+    "CONCEPT_SHELF_D",
+    "CONCEPT_SHELF_H",
+    "CONCEPT_SHELF_TUBE",
+    "CONCEPT_SHELF_TIER_Z",
+    "CONCEPT_SHELF_BOARD_T",
+    "CONCEPT_PROPS_X"
+  ],
+  "concept_rig": {
+    "source": "Rahul's concept IMAGE (render, not a photo), cad/reference/concept_image_nov18.png",
+    "units": "mm, Z up, floor z=0",
+    "deck_top_z": 340.0,
+    "plate_top_z": 384.7,
+    "plaques": [
+      {
+        "bay": "B1",
+        "x": 800.0,
+        "z": 100.0
+      },
+      {
+        "bay": "B2",
+        "x": 940.0,
+        "z": 100.0
+      },
+      {
+        "bay": "B3",
+        "x": 1080.0,
+        "z": 100.0
+      },
+      {
+        "bay": "A1",
+        "x": 800.0,
+        "z": 300.0
+      },
+      {
+        "bay": "A2",
+        "x": 940.0,
+        "z": 300.0
+      },
+      {
+        "bay": "A3",
+        "x": 1080.0,
+        "z": 300.0
+      }
+    ],
+    "bench_length_mm": 1100.0,
+    "ebox_board_z": 255.0,
+    "interference_mm3": {
+      "T01 vs T02": 0.0,
+      "enclosure vs bench frame": 0.0,
+      "enclosure vs deck": 0.0,
+      "shelf vs bench": 0.0,
+      "weigh stacks vs frame": 0.0,
+      "tote T01 vs corner lips": 0.0,
+      "tote T02 vs corner lips": 0.0,
+      "plates/lips vs deck": 0.0
+    }
+  }
 }

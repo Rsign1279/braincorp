@@ -138,3 +138,74 @@ Also check that the loaded tote stays under 8 kg (80% of the 10 kg cell). The bu
 - Each platform rests on a single straight-bar cell. The TAL220 is a parallel-beam cell, so it tolerates some off-centre load, but the corner lips keep the tote centred for repeatable readings. Calibrate with the tote sitting in the lips.
 - There are no hard overload stops in v0.1. The plate sits 10 mm above the bar and about 33 mm above the deck. Don't lean on the platforms.
 - The powered cart is a **concept only** and is not modelled here. It goes in the slides, per the spec.
+
+## Concept rig (Nov 18)
+
+Recreates Rahul's Nov 18 **concept image** (`reference/concept_image_nov18.png`). It is a **render, not a photo**, so every size read off it is a guess: those values are `CONCEPT_*` in `params.py`, tagged ESTIMATE with notes starting **PLACEHOLDER**, and every concept STL carries `_PLACEHOLDER` in its name. Built by `concept.py`, called from `build.py`, so `./cad/build.sh` regenerates it together with the cradle parts above (which are unchanged). Units are mm, Z up, floor at z = 0, S1 on the left and S2 on the right seen from the aisle (front = -y). **Viewing only, nothing here is printed.**
+
+### Files
+| File | Size (mm) | Triangles | Watertight | Contents |
+|---|---|---|---|---|
+| `stl/concept_bench_frame_PLACEHOLDER.stl` | 1070 x 570 x 321 | 218 | yes | bench: aluminium square-tube frame, 4 legs, top apron, lower stretcher, NO wheels (as drawn) |
+| `stl/concept_deck_PLACEHOLDER.stl` | 1100 x 607.24 x 19 | 3216 | yes | light-wood deck: decorative slat grooves, 2x 20 mm lead holes, 2 LED bumps on front edge |
+| `stl/concept_weigh_stacks_PLACEHOLDER.stl` | 828 x 294 x 64.7 | 29548 | yes | S1+S2: base spacer, ONE TAL220 bar, platform spacer, plate, 4 corner lips, cable clip (each slot) |
+| `stl/concept_tote_T01_PLACEHOLDER.stl` | 412 x 312 x 220 | 604 | yes | blue stacking tote T01 on S1 (visual only) |
+| `stl/concept_tote_T02_PLACEHOLDER.stl` | 412 x 312 x 220 | 604 | yes | blue stacking tote T02 on S2 (visual only) |
+| `stl/concept_electronics_enclosure_PLACEHOLDER.stl` | 320 x 152 x 75 | 7560 | yes | black open-top enclosure under deck, standoffs for ESP32-DevKitC + 2x HX711, ONE USB exit (left) |
+| `stl/concept_shelf_unit_PLACEHOLDER.stl` | 480 x 300 x 400 | 2426 | yes | 2-tier shelf: tube frame, wood trays, bays A1-A3 / B1-B3, QR plaques, engraved labels |
+| `stl/concept_props_PLACEHOLDER.stl` | 420 x 325 x 270 | 1832 | yes | PROPS ONLY: Raspberry Pi 5, monitor on stand, USB scanner in stand, webcam |
+| `stl/concept_rig_assembly_PLACEHOLDER.stl` | 2185 x 607.24 x 604.7 | 46110 | yes | concept rig, everything in position, mm, Z up (viewing only) |
+
+Previews (headless matplotlib):
+- `previews/concept_rig_iso.png`: shaded view from roughly the image's viewpoint (front-left, elevated).
+- `previews/concept_vs_render.png`: the concept image next to that render.
+- `previews/concept_rig_low_front.png`: low front-left view showing the enclosure under the deck, which the deck hides from the image's viewpoint.
+
+### What is modelled
+- **Bench:** light-wood deck on a silver aluminium square-tube frame with 4 legs, a top apron rail and a lower perimeter stretcher. Tubes are modelled solid. It is a **table with legs and no wheels, as drawn** (see the open question below).
+- **Slots S1 and S2:** each has the existing weighing stack (base spacer > **one TAL220 bar** > platform spacer > 12 mm plate > 4 green corner lips, plus the cable clip), from `build_assembly()`. The deck has a decorative recessed slat-groove pattern under each slot (3 mm deep, kept clear of the bar centreline) and a **20 mm through-hole** under each slot for the load-cell lead.
+- **LEDs:** one round bump per slot on the deck's front edge, in front of S1 and S2.
+- **Totes T01 (on S1) and T02 (on S2):** blue tapered stacking totes, 400 x 300 rim x 220 tall, 360 x 260 base (same base as the cradle estimate, so they sit in the corner lips), with a top rim lip and a handle cut-out in each end. Visual only.
+- **Electronics enclosure:** black open-top tray screwed under the deck, centred (the deck is its lid). It is 320 mm long so both 20 mm lead holes drop straight into it. It has standoffs for an ESP32-DevKitC and 2 HX711 boards (boards shown in the assembly) and **exactly one** side hole, a 12 mm USB exit in the **left** wall facing the Pi.
+- **Shelf unit:** to the right of the bench, aluminium tube frame, two wood tray tiers, 3 bays per tier split by dividers (top **A1 A2 A3**, bottom **B1 B2 B3**). Each bay has a low front lip with its label **engraved** (1.2 mm, 5x7 pixel font) and a 55 x 55 x 1.5 mm recessed QR-label plaque on the floor.
+- **Props (marked PROPS ONLY, not to spec):** Raspberry Pi 5 board, small monitor on a stand, handheld USB scanner in a stand and a webcam, on the floor plane left of the bench as drawn. Cables are omitted.
+
+### Deliberate deviations from the image
+1. **One TAL220 bar per slot** under its plate, not the image's single load-cell bar and slat/roller strips. The strips are only a decorative groove pattern.
+2. **Two LEDs** (one per slot, S1 and S2), not the image's single centred LED.
+3. **One USB serial cable** (ESP32 to Pi). The image labels two "USB serial" cables. The scanner plugs into the Pi as a USB keyboard, so the enclosure has only one exit.
+4. **Garbled image labels are not copied** (e.g. "E nc: Ad scannenr", "USB serrial"). Only the real names are used: S1, S2, T01, T02, A1 to B3.
+5. The enclosure is centred under the deck (as specified), so from the image's viewpoint the deck hides it. The image draws it near the front edge with its boards showing.
+
+### Open question for Rahul
+**The image is a table with legs and no wheels, but the spec says a hand-pushed cart.** It is modelled as drawn. Tell us which is right. If it is a cart, we add casters and the real cart dimensions.
+
+### PLACEHOLDER values to measure (`params.py`)
+| Parameter | Current guess | Note |
+|---|---|---|
+| `CONCEPT_DECK_L` | 1100 | bench deck length, image proportions; MEASURE |
+| `CONCEPT_DECK_W` | 600 | bench deck depth, image proportions; MEASURE |
+| `CONCEPT_DECK_T` | 19 | light-wood deck thickness; MEASURE |
+| `CONCEPT_DECK_TOP_Z` | 340 | deck top height above floor; the image draws a LOW bench (legs ~1.5x tote height); a real cart is likely taller; MEASURE |
+| `CONCEPT_TUBE` | 30 | aluminium square tube size (bench frame), modelled solid |
+| `CONCEPT_LEG_INSET` | 15 | leg outer face inset from the deck edge |
+| `CONCEPT_STRETCHER_Z` | 60 | height of the lower perimeter stretcher bottom above floor |
+| `CONCEPT_LED_D` | 12 | LED bump diameter on the deck front edge (one per slot) |
+| `CONCEPT_TOTE_RIM_L` | 400 | blue tote rim length (visual only) |
+| `CONCEPT_TOTE_RIM_W` | 300 | blue tote rim width (visual only) |
+| `CONCEPT_TOTE_H` | 220 | blue tote height (image); NB cradle estimate TOTE_H is 150 |
+| `CONCEPT_EBOX_L` | 320 | enclosure length (x); long enough that both 20 mm deck lead holes drop straight in |
+| `CONCEPT_EBOX_W` | 120 | enclosure depth (y) |
+| `CONCEPT_EBOX_H` | 75 | enclosure height (z) |
+| `CONCEPT_ESP32_BOARD` | 54.4 x 27.9 | ESP32-DevKitC footprint; DevKitC has no mounting holes, so standoffs are corner rests; MEASURE yours |
+| `CONCEPT_HX711_BOARD` | 34 x 21 | HX711 module footprint (generic green board); MEASURE yours |
+| `CONCEPT_SHELF_GAP` | 150 | gap between bench and shelf unit (image) |
+| `CONCEPT_SHELF_L` | 480 | shelf unit width (x) |
+| `CONCEPT_SHELF_D` | 300 | shelf unit depth (y) |
+| `CONCEPT_SHELF_H` | 400 | shelf unit post height |
+| `CONCEPT_SHELF_TUBE` | 25 | shelf aluminium tube size, modelled solid |
+| `CONCEPT_SHELF_TIER_Z` | 100 x 300 | top-of-board height of tier B (bottom) and tier A (top) |
+| `CONCEPT_SHELF_BOARD_T` | 15 | wood shelf thickness |
+| `CONCEPT_PROPS_X` | -800 | x of the desk-prop group, left of the bench, on the floor plane as drawn |
+
+The deck height (340 mm) follows the image, which draws a low bench. A real cart is probably taller, so measure it. The cradle's own tote estimate (`TOTE_H` = 150) differs from the concept tote (220). Measure the real tote and set both.

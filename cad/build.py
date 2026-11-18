@@ -319,6 +319,13 @@ def main():
     assembly = U(*all_meshes)
     parts["cradle_assembly_PLACEHOLDER.stl"] = (assembly, False, "viewing only: cradle on simplified cart deck")
 
+    # ---- concept rig (Nov 18): recreation of Rahul's concept image, see concept.py
+    import concept
+    c_parts, c_bodies, c_info = concept.build_concept(comps, rep)
+    for fn, (m, desc) in c_parts.items():
+        parts[fn] = (m, False, desc)
+    c_checks = concept.checks(c_bodies, c_info)
+
     results = []
     bed = np.array(p.BED)
     for fn, (m, printable, desc) in parts.items():
@@ -328,7 +335,8 @@ def main():
         fits = bool(np.all(np.sort(ext) <= np.sort(bed) + 1e-6)) if printable else None
         results.append(dict(file=fn, desc=desc, printable=printable, watertight=bool(chk.is_watertight),
                             winding_consistent=bool(chk.is_winding_consistent), volume_cm3=round(float(chk.volume) / 1000, 2),
-                            bbox_mm=[round(float(v), 2) for v in ext], fits_bed=fits, faces=len(chk.faces)))
+                            bbox_mm=[round(float(v), 2) for v in ext], fits_bed=fits, faces=len(chk.faces),
+                            degenerate_faces=int((chk.area_faces < 1e-9).sum())))
     inter, gaps = interference_checks(comps, geo)
 
     # ---- previews
@@ -364,10 +372,17 @@ def main():
                  f"flex gaps: bar-deck {gaps['bar_free_end_to_deck']:.1f} mm, bar-plate {gaps['bar_top_to_plate_underside']:.1f} mm")
     fig.tight_layout(); fig.savefig(os.path.join(PREV_DIR, "loadcell_stack_S1.png"), dpi=110); plt.close(fig)
 
-    n = len(parts); cols = 3; rows = math.ceil(n / cols)
+    concept.render(c_bodies, os.path.join(PREV_DIR, "concept_rig_iso.png"), plt,
+                   os.path.join(HERE, "reference", "concept_image_nov18.png"),
+                   os.path.join(PREV_DIR, "concept_vs_render.png"))
+    concept.render(c_bodies, os.path.join(PREV_DIR, "concept_rig_low_front.png"), plt, elev=4, azim=-115,
+                   sub="low front-left view: black enclosure centred under the deck (USB exit on its left wall), lower stretcher, no wheels")
+
+    sheet = {k: v for k, v in parts.items() if not k.startswith("concept_")}
+    n = len(sheet); cols = 3; rows = math.ceil(n / cols)
     fig = plt.figure(figsize=(6 * cols, 5 * rows))
     pal = ["#e07020", "#f0a040", "#e07020", "#f0a040", "#2e7d32", "#222222", "#555555", "#e8cfa0", "#1e50c8"]
-    for i, (fn, (m, printable, desc)) in enumerate(parts.items()):
+    for i, (fn, (m, printable, desc)) in enumerate(sheet.items()):
         ax = fig.add_subplot(rows, cols, i + 1, projection="3d")
         draw(ax, m, pal[i % len(pal)]); frame(ax, [m], *((75, -90) if "electronics_box" in fn else (30, -55)))
         r = results[i]
@@ -377,7 +392,9 @@ def main():
 
     manifest = dict(loadcell_model=p.LOADCELL_MODEL, parts=results, geometry=geo, gaps_mm=gaps,
                     interference_mm3={k: round(v, 3) for k, v in inter}, slots=rep,
-                    estimates=[k for k, v in p.PARAMS.items() if v["status"] == "ESTIMATE"])
+                    estimates=[k for k, v in p.PARAMS.items() if v["status"] == "ESTIMATE"],
+                    concept_rig=dict(source="Rahul's concept IMAGE (render, not a photo), cad/reference/concept_image_nov18.png",
+                                     units="mm, Z up, floor z=0", **c_info, interference_mm3=c_checks))
     with open(os.path.join(STL_DIR, "manifest.json"), "w") as f: json.dump(manifest, f, indent=2)
 
     print(f"{'file':62s} {'bbox mm':>26s}  watertight  bed")
@@ -386,7 +403,11 @@ def main():
         print(f"{r['file']:62s} {bb:>26s}  {str(r['watertight']):10s}  {r['fits_bed']}")
     print("gaps:", json.dumps(gaps)); print("interference (mm^3):", dict(inter))
     bad = [r["file"] for r in results if not r["watertight"] or r["fits_bed"] is False]
+    bad += [r["file"] + " (degenerate faces)" for r in results if r["printable"] and r["degenerate_faces"]]
     bad += [k for k, v in inter if v > 1e-3]
+    bad += [f"concept: {k}" for k, v in c_checks.items() if v > 1e-3]
+    if not (1000 <= c_info["bench_length_mm"] <= 1200): bad.append(f"concept bench length {c_info['bench_length_mm']} mm")
+    print("concept:", json.dumps({k: v for k, v in c_info.items() if k != "plaques"}), "interference:", c_checks)
     if bad: print("FAIL:", bad); sys.exit(1)
     print("OK")
 

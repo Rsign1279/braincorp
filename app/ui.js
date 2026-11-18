@@ -1,6 +1,17 @@
 import { createWedgeParser, isTextEntryTarget } from "./lib/wedge.mjs";
 import { WEBCAM_UNSUPPORTED } from "./lib/scan-input.mjs";
 import {
+  selectWebcamDecoder,
+  cameraAvailable,
+  drawVideoToImageData,
+  decodeJsQRFromImageData,
+  detectBarcodeFromVideo,
+  ingestWebcamPayload,
+  createFrameScheduler,
+  DECODE_INTERVAL_MS,
+  DECODE_MAX_WIDTH,
+} from "./lib/webcam-decode.mjs";
+import {
   createCartSerialClient,
   webSerialAvailable,
   SERIAL_UNSUPPORTED,
@@ -392,24 +403,36 @@ document.addEventListener("keydown", async (ev) => {
   }
 });
 
-const webcam = { stream: null, timer: null, detector: null };
-
-function webcamSupported() {
-  return typeof window.BarcodeDetector === "function" && Boolean(navigator.mediaDevices?.getUserMedia);
-}
+const webcam = { stream: null, loop: null, kind: null, detector: null, canvas: null, jsQR: null };
 
 function setWebcamStatus(text) {
   const el = $("#webcam-status");
   if (el) el.textContent = text ?? "";
 }
 
+function setDecoderLabel(kind) {
+  const el = $("#webcam-decoder");
+  if (el) el.textContent = kind ? `Decoder: ${kind}` : "Decoder: —";
+}
+
+async function refreshDecoderLabel() {
+  const sel = await selectWebcamDecoder();
+  setDecoderLabel(sel.kind);
+  return sel;
+}
+
 async function startWebcam() {
-  if (!webcamSupported()) {
+  const sel = await refreshDecoderLabel();
+  if (!cameraAvailable() || !sel.kind) {
     setWebcamStatus(WEBCAM_UNSUPPORTED);
     return;
   }
   try {
-    webcam.detector = new BarcodeDetector({ formats: ["qr_code"] });
+    webcam.kind = sel.kind;
+    webcam.jsQR = sel.jsQR;
+    webcam.detector = sel.kind === "BarcodeDetector"
+      ? new sel.BarcodeDetector({ formats: ["qr_code"] })
+      : null;
     webcam.stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: { ideal: "environment" } },
       audio: false,
@@ -419,36 +442,39 @@ async function startWebcam() {
     video.classList.remove("hidden");
     $("#webcam-start")?.classList.add("hidden");
     $("#webcam-stop")?.classList.remove("hidden");
-    setWebcamStatus("Webcam on — point at a StockTrace QR");
-    const tick = async () => {
+    setWebcamStatus(`Webcam on — decoder: ${sel.kind}. Point at a StockTrace QR. USB scanner stays primary.`);
+    if (!webcam.canvas) webcam.canvas = document.createElement("canvas");
+    const loop = createFrameScheduler({ intervalMs: DECODE_INTERVAL_MS, video });
+    webcam.loop = loop;
+    loop.start(async () => {
       if (!webcam.stream) return;
+      if (video.readyState < 2) return;
       try {
-        if (video.readyState >= 2) {
-          const codes = await webcam.detector.detect(video);
-          for (const c of codes) {
-            const raw = String(c.rawValue ?? "").trim();
-            if (raw) {
-              await postScan(raw, "webcam");
-              await refresh();
-              break;
-            }
-          }
+        let raw = "";
+        if (webcam.kind === "BarcodeDetector" && webcam.detector) {
+          raw = await detectBarcodeFromVideo(webcam.detector, video);
+        } else if (webcam.kind === "jsQR" && webcam.jsQR) {
+          const imageData = drawVideoToImageData(video, { maxWidth: DECODE_MAX_WIDTH, canvas: webcam.canvas });
+          raw = decodeJsQRFromImageData(webcam.jsQR, imageData);
+        }
+        if (raw) {
+          await ingestWebcamPayload((payload, source) => postScan(payload, source), raw);
+          await refresh();
         }
       } catch {
         /* blank or unsupported frame */
       }
-      webcam.timer = setTimeout(tick, 200);
-    };
-    tick();
+    });
   } catch {
     setWebcamStatus("Could not start the webcam. Check the browser camera permission, or use the USB scanner.");
   }
 }
 
 function stopWebcam() {
-  if (webcam.timer) clearTimeout(webcam.timer);
-  webcam.timer = null;
+  webcam.loop?.stop();
+  webcam.loop = null;
   webcam.detector = null;
+  webcam.jsQR = null;
   webcam.stream?.getTracks().forEach((t) => t.stop());
   webcam.stream = null;
   const video = $("#webcam-video");
@@ -458,11 +484,14 @@ function stopWebcam() {
   }
   $("#webcam-start")?.classList.remove("hidden");
   $("#webcam-stop")?.classList.add("hidden");
-  setWebcamStatus(webcamSupported() ? "" : WEBCAM_UNSUPPORTED);
+  setWebcamStatus(cameraAvailable() && webcam.kind ? "" : (cameraAvailable() ? "" : WEBCAM_UNSUPPORTED));
+  refreshDecoderLabel();
 }
 
 function initLiveQr() {
-  if (!webcamSupported()) setWebcamStatus(WEBCAM_UNSUPPORTED);
+  refreshDecoderLabel().then((sel) => {
+    if (!cameraAvailable() || !sel.kind) setWebcamStatus(WEBCAM_UNSUPPORTED);
+  });
   $("#webcam-start")?.addEventListener("click", startWebcam);
   $("#webcam-stop")?.addEventListener("click", stopWebcam);
 }

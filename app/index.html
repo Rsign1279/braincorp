@@ -33,7 +33,7 @@
     <section id="live-qr" class="live-qr" aria-label="Live QR input">
       <div class="live-qr-copy">
         <h2>Live QR <span class="tag">USB scanner or webcam</span></h2>
-        <p class="muted">USB keyboard-wedge: leave no text field focused, then scan (fast keystrokes ending in Enter). Webcam uses the browser BarcodeDetector API when available — no QR library is bundled. Shortcut chips stay <span class="tag sim">SIMULATED</span>.</p>
+        <p class="muted">USB keyboard-wedge is the primary QR input: leave no text field focused, then scan (fast keystrokes ending in Enter). Webcam uses BarcodeDetector when it supports qr_code; otherwise the vendored jsQR decoder (Apache-2.0) — needed on Chromium for Linux / Raspberry Pi 5, which has no BarcodeDetector. Shortcut chips stay <span class="tag sim">SIMULATED</span>.</p>
       </div>
       <div class="row" style="margin-bottom:8px">
         <button type="button" class="btn" id="cart-connect">Connect cart (USB)</button>
@@ -44,6 +44,7 @@
         <button type="button" class="btn" id="webcam-start">Start webcam</button>
         <button type="button" class="btn ghost hidden" id="webcam-stop">Stop webcam</button>
         <span class="muted" id="webcam-status" role="status"></span>
+        <span class="tag" id="webcam-decoder">Decoder: —</span>
       </div>
       <video id="webcam-video" class="webcam hidden" autoplay muted playsinline></video>
     </section>
@@ -57,6 +58,7 @@
       <span>LocateAnything, if shown, is recorded — research evaluation, not part of the product.</span>
     </footer>
   </div>
+  <script src="/app/vendor/jsQR.js"></script>
   <script src="/app/ui.js" type="module"></script>
 </body>
 </html>

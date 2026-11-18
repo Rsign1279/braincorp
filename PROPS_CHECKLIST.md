@@ -33,10 +33,10 @@ Matches SPEC.md v0.1 section 2 (QR IDs) and section 6 (milestone 1). Budget is $
 - [ ] Shelf lights A1 to B3, one LED per bay, mounted next to its bay QR label. These are a guide only: the bay QR scan and the fresh shelf check are the proof, never a lit shelf. Add them only if the parts are in hand by Nov 22.
 - [ ] Laptop and a USB webcam on a stand.
 - [ ] Demo computer: Raspberry Pi 5 running Linux with Chromium (confirmed by Rahul via Alfred, Nov 17).
-- [ ] USB QR scanner as the main scan input. Chromium on Linux has no built-in QR detection, so webcam scanning relies on the jsQR fallback (Forge) and stays a backup. Alfred is checking whether Rahul has a scanner.
+- [ ] USB QR scanner: required on the Pi (SPEC `40a23af`), because Chromium on Linux has no built-in QR detection. Webcam scanning works only if Rahul approves adding jsQR (pending). Alfred is checking whether Rahul has a scanner.
 - [ ] Chromium on the Pi opens the localhost page (Web Serial does not work in Firefox or Safari; SPEC `a6d9db9`). Before each run, click Connect and pick the ESP32's port (usually `/dev/ttyUSB0`). If no port is connected, the app stays on simulated hardware and labels it SIMULATED.
 - [ ] Short USB data cable from the ESP32 to the laptop, plus a spare. Some cables carry power only.
-- [ ] CP210x driver: built into Linux, nothing to install. Plug in the DevKitC and check the port shows up before the venue. If Chromium can't open it, the Pi user may need to be in the `dialout` group (Pulse to confirm), then log out and back in.
+- [ ] CP210x driver: built into Linux, nothing to install. Plug in the DevKitC and check the port shows up before the venue. Run `groups` on the Pi and look for `dialout` (the port is `root:dialout`). If it's missing, run `sudo usermod -aG dialout $USER`, then log out and back in. If the Pi runs Ubuntu with snap Chromium, also run `sudo snap connect chromium:raw-usb`.
 - [ ] USB QR scanner set to send Enter after each code. While scanning, click on the page background, not a text box, or the scan types into the box instead.
 - [ ] Webcam scanning (backup): allow camera access in Chromium ahead of time, so the permission prompt doesn't come up mid-demo.
 - [ ] The ESP32 powered from the laptop's USB cable, with strain relief on the load-cell wires.

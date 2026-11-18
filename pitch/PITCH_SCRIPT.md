@@ -130,7 +130,7 @@ We are asking for feedback, not a partnership and not funding. Budget is zero do
 ## Open items
 
 - Exact pitch date still TBD (`STATUS.md`, `qa/TEST_PLAN.md`).
-- Demo computer is a Raspberry Pi 5 with Chromium (Linux). Webcam QR needs the jsQR fallback; USB scanner availability still being confirmed.
+- Demo computer is a Raspberry Pi 5 with Chromium (Linux). USB scanner is required there; webcam QR via jsQR is pending Rahul's yes, and whether he has a scanner is still being confirmed.
 - Real USB scanner, webcam `BarcodeDetector`, ESP32, and load-cell trials have not been scored (`qa/run5/REPORT.md`, "Not tested").
 - Independent observer shelf record is still NA in the QA reports.
 - Cable-drop rules pass QA runs 7 and 8 with a mocked port (`qa/run7/REPORT.md`, `qa/run8/REPORT.md`; R6-4 closed on `2a643db`). R8-1 closed on `4ef2c3b` (QA run 9, `af4bc5d`); the laptop-only build is confirmed. Still open: a real ESP32 unplug with live `hello` and load-cell zero.

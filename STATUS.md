@@ -6,7 +6,7 @@ Updated by Alfred. Pitch ~Dec 1, 2026. Full rehearsal Nov 28. Freeze Nov 29. Bud
 
 **Since M1:** live QR input (`d4dc8c8`), Web Serial cart link (`0d326e7`), cable-drop rules frozen at SPEC `c56370a` and QA-passed in run 7 (`4b2c6a2`, on `5eb062d`). Run 9 (`af4bc5d`, on `4ef2c3b`) PASS with no open software findings; laptop-only build confirmed. Pitch script draft `pitch/PITCH_SCRIPT.md` (Signal). The physical trials still need hardware.
 
-**Nov 18:** CAD redone from Rahul's concept image (`b95b0f7`, table with legs as drawn, one TAL220 per slot, 2 LEDs, one USB exit). Sentinel CAD check PASS (`ba531b9`): 18 STLs rebuild byte-identical, all watertight, no overlaps. Forge: no app changes needed. Sizes stay PLACEHOLDER.
+**Nov 18:** CAD redone from Rahul's concept image (`b95b0f7`, table with legs as drawn, one TAL220 per slot, 2 LEDs, one USB exit). Sentinel CAD check PASS (`ba531b9`): 18 STLs rebuild byte-identical, all watertight, no overlaps. Forge: no app changes needed. Sizes stay PLACEHOLDER. Tote labels `0197a8a` (QA PASS `755d80f`). Trial sheets `e9ba825`. Pitch script citations fixed `78af98e`. All non-hardware work done; rest blocked on hardware + Rahul's answers.
 
 | Owner | Role | Working on now | Done (proof) |
 | --- | --- | --- | --- |

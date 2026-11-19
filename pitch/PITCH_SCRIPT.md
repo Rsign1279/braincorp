@@ -1,7 +1,7 @@
 # StockTrace — Brain Corp IGNITE pitch script
 
 **Event:** Brain Corp IGNITE (Walmart retail robotics brief)  
-**Pitch window:** about Tuesday, Dec 1, 2026 (exact date TBD)  
+**Pitch date:** Friday, Dec 4, 2026 (confirmed by Rahul, Nov 19)  
 **Rehearsal / freeze:** Saturday, Nov 28 / Sunday, Nov 29, America/Chicago  
 **Author:** Signal (SEO & AEO Desk). First draft: Tuesday, Nov 17, 2026.  
 **Spec of record:** `SPEC.md` v0.1, including the disconnect rules at `c56370a`.  
@@ -132,7 +132,6 @@ We are asking for feedback, not a partnership and not funding. Budget is zero do
 
 ## Open items
 
-- Exact pitch date still TBD (`STATUS.md`, `qa/TEST_PLAN.md`).
 - Demo computer is a Raspberry Pi 5 with Chromium (Linux). USB scanner is required there; webcam QR via jsQR is pending Rahul's yes, and whether he has a scanner is still being confirmed.
 - Real USB scanner, webcam `BarcodeDetector`, ESP32, and load-cell trials have not been scored (`qa/run5/REPORT.md`, "Not tested").
 - Independent observer shelf record is still NA in the QA reports. The blank sheet now exists (`qa/OBSERVER_RECORD.md`, `e9ba825`) and gets filled in at the Nov 27 trials; until then the script says "still ahead".
@@ -141,4 +140,4 @@ We are asking for feedback, not a partnership and not funding. Budget is zero do
 - CAD: Scout's concept rig STL (`b95b0f7`, QA pass `ba531b9`) is modeled as a table with legs, as in the concept image, and every size is a placeholder. Show it only as "concept render". Whether the real build is a table or a cart is Rahul's call; once he answers, "cart" wording in this script changes to match.
 - Repo: private GitHub repo [Rsign1279/braincorp](https://github.com/Rsign1279/braincorp), live Nov 19. Not for public sharing until the pitch claims are approved.
 - Endcap-move time cost: still no public figure for associate time lost when a sales-floor endcap moves, and the script says so out loud. Slide 1 now adds the closest sourced fact instead: 16% of requested items misplaced, not out of stock, at one large retailer (Raman, DeHoratius & Ton, *California Management Review*, 2001).
-- Whether to keep the name StockTrace (`SPEC.md` §8).
+- Name: Rahul confirmed Nov 19 that we keep StockTrace (`SPEC.md` §8 can close).

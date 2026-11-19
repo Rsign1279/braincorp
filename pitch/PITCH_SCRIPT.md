@@ -137,6 +137,7 @@ We are asking for feedback, not a partnership and not funding. Budget is zero do
 - Independent observer shelf record is still NA in the QA reports.
 - Cable-drop rules pass QA runs 7 and 8 with a mocked port (`qa/run7/REPORT.md`, `qa/run8/REPORT.md`; R6-4 closed on `2a643db`). R8-1 closed on `4ef2c3b` (QA run 9, `af4bc5d`); the laptop-only build is confirmed. Still open: a real ESP32 unplug with live `hello` and load-cell zero.
 - Cart deck and tote measurements, and which parts are in hand or borrowable, are still waiting on the team (`STATUS.md`).
+- CAD: Scout's concept rig STL (`b95b0f7`, QA pass `ba531b9`) is modeled as a table with legs, as in the concept image, and every size is a placeholder. Show it only as "concept render". Whether the real build is a table or a cart is Rahul's call; once he answers, "cart" wording in this script changes to match.
 - Private GitHub repo `stocktrace` is not set up yet. This file is not pushed.
 - [NEEDS SOURCE]: no public figure found for associate time lost specifically when a sales-floor endcap or feature moves. The cited numbers are 2021 back-room search (Fast Company / Walmart) and 2020 first-time pick rate (Walmart Corporate).
 - Whether to keep the name StockTrace (`SPEC.md` §8).

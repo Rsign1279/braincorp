@@ -29,6 +29,8 @@ Matches SPEC.md v0.1 section 2 (QR IDs) and section 6 (milestone 1). Budget is $
 - [ ] Wrong bay: the A2 label stays where it is after the endcap moves.
 
 ## Cart (confirm with Scout and Pulse)
+- Note: the CAD concept rig (`b95b0f7`) is a table with legs; table or cart is waiting on Rahul, so items below say "cart" until then. Sizes are placeholders until the real tote and deck heights are measured.
+- [ ] Stick the printed T01 and T02 labels on the side of each tote, facing the audience, as in the concept image (the CAD totes have no marking).
 - [ ] Cradle slots S1 and S2 labeled on the cart, each with its own LED (required).
 - [ ] Shelf lights A1 to B3, one LED per bay, mounted next to its bay QR label. These are a guide only: the bay QR scan and the fresh shelf check are the proof, never a lit shelf. Add them only if the parts are in hand by Nov 22.
 - [ ] Laptop and a USB webcam on a stand.

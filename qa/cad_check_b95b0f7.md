@@ -32,3 +32,6 @@
 ## Not checked
 - Real dimensions. All concept sizes are PLACEHOLDER guesses from a render.
 - Printing. Concept parts are viewing only.
+
+## Re-check at `0197a8a` (Wed Nov 18, 9:50 PM CT)
+Minor note CLOSED. Raised "T01" on the left tote and "T02" on the right tote, readable and not mirrored in `concept_rig_iso.png`. Clean `./cad/build.sh` exits 0 and leaves the tree unchanged. All concept STLs watertight, 0 degenerate faces. No overlap between the 8 part files (sum of volumes = union, 32997.4 cm3). Totes still sit on the plates at z 384.7 inside the lips.

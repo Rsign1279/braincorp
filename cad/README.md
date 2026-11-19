@@ -6,16 +6,53 @@ Owner: Scout (Startup Architect). This is a parametric model. Every dimension is
 - **ESTIMATE**: guessed from the concept photo. The team must measure it and replace it.
 - **DESIGN**: our own choice. Change it freely.
 
-The reference photo is treated as a **concept render** and was used only for rough proportions.
+The reference photo is treated as a **concept render** and was used only for rough proportions. The Nov 18 concept image (`reference/concept_image_nov18.png`) is a **render, not a photo**, so every size read off it is a guess: those values are `CONCEPT_*` in `params.py`, tagged ESTIMATE with notes starting **PLACEHOLDER**, and every concept STL carries `_PLACEHOLDER` in its name. **Viewing only, nothing here is printed** until the team's measurements go into `params.py`.
+
+All `CONCEPT_*` sizes are PLACEHOLDER pending Rahul's measurements:
+
+- **Table or cart.** The image is a table with legs and no wheels, but the spec says a hand-pushed cart. It is modelled as drawn. Tell us which is right. If it is a cart, we add casters and the real cart dimensions.
+- **Tote height.** The cradle's own tote estimate (`TOTE_H` = 150) differs from the concept tote (220). Measure the real tote and set both.
+- **Deck height.** The deck height (340 mm) follows the image, which draws a low bench. A real cart is probably taller, so measure it.
+- **Load-cell label.** Check the label on the cell you have and use the matching spacers. The default is SparkFun SEN-13329, TAL220 (10 kg). SparkFun's TAL220B (SEN-14729) is the 5 kg version.
+
+## Preview
+
+Previews (headless matplotlib). The concept image is also at [`reference/concept_image_nov18.png`](reference/concept_image_nov18.png).
+
+**Concept vs render** — the concept image next to that render:
+
+![The concept image next to the CAD render](previews/concept_vs_render.png)
+
+**Isometric** — shaded view from roughly the image's viewpoint (front-left, elevated):
+
+![Concept rig, isometric, front-left elevated](previews/concept_rig_iso.png)
+
+**Low front** — low front-left view showing the enclosure under the deck, which the deck hides from the image's viewpoint:
+
+![Concept rig, low front-left, enclosure under the deck](previews/concept_rig_low_front.png)
+
+Cradle assembly, S1 load-cell stack, and parts sheet:
+
+| Cradle assembly | S1 load-cell stack |
+|---|---|
+| ![Cradle assembly](previews/cradle_assembly.png) | ![S1 load-cell stack](previews/loadcell_stack_S1.png) |
+
+![Parts sheet](previews/parts_sheet.png)
 
 ## Filenames: PLACEHOLDER rule
+
 If an STL's size depends on any ESTIMATE value, its filename contains `PLACEHOLDER` and its key size, for example `platform_plate_S1_PLACEHOLDER_394x294x12mm.stl`. Files without `PLACEHOLDER` (the load-cell spacers and the corner lip) depend only on VERIFIED load-cell dimensions and DESIGN choices, so they are final and safe to print now. When the team's measurements go into `params.py`, rebuild. The old PLACEHOLDER files are deleted and new ones are written with the new sizes in their names.
 
-## Regenerate (one command)
+## How to rebuild
+
+Regenerate (one command):
+
 ```bash
 ./cad/build.sh
 ```
+
 On the first run this creates `cad/.venv` and installs `trimesh`, `manifold3d`, `numpy`, `scipy` and `matplotlib`. It costs $0 and needs no account. The script then:
+
 - rewrites every STL in `cad/stl/` (binary STL, units in mm) and `cad/stl/manifest.json`
 - redraws the PNGs in `cad/previews/`
 - checks that every STL is watertight
@@ -26,7 +63,10 @@ On the first run this creates `cad/.venv` and installs `trimesh`, `manifold3d`, 
 
 It exits with an error if any check fails.
 
+Built by `concept.py`, called from `build.py`, so `./cad/build.sh` regenerates the concept rig together with the cradle parts (which are unchanged).
+
 ## Layout
+
 - The cart is hand-pushed. Slot **S1** is on the left and **S2** on the right when viewed from the aisle side. Each slot has its own platform plate on its own straight-bar load cell, and its own LED on the deck's front rail.
 - An ESP32 and 2 HX711 boards sit in a project box hung under the deck on two straps. The ESP32 connects to the laptop by USB only. There is no Wi-Fi.
 - Each slot's load-cell stack, from bottom to top: deck, then the **base spacer** (screwed to the deck and bolted to the cable end of the bar), then the TAL220 bar, then the **platform spacer** (bolted to the force end of the bar and screwed under the plate), then the plywood plate, then 4 corner lips.
@@ -41,6 +81,7 @@ It exits with an error if any check fails.
 - The cable (fixed) end of each bar points toward the cart's centre. Each lead goes through a strain-relief clip and then down a 20 mm hole drilled in the deck to the e-box.
 
 ## Load cell: verified figures
+
 The default is **SparkFun SEN-13329, "Load Cell - 10kg, Straight Bar (TAL220)"**. **Important:** SparkFun's **TAL220B (SEN-14729) is the 5 kg version.** It is a shorter 55 mm bar with a single M5 hole at each end. Spacers for it are also generated (`*_TAL220B.stl`). Check the label on the cell you have and use the matching spacers. To make the TAL220B the default, set `LOADCELL_MODEL = "TAL220B"`.
 
 | Parameter | Value | Source |
@@ -62,20 +103,33 @@ The default is **SparkFun SEN-13329, "Load Cell - 10kg, Straight Bar (TAL220)"**
 | `TAL220B_CABLE_END_THREAD` | M5 | https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf (2xM5) |
 | `TAL220B_CABLE_LEN` | 200 | https://www.sparkfun.com/load-cell-5kg-straight-bar-tal220b.html (200 mm wire) |
 
-## STL files (current build)
-| File | Bounding box (mm) | Watertight | Fits 220x220x250 bed | Notes |
-|---|---|---|---|---|
-| `stl/loadcell_base_spacer.stl` | 25.0 x 50.0 x 12.0 | yes | yes | TAL220 base spacer, cable end, M5 bolts |
-| `stl/loadcell_platform_spacer.stl` | 25.0 x 50.0 x 12.0 | yes | yes | TAL220 platform spacer, free end, M4 bolts |
-| `stl/loadcell_base_spacer_TAL220B.stl` | 22.0 x 50.0 x 12.0 | yes | yes | TAL220B base spacer, cable end, M5 bolts |
-| `stl/loadcell_platform_spacer_TAL220B.stl` | 22.0 x 50.0 x 12.0 | yes | yes | TAL220B platform spacer, free end, M5 bolts |
-| `stl/tote_corner_lip.stl` | 45.0 x 45.0 x 20.0 | yes | yes | anti-slide corner lip, 4 per platform |
-| `stl/cable_strain_relief_clip_PLACEHOLDER_cable5mm.stl` | 30.0 x 12.0 x 7.0 | yes | yes | cable clip (print-ready, flat top down) |
-| `stl/electronics_box_mount_PLACEHOLDER_box200x120x75mm.stl` | 173.0 x 84.0 x 25.0 | yes | yes | hanger strap for project box, 2 per box (print-ready, on its side) |
-| `stl/platform_plate_S1_PLACEHOLDER_394x294x12mm.stl` | 394.0 x 294.0 x 12.0 | yes | n/a | CUT FROM 12 mm PLYWOOD, NOT PRINTED (holes = pilot marks) |
-| `stl/cradle_assembly_PLACEHOLDER.stl` | 1000.0 x 556.0 x 297.7 | yes | n/a | viewing only: cradle on simplified cart deck |
+## Parts
 
-## Parts list (whole cradle, 2 slots)
+Sizes, triangle counts, and printable/concept flags below are taken from `stl/manifest.json` (`faces` is the triangle count). Units are mm.
+
+| File | Size (mm) | Triangles | Kind | Watertight | Fits 220x220x250 bed | Notes |
+|---|---|---|---|---|---|---|
+| `stl/loadcell_base_spacer.stl` | 25.0 x 50.0 x 12.0 | 3064 | printable | yes | yes | TAL220 base spacer, cable end, M5 bolts |
+| `stl/loadcell_platform_spacer.stl` | 25.0 x 50.0 x 12.0 | 3060 | printable | yes | yes | TAL220 platform spacer, free end, M4 bolts |
+| `stl/loadcell_base_spacer_TAL220B.stl` | 22.0 x 50.0 x 12.0 | 2544 | printable | yes | yes | TAL220B base spacer, cable end, M5 bolts |
+| `stl/loadcell_platform_spacer_TAL220B.stl` | 22.0 x 50.0 x 12.0 | 2544 | printable | yes | yes | TAL220B platform spacer, free end, M5 bolts |
+| `stl/tote_corner_lip.stl` | 45.0 x 45.0 x 20.0 | 1098 | printable | yes | yes | anti-slide corner lip, 4 per platform |
+| `stl/cable_strain_relief_clip_PLACEHOLDER_cable5mm.stl` | 30.0 x 12.0 x 7.0 | 1168 | printable | yes | yes | cable clip (print-ready, flat top down) |
+| `stl/electronics_box_mount_PLACEHOLDER_box200x120x75mm.stl` | 173.0 x 84.0 x 25.0 | 606 | printable | yes | yes | hanger strap for project box, 2 per box (print-ready, on its side) |
+| `stl/platform_plate_S1_PLACEHOLDER_394x294x12mm.stl` | 394.0 x 294.0 x 12.0 | 3132 | cut, not printed | yes | n/a | CUT FROM 12 mm PLYWOOD, NOT PRINTED (holes = pilot marks) |
+| `stl/cradle_assembly_PLACEHOLDER.stl` | 1000.0 x 555.99 x 297.7 | 31844 | viewing only | yes | n/a | viewing only: cradle on simplified cart deck |
+| `stl/concept_bench_frame_PLACEHOLDER.stl` | 1070.0 x 570.0 x 321.0 | 218 | concept (viewing only) | yes | n/a | bench: aluminium square-tube frame, 4 legs, top apron, lower stretcher, NO wheels (as drawn) |
+| `stl/concept_deck_PLACEHOLDER.stl` | 1100.0 x 607.24 x 19.0 | 3216 | concept (viewing only) | yes | n/a | light-wood deck: decorative slat grooves, 2x 20 mm lead holes, 2 LED bumps on front edge |
+| `stl/concept_weigh_stacks_PLACEHOLDER.stl` | 828.0 x 294.0 x 64.7 | 29548 | concept (viewing only) | yes | n/a | S1+S2: base spacer, ONE TAL220 bar, platform spacer, plate, 4 corner lips, cable clip (each slot) |
+| `stl/concept_tote_T01_PLACEHOLDER.stl` | 412.0 x 312.0 x 220.0 | 718 | concept (viewing only) | yes | n/a | blue stacking tote T01 on S1, raised T01 on the front face (visual only) |
+| `stl/concept_tote_T02_PLACEHOLDER.stl` | 412.0 x 312.0 x 220.0 | 746 | concept (viewing only) | yes | n/a | blue stacking tote T02 on S2, raised T02 on the front face (visual only) |
+| `stl/concept_electronics_enclosure_PLACEHOLDER.stl` | 320.0 x 152.0 x 75.0 | 7560 | concept (viewing only) | yes | n/a | black open-top enclosure under deck, standoffs for ESP32-DevKitC + 2x HX711, ONE USB exit (left) |
+| `stl/concept_shelf_unit_PLACEHOLDER.stl` | 480.0 x 300.0 x 400.0 | 2426 | concept (viewing only) | yes | n/a | 2-tier shelf: tube frame, wood trays, bays A1-A3 / B1-B3, QR plaques, engraved labels |
+| `stl/concept_props_PLACEHOLDER.stl` | 420.0 x 325.0 x 270.0 | 1832 | concept (viewing only) | yes | n/a | PROPS ONLY: Raspberry Pi 5, monitor on stand, USB scanner in stand, webcam |
+| `stl/concept_rig_assembly_PLACEHOLDER.stl` | 2185.0 x 607.24 x 604.7 | 46366 | concept (viewing only) | yes | n/a | concept rig, everything in position, mm, Z up (viewing only) |
+
+### Parts list (whole cradle, 2 slots)
+
 | Part | Qty | Make |
 |---|---|---|
 | `loadcell_base_spacer.stl` | 2 | print |
@@ -91,7 +145,8 @@ The default is **SparkFun SEN-13329, "Load Cell - 10kg, Straight Bar (TAL220)"**
 | Slot LED with bezel (about 12 mm) | 2 | buy or borrow |
 | `cradle_assembly_PLACEHOLDER.stl` | n/a | for viewing only, don't print |
 
-## Hardware (bolts sized to the VERIFIED load-cell threads)
+### Hardware (bolts sized to the VERIFIED load-cell threads)
+
 | Item | Qty (2 slots) | Where |
 |---|---|---|
 | M5 x 10 socket head cap screw (ISO 4762) | 4 | base spacer to the cable end of the TAL220 (threaded M5). Head sits in a 9.5 x 5.5 mm counterbore. About 5.5 mm of thread engages, and the bolt doesn't come out the top of the bar. |
@@ -104,13 +159,15 @@ The default is **SparkFun SEN-13329, "Load Cell - 10kg, Straight Bar (TAL220)"**
 
 Bolt length is the length that suits the default 12 mm spacer. If you change `SPACER_BODY_H` or the counterbore depths, recheck the bolt lengths.
 
-## Print settings (suggested)
+### Print settings (suggested)
+
 - PETG (better, less creep under steady load) or PLA. Use a 0.4 mm nozzle and 0.2 mm layers.
 - **Spacers:** 4 walls, 40% infill (gyroid or grid), 5 top and bottom layers. Print flat with the channel facing up. No supports needed.
 - **Corner lips, clips and straps:** 3 to 4 walls, 40% infill. The clip STL is already oriented with its flat top on the bed. Print the strap on its side as exported, so the layers run along the strap and it is strong in bending.
 - Check that an M4 and an M5 bolt pass through the printed holes. If they're tight, drill out to 4.5 and 5.5 mm.
 
 ## ESTIMATE values the team must measure (then run `./cad/build.sh`)
+
 | Parameter | Current guess | What to measure |
 |---|---|---|
 | `DECK_L` | 1000 | cart top deck length (photo); MEASURE |
@@ -135,6 +192,7 @@ Bolt length is the length that suits the default 12 mm spacer. If you change `SP
 Also check that the loaded tote stays under 8 kg (80% of the 10 kg cell). The build refuses to run if `TOTE_MASS_LOADED_G` is over that.
 
 ## Known limits and notes
+
 - Each platform rests on a single straight-bar cell. The TAL220 is a parallel-beam cell, so it tolerates some off-centre load, but the corner lips keep the tote centred for repeatable readings. Calibrate with the tote sitting in the lips.
 - There are no hard overload stops in v0.1. The plate sits 10 mm above the bar and about 33 mm above the deck. Don't lean on the platforms.
 - The powered cart is a **concept only** and is not modelled here. It goes in the slides, per the spec.
@@ -143,25 +201,8 @@ Also check that the loaded tote stays under 8 kg (80% of the 10 kg cell). The bu
 
 Recreates Rahul's Nov 18 **concept image** (`reference/concept_image_nov18.png`). It is a **render, not a photo**, so every size read off it is a guess: those values are `CONCEPT_*` in `params.py`, tagged ESTIMATE with notes starting **PLACEHOLDER**, and every concept STL carries `_PLACEHOLDER` in its name. Built by `concept.py`, called from `build.py`, so `./cad/build.sh` regenerates it together with the cradle parts above (which are unchanged). Units are mm, Z up, floor at z = 0, S1 on the left and S2 on the right seen from the aisle (front = -y). **Viewing only, nothing here is printed.**
 
-### Files
-| File | Size (mm) | Triangles | Watertight | Contents |
-|---|---|---|---|---|
-| `stl/concept_bench_frame_PLACEHOLDER.stl` | 1070 x 570 x 321 | 218 | yes | bench: aluminium square-tube frame, 4 legs, top apron, lower stretcher, NO wheels (as drawn) |
-| `stl/concept_deck_PLACEHOLDER.stl` | 1100 x 607.24 x 19 | 3216 | yes | light-wood deck: decorative slat grooves, 2x 20 mm lead holes, 2 LED bumps on front edge |
-| `stl/concept_weigh_stacks_PLACEHOLDER.stl` | 828 x 294 x 64.7 | 29548 | yes | S1+S2: base spacer, ONE TAL220 bar, platform spacer, plate, 4 corner lips, cable clip (each slot) |
-| `stl/concept_tote_T01_PLACEHOLDER.stl` | 412 x 312 x 220 | 718 | yes | blue stacking tote T01 on S1, raised T01 on the front face (visual only) |
-| `stl/concept_tote_T02_PLACEHOLDER.stl` | 412 x 312 x 220 | 746 | yes | blue stacking tote T02 on S2, raised T02 on the front face (visual only) |
-| `stl/concept_electronics_enclosure_PLACEHOLDER.stl` | 320 x 152 x 75 | 7560 | yes | black open-top enclosure under deck, standoffs for ESP32-DevKitC + 2x HX711, ONE USB exit (left) |
-| `stl/concept_shelf_unit_PLACEHOLDER.stl` | 480 x 300 x 400 | 2426 | yes | 2-tier shelf: tube frame, wood trays, bays A1-A3 / B1-B3, QR plaques, engraved labels |
-| `stl/concept_props_PLACEHOLDER.stl` | 420 x 325 x 270 | 1832 | yes | PROPS ONLY: Raspberry Pi 5, monitor on stand, USB scanner in stand, webcam |
-| `stl/concept_rig_assembly_PLACEHOLDER.stl` | 2185 x 607.24 x 604.7 | 46366 | yes | concept rig, everything in position, mm, Z up (viewing only) |
-
-Previews (headless matplotlib):
-- `previews/concept_rig_iso.png`: shaded view from roughly the image's viewpoint (front-left, elevated).
-- `previews/concept_vs_render.png`: the concept image next to that render.
-- `previews/concept_rig_low_front.png`: low front-left view showing the enclosure under the deck, which the deck hides from the image's viewpoint.
-
 ### What is modelled
+
 - **Bench:** light-wood deck on a silver aluminium square-tube frame with 4 legs, a top apron rail and a lower perimeter stretcher. Tubes are modelled solid. It is a **table with legs and no wheels, as drawn** (see the open question below).
 - **Slots S1 and S2:** each has the existing weighing stack (base spacer > **one TAL220 bar** > platform spacer > 12 mm plate > 4 green corner lips, plus the cable clip), from `build_assembly()`. The deck has a decorative recessed slat-groove pattern under each slot (3 mm deep, kept clear of the bar centreline) and a **20 mm through-hole** under each slot for the load-cell lead.
 - **LEDs:** one round bump per slot on the deck's front edge, in front of S1 and S2.
@@ -171,6 +212,7 @@ Previews (headless matplotlib):
 - **Props (marked PROPS ONLY, not to spec):** Raspberry Pi 5 board, small monitor on a stand, handheld USB scanner in a stand and a webcam, on the floor plane left of the bench as drawn. Cables are omitted.
 
 ### Deliberate deviations from the image
+
 1. **One TAL220 bar per slot** under its plate, not the image's single load-cell bar and slat/roller strips. The strips are only a decorative groove pattern.
 2. **Two LEDs** (one per slot, S1 and S2), not the image's single centred LED.
 3. **One USB serial cable** (ESP32 to Pi). The image labels two "USB serial" cables. The scanner plugs into the Pi as a USB keyboard, so the enclosure has only one exit.
@@ -178,9 +220,11 @@ Previews (headless matplotlib):
 5. The enclosure is centred under the deck (as specified), so from the image's viewpoint the deck hides it. The image draws it near the front edge with its boards showing.
 
 ### Open question for Rahul
+
 **The image is a table with legs and no wheels, but the spec says a hand-pushed cart.** It is modelled as drawn. Tell us which is right. If it is a cart, we add casters and the real cart dimensions.
 
 ### PLACEHOLDER values to measure (`params.py`)
+
 | Parameter | Current guess | Note |
 |---|---|---|
 | `CONCEPT_DECK_L` | 1100 | bench deck length, image proportions; MEASURE |

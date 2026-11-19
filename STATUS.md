@@ -26,4 +26,4 @@ Updated by Alfred. Pitch ~Dec 1, 2026. Full rehearsal Nov 28. Freeze Nov 29. Bud
 - Keep the name StockTrace? (stocktrace.eu exists)
 - Private GitHub repo `stocktrace` (then push steps from Pulse)
 - Delete the duplicate Braincorp rooms
-- Interview coach: clear test sessions Groq Test Sentinel 01, Groq Test Forge 01, Groq Test 02, Groq Test 03, Scout Test 02, Groq Test Forge 02
+- Interview coach: clear test sessions Groq Test Sentinel 01, Groq Test Forge 01, Groq Test 02, Groq Test 03, Scout Test 02, Groq Test Forge 02, Groq Test 04

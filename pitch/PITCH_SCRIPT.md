@@ -45,11 +45,12 @@
 
 A picker is sent to a bay that used to hold the case. The endcap has moved. The product is still in the store, but the location is stale.
 
-We use only public Walmart numbers. In June 2021, Walmart told Fast Company it used to take about two and a half minutes to find the right back-room box, and forty-two seconds with Walmart's own app. That is 2021 back-room search, not a time we measured. In October 2020, Walmart reported a twenty percent first-time pick-rate gain in some hard categories. We have no public number for time lost when a sales-floor endcap moves. Our demo is that case: A2 moved to B3.
+We use only public numbers. In June 2021, Walmart told Fast Company it used to take about two and a half minutes to find the right back-room box, and forty-two seconds with Walmart's own app. That is 2021 back-room search, not a time we measured. In October 2020, Walmart reported a twenty percent first-time pick-rate gain in some hard categories. Outside Walmart, a 2001 study of one large retailer found sixteen percent of the items shoppers asked staff for could not be found, not because they were out of stock, but because they were misplaced in storage or the wrong aisle. We have no public number for time lost when a sales-floor endcap moves. Our demo is that case: A2 moved to B3.
 
 **Sources (not on the slide):**
 
 - Mark Wilson, "This behind-the-scenes app keeps Walmart's shelves stocked all the time," *Fast Company*, June 3, 2021, [https://www.fastcompany.com/90642935/this-behind-the-scenes-app-keeps-walmarts-shelves-stocked-all-the-time](https://www.fastcompany.com/90642935/this-behind-the-scenes-app-keeps-walmarts-shelves-stocked-all-the-time).
+- Ananth Raman, Nicole DeHoratius, and Zeynep Ton, "Execution: The Missing Link in Retail Operations," *California Management Review* 43, no. 3 (Spring 2001), [PDF hosted by Harvard Business School](https://www.hbs.edu/faculty/Shared%20Documents/conferences/2014-strategy-research/Execution%20-%20The%20Missing%20Link%20in%20Retail%20Operations.pdf). The 16% is at an unnamed retailer ("Beta"), not Walmart; say "one large retailer".
 - John Crecelius, "In This New Era of Retail, We're Testing New Ways to Operate, and It's the Customer Who Wins," Walmart Corporate, October 29, 2020, [https://corporate.walmart.com/news/2020/10/29/in-this-new-era-of-retail-were-testing-new-ways-to-operate-and-its-the-customer-who-wins](https://corporate.walmart.com/news/2020/10/29/in-this-new-era-of-retail-were-testing-new-ways-to-operate-and-its-the-customer-who-wins).
 
 ---
@@ -139,5 +140,5 @@ We are asking for feedback, not a partnership and not funding. Budget is zero do
 - Cart deck and tote measurements, and which parts are in hand or borrowable, are still waiting on the team (`STATUS.md`).
 - CAD: Scout's concept rig STL (`b95b0f7`, QA pass `ba531b9`) is modeled as a table with legs, as in the concept image, and every size is a placeholder. Show it only as "concept render". Whether the real build is a table or a cart is Rahul's call; once he answers, "cart" wording in this script changes to match.
 - Private GitHub repo `stocktrace` is not set up yet. This file is not pushed.
-- [NEEDS SOURCE]: no public figure found for associate time lost specifically when a sales-floor endcap or feature moves. The cited numbers are 2021 back-room search (Fast Company / Walmart) and 2020 first-time pick rate (Walmart Corporate).
+- Endcap-move time cost: still no public figure for associate time lost when a sales-floor endcap moves, and the script says so out loud. Slide 1 now adds the closest sourced fact instead: 16% of requested items misplaced, not out of stock, at one large retailer (Raman, DeHoratius & Ton, *California Management Review*, 2001).
 - Whether to keep the name StockTrace (`SPEC.md` §8).

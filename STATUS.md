@@ -1,6 +1,6 @@
 # StockTrace status board
 
-Updated by Alfred. Pitch ~Dec 1, 2026. Full rehearsal Nov 28. Freeze Nov 29. Budget $0.
+Updated by Alfred. Pitch Dec 4, 2026 (confirmed by Rahul Nov 19). Full rehearsal Nov 28. Freeze Nov 29. Budget $0.
 
 **Milestone 1 (laptop-only, simulated hardware):** PASS, QA run 3 (`c3e567d`, on `21a0372`). The physical runs haven't been done yet (live QR, real ESP32, load cells, observer shelf record, runs timed by a person) and are needed for the Nov 27 scored trials. Open non-blockers: N3 (wording for a lookalike SKU, Scout) and N4 (`leds_off` at PLACED isn't logged).
 
@@ -16,14 +16,16 @@ Updated by Alfred. Pitch ~Dec 1, 2026. Full rehearsal Nov 28. Freeze Nov 29. Bud
 | Signal (SEO & AEO Desk) | Store setup + pitch script | Pitch script, due Fri Nov 20 | QR label sheet (`ed16c45`, PDF posted), props checklist (`9e63f33`, file posted) |
 | Sentinel (Startup QA Bot) | Testing & demo | Pre-run checklist + observer sheet for physical trials | Test plan + trial sheet; QA run 1 `c6ad451`; run 2 `8c985c0` (FAIL N1); run 3 `c3e567d` PASS 394/394, 10-run bar 10/10 |
 
+## Decided (Nov 19)
+- Name: keep StockTrace
+- Pitch date: Dec 4, 2026
+- Repo: private https://github.com/Rsign1279/braincorp (main + forge/jsqr pushed, verified)
+
 ## Waiting on Rahul's team
 - Real build: table (as in concept image) or cart (as in spec)?
 - Real tote height, deck height, and the label on the load cell (TAL220 10 kg or TAL220B 5 kg)
 - USB QR scanner on hand? If not, yes/no on jsQR (parked on `forge/jsqr`)
 - Which parts are in hand or borrowable
-- Exact pitch date
 - Cart slot lights only, or shelf lights too?
-- Keep the name StockTrace? (stocktrace.eu exists)
-- Private GitHub repo `stocktrace` (then push steps from Pulse)
 - Delete the duplicate Braincorp rooms
 - Interview coach: clear test sessions Groq Test Sentinel 01, Groq Test Forge 01, Groq Test 02, Groq Test 03, Scout Test 02, Groq Test Forge 02, Groq Test 04

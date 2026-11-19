@@ -92,9 +92,9 @@ The stocker lifts T01. After a stable sixty-percent drop: PLACED, LED off. We pl
 
 The app must never close a task it should not. Wrong tote stays "Wrong tote." A lookalike is "Wrong SKU." One unit on the shelf is PARTIAL, and the task stays open.
 
-If the cart's cable drops, a simulated lift can never finish the task. Before the tote goes on the cart, the task waits for reconnect. Once it's loaded, the task can only be cancelled. Those runs don't count. After it's placed, the run counts only if the final zero check passes. [SIMULATED: verified with a mocked serial port in QA runs 6 and 7; a real ESP32 unplug is still ahead.]
+If the cart's cable drops, a simulated lift can never finish the task. Before the tote goes on the cart, the task waits for reconnect. Once it's loaded, the task can only be cancelled. Those runs don't count. After it's placed, the run counts only if the final zero check passes. [SIMULATED: verified with a mocked serial port in QA runs 7 to 9; a real ESP32 unplug is still ahead.]
 
-**Citations (footer):** `qa/run6/REPORT.md` (CLAIMED, LOADED, AT_BAY pulls); `qa/run7/REPORT.md` (PLACED, PARTIAL, VERIFIED pending rule); `qa/run8/REPORT.md` (all 50 pull checks on `2a643db`).
+**Citations (footer):** `qa/run6/REPORT.md` (CLAIMED, LOADED, AT_BAY pulls); `qa/run7/REPORT.md` (PLACED, PARTIAL, VERIFIED pending rule); `qa/run8/REPORT.md` (all 50 pull checks on `2a643db`); `qa/run9/REPORT.md` (627/627 and all 50 pull checks on `4ef2c3b`).
 ---
 
 ## Slide 5 — What we have tested
@@ -103,9 +103,9 @@ If the cart's cable drops, a simulated lift can never finish the task. Before th
 
 **Spoken:**
 
-Only numbers from our QA files, all laptop-only on simulated hardware. Run 3: Milestone 1 passed all three hundred ninety-four checks, ten of ten runs, three with a wrong tote, and zero false closes. Runs 4 and 5 repeated ten of ten with zero false closes. Three live-QR input bugs found in run 5 were fixed and verified in run 6. Run 7 verified the cable-drop rules with a mocked serial port. Still ahead: a live scanner, a real ESP32, real load cells, and an observer record.
+Only numbers from our QA files, all laptop-only on simulated hardware. Run 3: Milestone 1 passed all three hundred ninety-four checks, ten of ten runs, three with a wrong tote, and zero false closes. Runs 4 and 5 repeated ten of ten with zero false closes. Three live-QR input bugs found in run 5 were fixed and verified in run 6. Runs 7 to 9 verified the cable-drop rules with a mocked serial port. Still ahead: a live scanner, a real ESP32, real load cells, and an observer record.
 
-**Citations (footer on this slide):** `qa/run3/REPORT.md`; `qa/run4/REPORT.md`; `qa/run5/REPORT.md`; `qa/run6/REPORT.md` (Part A, live-QR fix 497/497); `qa/run7/REPORT.md`.
+**Citations (footer on this slide):** `qa/run3/REPORT.md`; `qa/run4/REPORT.md`; `qa/run5/REPORT.md`; `qa/run6/REPORT.md` (Part A, live-QR fix 497/497); `qa/run7/REPORT.md`; `qa/run8/REPORT.md`; `qa/run9/REPORT.md`.
 
 ---
 

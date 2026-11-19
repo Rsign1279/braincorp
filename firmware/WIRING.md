@@ -124,3 +124,27 @@ arduino-cli upload -p /dev/ttyUSB0 --fqbn esp32:esp32:esp32 firmware/stocktrace_
 ```
 
 Serial is 115200 8N1. You should see `{"t":"hello","fw":"0.1.0"}` on connect or reset. The laptop talks to this port; the firmware does not open a network socket.
+
+### Flash from the Raspberry Pi 5 (no Arduino toolchain needed)
+
+`firmware/dist/` holds the prebuilt image of this sketch (fw 0.1.0, same source as the compile above), with `SHA256SUMS`. The script writes bootloader `0x1000`, partition table `0x8000`, otadata `0xe000` and app `0x10000` only. It does **not** touch NVS at `0x9000`, so tare and calibration survive a reflash.
+
+```
+python3 -m venv ~/esptool-venv && ~/esptool-venv/bin/pip install esptool   # once, needs internet
+groups | grep -q dialout || { sudo usermod -aG dialout $USER; echo "log out and back in"; }
+firmware/dist/flash-pi.sh /dev/ttyUSB0
+```
+
+Close Chromium's serial connection first. If esptool cannot connect, hold **BOOT**, tap **EN**, release BOOT, and run the script again. Press EN after flashing.
+
+### Calibrate from the Pi without the app
+
+`firmware/tools/stserial.py` waits for `hello`, sends JSON commands, and prints the replies. It needs pyserial (`sudo apt install python3-serial`) and the app's serial connection closed.
+
+```
+python3 firmware/tools/stserial.py '{"cmd":"tare","bay":1}' '{"cmd":"tare","bay":2}'
+python3 firmware/tools/stserial.py '{"cmd":"calibrate","bay":1,"known_g":500}'
+python3 firmware/tools/stserial.py '{"cmd":"zero_report"}'
+```
+
+Use the real mass in grams for `known_g`, as in the calibration procedure above.

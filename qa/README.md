@@ -20,9 +20,9 @@ All results so far are from a laptop with simulated hardware. None of them repla
 | Run | App commit | Verdict | What it settled |
 | --- | --- | --- | --- |
 | [1](run1/REPORT.md) | `ad72dc6` | FAIL | B3 guide did not clear on two rejection paths |
-| [2](run2/REPORT.md) | `d6ef2a7` | FAIL | Guide fix incomplete, repeat-scan wording raised |
-| [3](run3/REPORT.md) | `21a0372` | PASS | Guide clears on every rejection |
-| [4](run4/REPORT.md) | `0b1a9cc` | PASS | Lookalike case handling |
+| [2](run2/REPORT.md) | `d6ef2a7` | FAIL | Run 1 guide bugs fixed. Wrong SKU or bay QR during the shelf check still logged as accepted |
+| [3](run3/REPORT.md) | `21a0372` | PASS | All run 1 and run 2 blocking findings fixed |
+| [4](run4/REPORT.md) | `0b1a9cc` | PASS | Two findings left open after run 3 fixed |
 | [5](run5/REPORT.md) | `d4dc8c8` | PASS | Regression plus live QR input paths |
 | [6](run6/REPORT.md) | `6353ddd` to `64e010f` | Mixed, by design | Each disconnect rule tested as the spec changed |
 | [7](run7/REPORT.md) | `5eb062d` | PASS | Disconnect rules, one LED finding left open |

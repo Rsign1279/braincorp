@@ -149,12 +149,12 @@ Recreates Rahul's Nov 18 **concept image** (`reference/concept_image_nov18.png`)
 | `stl/concept_bench_frame_PLACEHOLDER.stl` | 1070 x 570 x 321 | 218 | yes | bench: aluminium square-tube frame, 4 legs, top apron, lower stretcher, NO wheels (as drawn) |
 | `stl/concept_deck_PLACEHOLDER.stl` | 1100 x 607.24 x 19 | 3216 | yes | light-wood deck: decorative slat grooves, 2x 20 mm lead holes, 2 LED bumps on front edge |
 | `stl/concept_weigh_stacks_PLACEHOLDER.stl` | 828 x 294 x 64.7 | 29548 | yes | S1+S2: base spacer, ONE TAL220 bar, platform spacer, plate, 4 corner lips, cable clip (each slot) |
-| `stl/concept_tote_T01_PLACEHOLDER.stl` | 412 x 312 x 220 | 604 | yes | blue stacking tote T01 on S1 (visual only) |
-| `stl/concept_tote_T02_PLACEHOLDER.stl` | 412 x 312 x 220 | 604 | yes | blue stacking tote T02 on S2 (visual only) |
+| `stl/concept_tote_T01_PLACEHOLDER.stl` | 412 x 312 x 220 | 718 | yes | blue stacking tote T01 on S1, raised T01 on the front face (visual only) |
+| `stl/concept_tote_T02_PLACEHOLDER.stl` | 412 x 312 x 220 | 746 | yes | blue stacking tote T02 on S2, raised T02 on the front face (visual only) |
 | `stl/concept_electronics_enclosure_PLACEHOLDER.stl` | 320 x 152 x 75 | 7560 | yes | black open-top enclosure under deck, standoffs for ESP32-DevKitC + 2x HX711, ONE USB exit (left) |
 | `stl/concept_shelf_unit_PLACEHOLDER.stl` | 480 x 300 x 400 | 2426 | yes | 2-tier shelf: tube frame, wood trays, bays A1-A3 / B1-B3, QR plaques, engraved labels |
 | `stl/concept_props_PLACEHOLDER.stl` | 420 x 325 x 270 | 1832 | yes | PROPS ONLY: Raspberry Pi 5, monitor on stand, USB scanner in stand, webcam |
-| `stl/concept_rig_assembly_PLACEHOLDER.stl` | 2185 x 607.24 x 604.7 | 46110 | yes | concept rig, everything in position, mm, Z up (viewing only) |
+| `stl/concept_rig_assembly_PLACEHOLDER.stl` | 2185 x 607.24 x 604.7 | 46366 | yes | concept rig, everything in position, mm, Z up (viewing only) |
 
 Previews (headless matplotlib):
 - `previews/concept_rig_iso.png`: shaded view from roughly the image's viewpoint (front-left, elevated).
@@ -165,7 +165,7 @@ Previews (headless matplotlib):
 - **Bench:** light-wood deck on a silver aluminium square-tube frame with 4 legs, a top apron rail and a lower perimeter stretcher. Tubes are modelled solid. It is a **table with legs and no wheels, as drawn** (see the open question below).
 - **Slots S1 and S2:** each has the existing weighing stack (base spacer > **one TAL220 bar** > platform spacer > 12 mm plate > 4 green corner lips, plus the cable clip), from `build_assembly()`. The deck has a decorative recessed slat-groove pattern under each slot (3 mm deep, kept clear of the bar centreline) and a **20 mm through-hole** under each slot for the load-cell lead.
 - **LEDs:** one round bump per slot on the deck's front edge, in front of S1 and S2.
-- **Totes T01 (on S1) and T02 (on S2):** blue tapered stacking totes, 400 x 300 rim x 220 tall, 360 x 260 base (same base as the cradle estimate, so they sit in the corner lips), with a top rim lip and a handle cut-out in each end. Visual only.
+- **Totes T01 (on S1) and T02 (on S2):** blue tapered stacking totes, 400 x 300 rim x 220 tall, 360 x 260 base (same base as the cradle estimate, so they sit in the corner lips), with a top rim lip and a handle cut-out in each end. Each tote has its ID (**T01** / **T02**) as raised 80 mm block letters, 1.5 mm proud, centered on the front long face (-Y, the aisle / viewer side) and rotated to follow the wall taper, matching the concept image. Visual only.
 - **Electronics enclosure:** black open-top tray screwed under the deck, centred (the deck is its lid). It is 320 mm long so both 20 mm lead holes drop straight into it. It has standoffs for an ESP32-DevKitC and 2 HX711 boards (boards shown in the assembly) and **exactly one** side hole, a 12 mm USB exit in the **left** wall facing the Pi.
 - **Shelf unit:** to the right of the bench, aluminium tube frame, two wood tray tiers, 3 bays per tier split by dividers (top **A1 A2 A3**, bottom **B1 B2 B3**). Each bay has a low front lip with its label **engraved** (1.2 mm, 5x7 pixel font) and a 55 x 55 x 1.5 mm recessed QR-label plaque on the floor.
 - **Props (marked PROPS ONLY, not to spec):** Raspberry Pi 5 board, small monitor on a stand, handheld USB scanner in a stand and a webcam, on the floor plane left of the bench as drawn. Cables are omitted.

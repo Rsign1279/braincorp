@@ -195,34 +195,34 @@
     },
     {
       "file": "concept_tote_T01_PLACEHOLDER.stl",
-      "desc": "blue stacking tote T01 on S1 (visual only)",
+      "desc": "blue stacking tote T01 on S1, raised T01 on the front face (visual only)",
       "printable": false,
       "watertight": true,
       "winding_consistent": true,
-      "volume_cm3": 1298.16,
+      "volume_cm3": 1307.16,
       "bbox_mm": [
         412.0,
         312.0,
         220.0
       ],
       "fits_bed": null,
-      "faces": 604,
+      "faces": 718,
       "degenerate_faces": 0
     },
     {
       "file": "concept_tote_T02_PLACEHOLDER.stl",
-      "desc": "blue stacking tote T02 on S2 (visual only)",
+      "desc": "blue stacking tote T02 on S2, raised T02 on the front face (visual only)",
       "printable": false,
       "watertight": true,
       "winding_consistent": true,
-      "volume_cm3": 1298.16,
+      "volume_cm3": 1309.24,
       "bbox_mm": [
         412.0,
         312.0,
         220.0
       ],
       "fits_bed": null,
-      "faces": 604,
+      "faces": 746,
       "degenerate_faces": 0
     },
     {
@@ -279,14 +279,14 @@
       "printable": false,
       "watertight": true,
       "winding_consistent": true,
-      "volume_cm3": 32983.17,
+      "volume_cm3": 33003.27,
       "bbox_mm": [
         2185.0,
         607.24,
         604.7
       ],
       "fits_bed": null,
-      "faces": 46110,
+      "faces": 46366,
       "degenerate_faces": 0
     }
   ],

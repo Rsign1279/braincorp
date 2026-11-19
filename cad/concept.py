@@ -54,6 +54,60 @@ def label_cutter(text, x_center, z_center, y_face, depth):
                     cells.append(box(xx - E, xx + px + E, y_face - 1, y_face + depth, zz - E, zz + px + E))
     return U(*cells)
 
+def raised_front_label(text):
+    """Raised block letters on the tote's front long face (-Y), following the wall taper.
+
+    Letters are built in a vertical plane, rotated so they sit on the outer face, then
+    extruded 1.5 mm outward (and a little into the wall) so a later union stays solid.
+    """
+    h = p.CONCEPT_TOTE_LABEL_H
+    raise_h = p.CONCEPT_TOTE_LABEL_RAISE
+    s = p.CONCEPT_TOTE_LABEL_STROKE
+    inset = 0.8  # into the 3 mm wall, for a clean manifold union
+    widths = {"T": 0.75 * h, "0": 0.65 * h, "1": 0.36 * h, "2": 0.65 * h}
+    gap = 0.15 * h
+    total = sum(widths[ch] for ch in text) + gap * (len(text) - 1)
+    x = -total / 2
+    y0, y1 = -raise_h, inset  # -Y is outward, toward the aisle / viewer
+    z1 = h / 2
+    z0 = -h / 2
+    cells = []
+    def B(xa, xb, za, zb):
+        cells.append(box(xa, xb, y0, y1, za, zb))
+    for ch in text:
+        w = widths[ch]
+        x1 = x + w
+        if ch == "T":
+            B(x, x1, z1 - s, z1)
+            B(x + (w - s) / 2, x + (w + s) / 2, z0, z1 - s + E)
+        elif ch == "0":
+            B(x, x1, z0, z0 + s)
+            B(x, x1, z1 - s, z1)
+            B(x, x + s, z0 + s - E, z1 - s + E)
+            B(x1 - s, x1, z0 + s - E, z1 - s + E)
+        elif ch == "1":
+            B(x1 - s, x1, z0, z1)
+            B(x, x1 - s + E, z1 - s, z1)
+        elif ch == "2":
+            mid_lo, mid_hi = -s / 2, s / 2
+            B(x, x1, z1 - s, z1)
+            B(x, x1, z0, z0 + s)
+            B(x, x1, mid_lo, mid_hi)
+            B(x1 - s, x1, mid_hi - E, z1 - s + E)
+            B(x, x + s, z0 + s - E, mid_lo + E)
+        else:
+            raise ValueError(f"unsupported tote label character: {ch!r}")
+        x = x1 + gap
+    raw = U(*cells)
+    rw, H = p.CONCEPT_TOTE_RIM_W, p.CONCEPT_TOTE_H
+    bw = p.TOTE_BASE_W
+    phi = math.atan2((rw - bw) / 2.0, H)
+    raw.apply_transform(rotation_matrix(phi, (1, 0, 0)))
+    zc = (H - p.CONCEPT_TOTE_FLANGE_H) / 2.0
+    y_face = -(bw / 2.0 + (rw - bw) / 2.0 * (zc / H))
+    raw.apply_translation((0.0, y_face, zc))
+    return raw
+
 # ------------------------------------------------------------------ bodies
 def bench_frame(zt):
     """Silver aluminium square-tube frame: 4 legs, top apron rail, lower perimeter stretcher. NO wheels."""
@@ -96,7 +150,8 @@ def deck(zt, rep):
         leds.append(U(stem, dome))
     return m, leds
 
-def tote():
+def tote(label):
+    """Tapered stacking tote with a raised front ID (T01 / T02), in local coordinates (base on z=0)."""
     rl, rw, H = p.CONCEPT_TOTE_RIM_L, p.CONCEPT_TOTE_RIM_W, p.CONCEPT_TOTE_H
     bl, bw, w = p.TOTE_BASE_L, p.TOTE_BASE_W, p.TOTE_WALL
     outer = frustum_box(bl, bw, rl, rw, 0, H)
@@ -114,7 +169,9 @@ def tote():
                         cyl_axis(hh, bl / 2 - 30, rl / 2 + f + 5, "x", (0, yy, zc)))
         x0, x1 = sorted((sx * (bl / 2 - 30), sx * (rl / 2 + f + 5)))
         cuts.append(box(x0, x1, -(hw - hh) / 2, (hw - hh) / 2, zc - hh / 2, zc + hh / 2))
-    return D(shell, cuts)
+    body = D(shell, cuts)
+    lab = raised_front_label(label)
+    return U(body, lab), body, lab
 
 def board_layout():
     """(name, cx, cy, (L, W)) in enclosure-local xy (centre origin). ESP32 USB end faces -x (Pi side)."""
@@ -235,8 +292,14 @@ def build_concept(comps, rep):
         stacks += [T(m, up) for m in [s["base_spacer"], s["bar"], s["platform_spacer"], s["plate"], s["clip"]]]
         lips += [T(m, up) for m in s["lips"]]
     plate_top = max(float(T(comps["slots"]["S1"]["plate"], up).bounds[1][2]), 0)
-    tm = tote()
-    totes = {f"T0{i + 1}": T(tm, translation_matrix((rep[n]["xc"], 0, plate_top))) for i, n in enumerate(("S1", "S2"))}
+    totes, labels, shells = {}, {}, {}
+    for i, n in enumerate(("S1", "S2")):
+        name = f"T0{i + 1}"
+        union, shell, lab = tote(name)
+        xf = translation_matrix((rep[n]["xc"], 0, plate_top))
+        totes[name] = T(union, xf)
+        labels[name] = T(lab, xf)
+        shells[name] = T(shell, xf)
     enc, z_board = enclosure(zt - p.CONCEPT_DECK_T)
     brd = boards(None, z_board)
     shelf_x0 = p.CONCEPT_DECK_L / 2 + p.CONCEPT_SHELF_GAP
@@ -244,17 +307,19 @@ def build_concept(comps, rep):
     pr = props(p.CONCEPT_PROPS_X)
 
     bodies = dict(frame=frame, deck=deck_full, stacks=U(*stacks), lips=U(*lips), T01=totes["T01"], T02=totes["T02"],
+                  T01_label=labels["T01"], T02_label=labels["T02"],
+                  T01_shell=shells["T01"], T02_shell=shells["T02"],
                   enclosure=enc, boards=U(*brd), shelf_frame=shelf_frame, shelf_wood=shelf_wood,
                   props=U(*pr.values()))
     parts["concept_bench_frame_PLACEHOLDER.stl"] = (frame, "bench: aluminium square-tube frame, 4 legs, top apron, lower stretcher, NO wheels (as drawn)")
     parts["concept_deck_PLACEHOLDER.stl"] = (deck_full, "light-wood deck: decorative slat grooves, 2x 20 mm lead holes, 2 LED bumps on front edge")
     parts["concept_weigh_stacks_PLACEHOLDER.stl"] = (U(bodies["stacks"], bodies["lips"]), "S1+S2: base spacer, ONE TAL220 bar, platform spacer, plate, 4 corner lips, cable clip (each slot)")
-    parts["concept_tote_T01_PLACEHOLDER.stl"] = (totes["T01"], "blue stacking tote T01 on S1 (visual only)")
-    parts["concept_tote_T02_PLACEHOLDER.stl"] = (totes["T02"], "blue stacking tote T02 on S2 (visual only)")
+    parts["concept_tote_T01_PLACEHOLDER.stl"] = (totes["T01"], "blue stacking tote T01 on S1, raised T01 on the front face (visual only)")
+    parts["concept_tote_T02_PLACEHOLDER.stl"] = (totes["T02"], "blue stacking tote T02 on S2, raised T02 on the front face (visual only)")
     parts["concept_electronics_enclosure_PLACEHOLDER.stl"] = (enc, "black open-top enclosure under deck, standoffs for ESP32-DevKitC + 2x HX711, ONE USB exit (left)")
     parts["concept_shelf_unit_PLACEHOLDER.stl"] = (U(shelf_frame, shelf_wood), "2-tier shelf: tube frame, wood trays, bays A1-A3 / B1-B3, QR plaques, engraved labels")
     parts["concept_props_PLACEHOLDER.stl"] = (bodies["props"], "PROPS ONLY: Raspberry Pi 5, monitor on stand, USB scanner in stand, webcam")
-    assembly = U(*bodies.values())
+    assembly = U(*(m for k, m in bodies.items() if not (k.endswith("_label") or k.endswith("_shell"))))
     parts["concept_rig_assembly_PLACEHOLDER.stl"] = (assembly, "concept rig, everything in position, mm, Z up (viewing only)")
     info = dict(deck_top_z=zt, plate_top_z=round(plate_top, 2), plaques=plaques,
                 bench_length_mm=round(float(max(frame.extents[0], deck_full.extents[0])), 1),
@@ -282,16 +347,20 @@ def checks(bodies, info):
 
 # ---------------------------------------------------------------- render
 COLORS = dict(frame="#b8bec6", deck="#d9b483", stacks="#e8cfa0", T01="#1f4fc0", T02="#1f4fc0",
+              T01_shell="#1f4fc0", T02_shell="#1f4fc0",
               enclosure="#262626", boards="#2f8f3a", shelf_frame="#b8bec6", shelf_wood="#d9b483", props="#4a4a52")
 
 def render(bodies, path, plt, img_path=None, side_path=None, elev=28, azim=-100, sub=None):
     fig = plt.figure(figsize=(16, 9), facecolor="white")
     ax = fig.add_subplot(111, projection="3d"); ax.set_facecolor("white")
-    order = ["frame", "enclosure", "boards", "deck", "stacks", "shelf_frame", "shelf_wood", "props", "T01", "T02"]
+    order = ["frame", "enclosure", "boards", "deck", "stacks", "shelf_frame", "shelf_wood", "props", "T01_shell", "T02_shell"]
     for k in order:
-        b.draw(ax, bodies[k], COLORS[k], 1.0, max_edge=10.0 if k in ("T01", "T02", "props", "boards") else 20.0)
+        b.draw(ax, bodies[k], COLORS[k], 1.0, max_edge=10.0 if k in ("T01_shell", "T02_shell", "props", "boards") else 20.0)
     b.draw(ax, bodies["lips"], "#2e9e3e", 1.0, max_edge=10.0)
-    meshes = list(bodies.values())
+    # white IDs drawn separately so they stay readable; already unioned into the tote STLs
+    for k in ("T01_label", "T02_label"):
+        b.draw(ax, bodies[k], "#f5f5f5", 1.0, max_edge=5.0)
+    meshes = [m for k, m in bodies.items() if not (k.endswith("_label") or k.endswith("_shell"))]
     bb = np.vstack([m.bounds for m in meshes]); lo, hi = bb.min(0), bb.max(0)
     ax.set_xlim(lo[0], hi[0]); ax.set_ylim(lo[1], hi[1]); ax.set_zlim(lo[2], hi[2])
     ax.set_box_aspect(hi - lo, zoom=1.0); ax.view_init(elev=elev, azim=azim); b.flush(ax)

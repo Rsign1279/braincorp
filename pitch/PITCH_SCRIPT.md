@@ -139,6 +139,6 @@ We are asking for feedback, not a partnership and not funding. Budget is zero do
 - Cable-drop rules pass QA runs 7 and 8 with a mocked port (`qa/run7/REPORT.md`, `qa/run8/REPORT.md`; R6-4 closed on `2a643db`). R8-1 closed on `4ef2c3b` (QA run 9, `af4bc5d`); the laptop-only build is confirmed. Still open: a real ESP32 unplug with live `hello` and load-cell zero.
 - Cart deck and tote measurements, and which parts are in hand or borrowable, are still waiting on the team (`STATUS.md`).
 - CAD: Scout's concept rig STL (`b95b0f7`, QA pass `ba531b9`) is modeled as a table with legs, as in the concept image, and every size is a placeholder. Show it only as "concept render". Whether the real build is a table or a cart is Rahul's call; once he answers, "cart" wording in this script changes to match.
-- Private GitHub repo `stocktrace` is not set up yet. This file is not pushed.
+- Repo: private GitHub repo [Rsign1279/braincorp](https://github.com/Rsign1279/braincorp), live Nov 19. Not for public sharing until the pitch claims are approved.
 - Endcap-move time cost: still no public figure for associate time lost when a sales-floor endcap moves, and the script says so out loud. Slide 1 now adds the closest sourced fact instead: 16% of requested items misplaced, not out of stock, at one large retailer (Raman, DeHoratius & Ton, *California Management Review*, 2001).
 - Whether to keep the name StockTrace (`SPEC.md` §8).

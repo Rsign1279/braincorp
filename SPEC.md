@@ -73,4 +73,5 @@ Pass = every step shows the expected result, the event log has each step with ti
 - "Tesla Vision": describe as "inspired by camera-based perception"; no claim of Tesla technology or affiliation.
 
 ## 8. Open items for Rahul
-Exact pitch date and rehearsal date; parts on hand vs borrowed; budget (bots stay at $0); keep the name StockTrace or not.
+Decided Nov 19: pitch is Dec 4, 2026; the name stays StockTrace.
+Still open: rehearsal date; parts on hand vs borrowed; budget (bots stay at $0).

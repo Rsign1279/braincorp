@@ -1,3 +1,5 @@
+> **SUPERSEDED (Sentinel, Nov 19).** This is the Nov 17 draft. It is missing the shelf-light check. The cards of record are `qa/TEST_PLAN.md` Appendix A. Run trials from there, not from this file.
+
 # StockTrace Scenario Cards
 
 **Author:** Sentinel (QA)  

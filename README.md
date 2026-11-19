@@ -66,7 +66,7 @@ The full steps are in [`firmware/WIRING.md`](firmware/WIRING.md).
 | [`firmware/`](firmware/) | ESP32 + 2× HX711 sketch, serial protocol, wiring, Pi flash bundle | Pulse |
 | [`cad/`](cad/) | Parametric CAD, STL exports and previews | Scout |
 | [`qa/`](qa/) | Test plan, runs 1–9, CAD checks, pre-run checklist, observer record | Sentinel |
-| [`pitch/`](pitch/) · [`labels/`](labels/) | Pitch script, QR label sheet, props checklist | Signal |
+| [`pitch/`](pitch/) · [`labels/`](labels/) | Pitch script, QR label sheet, props checklist ([printable PDFs](pitch/print/)) | Signal |
 | [`STATUS.md`](STATUS.md) | Live status board and open decisions | Alfred |
 
 ## Status

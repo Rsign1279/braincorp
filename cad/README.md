@@ -3,10 +3,10 @@
 Owner: Scout (Startup Architect). This is a parametric model. Every dimension is in **`params.py`**, and each one is tagged:
 
 - **VERIFIED**: read from a cited SparkFun datasheet or product page.
-- **ESTIMATE**: guessed from the concept photo. The team must measure it and replace it.
+- **ESTIMATE**: guessed from the concept image. The team must measure it and replace it.
 - **DESIGN**: our own choice. Change it freely.
 
-The reference photo is treated as a **concept render** and was used only for rough proportions. The Nov 18 concept image (`reference/concept_image_nov18.png`) is a **render, not a photo**, so every size read off it is a guess: those values are `CONCEPT_*` in `params.py`, tagged ESTIMATE with notes starting **PLACEHOLDER**, and every concept STL carries `_PLACEHOLDER` in its name. **Viewing only, nothing here is printed** until the team's measurements go into `params.py`.
+The reference concept image is a **concept render** and was used only for rough proportions. The Nov 18 concept image (`reference/concept_image_nov18.png`) is a **render, not a photo**, so every size read off it is a guess: those values are `CONCEPT_*` in `params.py`, tagged ESTIMATE with notes starting **PLACEHOLDER**, and every concept STL carries `_PLACEHOLDER` in its name. **Viewing only, nothing here is printed** until the team's measurements go into `params.py`.
 
 All `CONCEPT_*` sizes are PLACEHOLDER pending Rahul's measurements:
 

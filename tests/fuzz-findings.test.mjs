@@ -77,3 +77,31 @@ test("fuzz F3: milestone runs with a live cart return a clear 409, never a 500",
   assert.equal(ok.status, 200);
   assert.equal(ok.body.restockTask.status, "VERIFIED");
 });
+
+test("pressure F4: the app re-checks R5 on a live unload (lit slot, >= 60% drop)", async () => {
+  const { SwitchableCradle } = await import("../app/lib/hardware.mjs");
+  const { readFileSync } = await import("node:fs");
+  const rules = JSON.parse(readFileSync(new URL("../config/rules.json", import.meta.url), "utf8"));
+  const live = (toteG) => {
+    const clock = createClock();
+    clock.freeze(1_700_000_000_000);
+    const e = createEngine({ clock, rules: { ...rules }, hardware: new SwitchableCradle() });
+    e.connectSerial({ fw: "0.1.0" });
+    e.claim(); e.scan("ST:TOTE:T01"); e.scan("ST:SKU:DEMO-CEREAL");
+    e.ingestSerialEvents([{ t: "load", bay: 1, g: toteG }]);
+    e.scan("ST:BAY:B3");
+    assert.equal(e.getState().restockTask.status, "AT_BAY");
+    return e;
+  };
+  let e = live(2500);
+  e.ingestSerialEvents([{ t: "unload", bay: 2, g: 0, tote_g: 2500 }]);
+  assert.equal(e.getState().restockTask.status, "AT_BAY", "unload on the unlit slot");
+  e = live(2500);
+  e.ingestSerialEvents([{ t: "unload", bay: 1, g: 1200, tote_g: 2500 }]);
+  assert.equal(e.getState().restockTask.status, "AT_BAY", "52% drop");
+  e.ingestSerialEvents([{ t: "unload", bay: 1, g: 0, tote_g: 2500 }]);
+  assert.equal(e.getState().restockTask.status, "PLACED");
+  e = live(100); // miniature tote
+  e.ingestSerialEvents([{ t: "unload", bay: 1, g: 40, tote_g: 100 }]);
+  assert.equal(e.getState().restockTask.status, "PLACED", "60 g drop on a 100 g mini tote");
+});

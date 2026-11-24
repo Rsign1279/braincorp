@@ -679,6 +679,20 @@ export function createEngine(options = {}) {
       } else if (ev.t === "unload") {
         if (task.status === "AT_BAY") {
           const slot = slotForEvent(ev, hintSlot);
+          // Pressure test F4 (defense in depth): the firmware already enforces R5,
+          // but the app re-checks it so a firmware or wiring fault can't close a step.
+          if (slot && task.slot && slot !== task.slot) {
+            rejectScan(MESSAGES.wrongSlot, { type: "load", rule: "R5", payload: slot, state: task.status, source });
+            continue;
+          }
+          const toteG = Number(ev.tote_g), leftG = Number(ev.g);
+          if (ev.tote_g != null && ev.g != null && Number.isFinite(toteG) && toteG > 0 && Number.isFinite(leftG)
+              && (toteG - leftG) < rules.r5MinDropFraction * toteG) {
+            const message = `Weight drop below ${Math.round(rules.r5MinDropFraction * 100)}%`;
+            setMessage(message, true);
+            log({ type: "removed", rule: "R5", accepted: false, state: task.status, payload: `${leftG}/${toteG} g`, message, source });
+            continue;
+          }
           setTaskStatus("PLACED");
           task.removalAt = now();
           setLedsAllOff();
@@ -961,15 +975,16 @@ export function createEngine(options = {}) {
       source: input.source ?? "handheld",
       readable: input.readable,
     };
+    const ev = evaluateShelfCheck({ check, removalAt: task.removalAt, task, rules });
     if (task.status !== "PLACED" && task.status !== "PARTIAL") {
-      // SPEC §5: only PLACED/PARTIAL accept a shelf check. VERIFIED is final, so a
-      // later qty=1 check must not demote it to PARTIAL. Rejection; state unchanged.
-      const message = `Ignored: shelf check is not valid at ${task.status}`;
+      // Pressure test F1 (SPEC §5): only PLACED/PARTIAL accept a shelf check, and
+      // VERIFIED is final. A rejection keeps its own wording (e.g. "Wrong SKU");
+      // anything else is ignored. The state never changes here.
+      const message = (!ev.close && !ev.partial && ev.message) ? ev.message : `Ignored: shelf check is not valid at ${task.status}`;
       setMessage(message, true);
       log({ type: "shelf-check", rule: "R6+R7+R8", accepted: false, message, state: task.status, payload: `qty=${check.visibleQty}` });
       return getState();
     }
-    const ev = evaluateShelfCheck({ check, removalAt: task.removalAt, task, rules });
     if (ev.close) {
       setTaskStatus("VERIFIED");
       task.pendingCheck = null;

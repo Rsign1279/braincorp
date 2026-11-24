@@ -1,0 +1,1062 @@
+{
+ "schema": "stocktrace-electronics-fit/1",
+ "units": "mm",
+ "status_legend": {
+  "SOURCED": "read from the cited source",
+  "DERIVED": "computed from sourced numbers",
+  "ESTIMATE": "not in a source or interpreted -- MEASURE",
+  "DESIGN": "our choice"
+ },
+ "sources": {
+  "PI5_DRAW": "https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-mechanical-drawing.pdf",
+  "PI5_BRIEF": "https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-product-brief.pdf",
+  "PI4_DRAW": "https://datasheets.raspberrypi.com/rpi4/raspberry-pi-4-mechanical-drawing.pdf",
+  "COOLER": "https://datasheets.raspberrypi.com/cooling/raspberry-pi-active-cooler-product-brief.pdf",
+  "DKC_GUIDE": "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html",
+  "DKC_DIM": "https://dl.espressif.com/dl/schematics/esp32_devkitc_v4_dimensions.pdf",
+  "WROOM32E": "https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32e_esp32-wroom-32ue_datasheet_en.pdf",
+  "HX711_BRD": "https://github.com/sparkfun/HX711-Load-Cell-Amplifier/blob/master/hardware/SparkFun_HX711_Load_Cell.brd",
+  "HX711_PAGE": "https://www.sparkfun.com/sparkfun-load-cell-amplifier-hx711.html",
+  "HX711_GUIDE": "https://learn.sparkfun.com/tutorials/load-cell-amplifier-hx711-breakout-hookup-guide",
+  "TAL220_DS": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/TAL220M4M5Update.pdf",
+  "TAL220_PAGE": "https://www.sparkfun.com/load-cell-10kg-straight-bar-tal220.html",
+  "TAL220B_DS": "https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf",
+  "TAL220B_PAGE": "https://www.sparkfun.com/load-cell-5kg-straight-bar-tal220b.html",
+  "WIRING": "firmware/WIRING.md (this repo)",
+  "SPEC": "SPEC.md (this repo)",
+  "ISO273": "ISO 273 clearance holes, medium series (M4 4.5, M5 5.5) -- as already used in cad/params.py"
+ },
+ "parts": {
+  "rpi5": {
+   "name": "Raspberry Pi 5 (any RAM size) with official Active Cooler",
+   "origin": "PCB corner where the USB-C edge meets the short edge OPPOSITE the USB/Ethernet ports (drawing bottom-left); +x toward the USB/Ethernet edge, +y toward the 40-pin GPIO edge",
+   "pcb": {
+    "L": {
+     "v": 85.0,
+     "st": "SOURCED",
+     "s": "PI5_DRAW"
+    },
+    "W": {
+     "v": 56.0,
+     "st": "SOURCED",
+     "s": "PI5_DRAW"
+    },
+    "T": {
+     "v": 1.6,
+     "st": "ESTIMATE",
+     "n": "PCB thickness not given on the Pi 5 drawing; typical 1.6 -- measure"
+    },
+    "corner_radius": {
+     "v": 3.0,
+     "st": "ESTIMATE",
+     "s": "PI4_DRAW",
+     "n": "Pi 4 drawing states 3.0; Pi 5 drawing does not dimension it"
+    }
+   },
+   "below_pcb": {
+    "v": 3.0,
+    "st": "ESTIMATE",
+    "n": "underside parts incl. microSD socket; give >=3 mm clear under the board -- measure"
+   },
+   "above_pcb_max": {
+    "v": 16.0,
+    "st": "ESTIMATE",
+    "s": "PI4_DRAW",
+    "n": "tallest part = USB-A stack; Pi 4 drawing gives USB Z=16.0, Pi 5 drawing gives no heights for the stack -- measure"
+   },
+   "holes": {
+    "d": {
+     "v": 2.7,
+     "st": "SOURCED",
+     "s": "PI5_DRAW"
+    },
+    "screw": {
+     "v": "M2.5",
+     "st": "SOURCED",
+     "s": "PI5_DRAW",
+     "n": "2.7 mm holes = M2.5 clearance"
+    },
+    "pad_keepout_d": {
+     "v": 6.0,
+     "st": "SOURCED",
+     "s": "PI4_DRAW",
+     "n": "6 mm pad around each hole (also labelled 6 on Pi 5 drawing); standoff OD <= 6"
+    },
+    "xy": [
+     {
+      "v": [
+       3.5,
+       3.5
+      ],
+      "st": "SOURCED",
+      "s": "PI5_DRAW"
+     },
+     {
+      "v": [
+       61.5,
+       3.5
+      ],
+      "st": "SOURCED",
+      "s": "PI5_DRAW",
+      "n": "3.5 + 58"
+     },
+     {
+      "v": [
+       3.5,
+       52.5
+      ],
+      "st": "SOURCED",
+      "s": "PI5_DRAW",
+      "n": "3.5 + 49"
+     },
+     {
+      "v": [
+       61.5,
+       52.5
+      ],
+      "st": "SOURCED",
+      "s": "PI5_DRAW"
+     }
+    ]
+   },
+   "ports": [
+    {
+     "id": "usbc_power",
+     "edge": "-y",
+     "along": {
+      "v": 11.2,
+      "st": "SOURCED",
+      "s": "PI5_DRAW"
+     },
+     "z_c": {
+      "v": 1.6,
+      "st": "DERIVED",
+      "s": "PI5_DRAW",
+      "n": "half of 3.2 receptacle height"
+     },
+     "body_w": {
+      "v": 9.0,
+      "st": "ESTIMATE",
+      "n": "USB-C receptacle ~9 wide (USB-C spec class); measure"
+     },
+     "body_h": {
+      "v": 3.2,
+      "st": "SOURCED",
+      "s": "PI5_DRAW"
+     },
+     "protrude": {
+      "v": 0.0,
+      "st": "ESTIMATE",
+      "n": "flush with edge as drawn"
+     },
+     "cutout_w": {
+      "v": 13.0,
+      "st": "ESTIMATE",
+      "n": "sized for a USB-C plug OVERMOLD (~12 x 7) so the plug seats fully through a 3 mm recess -- measure your cable"
+     },
+     "cutout_h": {
+      "v": 8.0,
+      "st": "ESTIMATE",
+      "n": "overmold height + margin"
+     },
+     "external": true,
+     "note": "5V/5A USB-C PD power (PI5_BRIEF). Keep >=40 mm straight clear outside the wall for plug + bend."
+    },
+    {
+     "id": "micro_hdmi_0",
+     "edge": "-y",
+     "along": {
+      "v": 25.8,
+      "st": "SOURCED",
+      "s": "PI5_DRAW"
+     },
+     "z_c": {
+      "v": 1.7,
+      "st": "DERIVED",
+      "s": "PI5_DRAW",
+      "n": "half of 3.4"
+     },
+     "body_w": {
+      "v": 7.0,
+      "st": "ESTIMATE",
+      "n": "micro-HDMI receptacle ~6.5-7 wide; measure"
+     },
+     "body_h": {
+      "v": 3.4,
+      "st": "SOURCED",
+      "s": "PI5_DRAW"
+     },
+     "protrude": {
+      "v": 0.0,
+      "st": "ESTIMATE"
+     },
+     "cutout_w": {
+      "v": 12.0,
+      "st": "ESTIMATE",
+      "n": "micro-HDMI plug overmold ~11 wide; measure"
+     },
+     "cutout_h": {
+      "v": 8.0,
+      "st": "ESTIMATE"
+     },
+     "external": true,
+     "merge_with": "micro_hdmi_1",
+     "note": "optional: only needed if the monitor plugs straight into the Pi"
+    },
+    {
+     "id": "micro_hdmi_1",
+     "edge": "-y",
+     "along": {
+      "v": 39.2,
+      "st": "SOURCED",
+      "s": "PI5_DRAW"
+     },
+     "z_c": {
+      "v": 1.7,
+      "st": "DERIVED",
+      "s": "PI5_DRAW"
+     },
+     "body_w": {
+      "v": 7.0,
+      "st": "ESTIMATE"
+     },
+     "body_h": {
+      "v": 3.4,
+      "st": "SOURCED",
+      "s": "PI5_DRAW"
+     },
+     "protrude": {
+      "v": 0.0,
+      "st": "ESTIMATE"
+     },
+     "cutout_w": {
+      "v": 12.0,
+      "st": "ESTIMATE"
+     },
+     "cutout_h": {
+      "v": 8.0,
+      "st": "ESTIMATE"
+     },
+     "external": true,
+     "merge_with": "micro_hdmi_0"
+    },
+    {
+     "id": "ethernet",
+     "edge": "+x",
+     "along": {
+      "v": 10.2,
+      "st": "SOURCED",
+      "s": "PI5_DRAW",
+      "n": "centre from the USB-C edge"
+     },
+     "z_c": {
+      "v": 6.75,
+      "st": "ESTIMATE",
+      "n": "half of 13.5"
+     },
+     "body_w": {
+      "v": 16.1,
+      "st": "ESTIMATE",
+      "s": "PI5_DRAW",
+      "n": "scaled off the 1:1 drawing (+-0.5)"
+     },
+     "body_h": {
+      "v": 13.5,
+      "st": "ESTIMATE",
+      "s": "PI4_DRAW",
+      "n": "Pi 4 Ethernet Z=13.5; Pi 5 not dimensioned"
+     },
+     "protrude": {
+      "v": 3.0,
+      "st": "SOURCED",
+      "s": "PI5_DRAW",
+      "n": "ports overhang the PCB edge by 3"
+     },
+     "cutout_w": {
+      "v": 17.1,
+      "st": "DERIVED",
+      "n": "body_w + 2 x 0.5"
+     },
+     "cutout_h": {
+      "v": 14.5,
+      "st": "DERIVED",
+      "n": "body_h + 2 x 0.5"
+     },
+     "external": true
+    },
+    {
+     "id": "usb_stack_a",
+     "edge": "+x",
+     "along": {
+      "v": 29.1,
+      "st": "SOURCED",
+      "s": "PI5_DRAW"
+     },
+     "z_c": {
+      "v": 8.0,
+      "st": "ESTIMATE",
+      "n": "half of 16.0"
+     },
+     "body_w": {
+      "v": 14.0,
+      "st": "ESTIMATE",
+      "s": "PI5_DRAW",
+      "n": "scaled off drawing (+-0.5)"
+     },
+     "body_h": {
+      "v": 16.0,
+      "st": "ESTIMATE",
+      "s": "PI4_DRAW",
+      "n": "Pi 4 USB Z=16.0"
+     },
+     "protrude": {
+      "v": 3.0,
+      "st": "SOURCED",
+      "s": "PI5_DRAW"
+     },
+     "cutout_w": {
+      "v": 15.0,
+      "st": "DERIVED"
+     },
+     "cutout_h": {
+      "v": 17.0,
+      "st": "DERIVED"
+     },
+     "external": true,
+     "note": "2x USB-A (one is USB 3)"
+    },
+    {
+     "id": "usb_stack_b",
+     "edge": "+x",
+     "along": {
+      "v": 47.0,
+      "st": "SOURCED",
+      "s": "PI5_DRAW"
+     },
+     "z_c": {
+      "v": 8.0,
+      "st": "ESTIMATE"
+     },
+     "body_w": {
+      "v": 14.0,
+      "st": "ESTIMATE",
+      "s": "PI5_DRAW"
+     },
+     "body_h": {
+      "v": 16.0,
+      "st": "ESTIMATE",
+      "s": "PI4_DRAW"
+     },
+     "protrude": {
+      "v": 3.0,
+      "st": "SOURCED",
+      "s": "PI5_DRAW"
+     },
+     "cutout_w": {
+      "v": 15.0,
+      "st": "DERIVED"
+     },
+     "cutout_h": {
+      "v": 17.0,
+      "st": "DERIVED"
+     },
+     "external": true,
+     "note": "4 USB-A total: ESP32 (serial), USB scanner, webcam, spare (SPEC)"
+    },
+    {
+     "id": "microsd",
+     "edge": "-x",
+     "along": {
+      "v": 28.0,
+      "st": "ESTIMATE",
+      "n": "underside socket near the middle of the short edge opposite the ports; position not dimensioned on the Pi 5 drawing -- measure"
+     },
+     "z_c": {
+      "v": -2.5,
+      "st": "ESTIMATE",
+      "n": "under the PCB"
+     },
+     "body_w": {
+      "v": 12.0,
+      "st": "ESTIMATE"
+     },
+     "body_h": {
+      "v": 2.0,
+      "st": "ESTIMATE"
+     },
+     "protrude": {
+      "v": 2.5,
+      "st": "ESTIMATE",
+      "n": "card sticks out ~2-3 mm when seated"
+     },
+     "cutout_w": {
+      "v": 0,
+      "st": "DESIGN"
+     },
+     "cutout_h": {
+      "v": 0,
+      "st": "DESIGN"
+     },
+     "external": false,
+     "note": "INTERNAL in the proposed layout: lid-off access; keep a 5 mm clear zone off this edge"
+    },
+    {
+     "id": "power_button",
+     "edge": "-x",
+     "along": {
+      "v": 13.3,
+      "st": "ESTIMATE",
+      "s": "PI5_DRAW",
+      "n": "left-edge dims 13.3/18.4 interpreted as button/LED; verify on the board"
+     },
+     "z_c": {
+      "v": 1.5,
+      "st": "ESTIMATE"
+     },
+     "body_w": {
+      "v": 3.0,
+      "st": "ESTIMATE"
+     },
+     "body_h": {
+      "v": 2.0,
+      "st": "ESTIMATE"
+     },
+     "protrude": {
+      "v": 0.45,
+      "st": "ESTIMATE",
+      "s": "PI5_DRAW",
+      "n": "0.45 overhang label interpreted"
+     },
+     "cutout_w": {
+      "v": 0,
+      "st": "DESIGN"
+     },
+     "cutout_h": {
+      "v": 0,
+      "st": "DESIGN"
+     },
+     "external": false,
+     "note": "internal; Pi boots on power-up so no button access needed"
+    }
+   ],
+   "cooler": {
+    "L": {
+     "v": 63.5,
+     "st": "SOURCED",
+     "s": "COOLER"
+    },
+    "W": {
+     "v": 42.5,
+     "st": "SOURCED",
+     "s": "COOLER"
+    },
+    "H_dim": {
+     "v": 13.7,
+     "st": "SOURCED",
+     "s": "COOLER",
+     "n": "overall height dim incl. push-pins/springs"
+    },
+    "top_above_pcb": {
+     "v": 14.0,
+     "st": "ESTIMATE",
+     "s": "COOLER",
+     "n": "13.7 dim spans pin tip to spring top; top above PCB not given -- measure; budgeted 14"
+    },
+    "fan_size": {
+     "v": 30.0,
+     "st": "SOURCED",
+     "s": "COOLER",
+     "n": "30 x 30 blower housing"
+    },
+    "fan_header": "4-pin 'FAN' JST on the Pi near the GPIO/port corner, under the cooler footprint (COOLER brief step 6); no cutout needed",
+    "min_air_gap_above": {
+     "v": 5.0,
+     "st": "DESIGN",
+     "n": "plus an open lid grille over the cooler; Raspberry Pi: well ventilated, case not covered (COOLER warnings)"
+    },
+    "note": "Cooler is NOT designed for removal once fitted (COOLER). Operating temp 0-70 C (PI5_BRIEF)."
+   },
+   "gpio_header_z": {
+    "v": 8.5,
+    "st": "ESTIMATE",
+    "s": "PI4_DRAW",
+    "n": "Pi 4 GPIO Z=8.5; unused by this project"
+   }
+  },
+  "esp32_devkitc_v4": {
+   "name": "Espressif ESP32-DevKitC V4 (ESP32-WROOM-32E), 38-pin, Micro-USB -- the board WIRING.md assumes",
+   "origin": "PCB corner at the Micro-USB end, J2 (3V3..5V) side; +y toward the antenna end, +x across to J3",
+   "pcb": {
+    "L": {
+     "v": 27.94,
+     "st": "SOURCED",
+     "s": "DKC_DIM",
+     "n": "x = width"
+    },
+    "W": {
+     "v": 48.26,
+     "st": "SOURCED",
+     "s": "DKC_DIM",
+     "n": "y = PCB length"
+    },
+    "T": {
+     "v": 1.6,
+     "st": "ESTIMATE",
+     "n": "not given; measure"
+    }
+   },
+   "antenna_overhang": {
+    "v": 6.04,
+    "st": "SOURCED",
+    "s": "DKC_DIM",
+    "n": "module overhangs the PCB at the far end; total length 54.30"
+   },
+   "module": {
+    "w": {
+     "v": 18.0,
+     "st": "SOURCED",
+     "s": "WROOM32E"
+    },
+    "l": {
+     "v": 25.5,
+     "st": "SOURCED",
+     "s": "WROOM32E"
+    },
+    "h": {
+     "v": 3.1,
+     "st": "SOURCED",
+     "s": "WROOM32E"
+    }
+   },
+   "above_pcb_max": {
+    "v": 3.3,
+    "st": "ESTIMATE",
+    "n": "module 3.1 (WROOM32E) + paste; USB/buttons similar -- measure"
+   },
+   "below_pcb": {
+    "v": 20.5,
+    "st": "ESTIMATE",
+    "n": "board ships with pins down: male pin ~6 mm + female Dupont housing ~14.5 mm incl. a tight wire bend -- measure your jumpers"
+   },
+   "holes": {
+    "count": 0,
+    "note": "NO mounting holes (none on the Espressif dimension drawing DKC_DIM). Pins run the full length of both long edges, so corner standoffs collide with the pins. Support it on a central pedestal between the pin rows (<=18 mm wide) + a strap/zip-tie over the module."
+   },
+   "pin_rows": {
+    "pitch": {
+     "v": 2.54,
+     "st": "SOURCED",
+     "s": "DKC_DIM"
+    },
+    "row_spacing": {
+     "v": 25.4,
+     "st": "SOURCED",
+     "s": "DKC_DIM"
+    },
+    "pins_per_row": {
+     "v": 19,
+     "st": "SOURCED",
+     "s": "DKC_DIM"
+    },
+    "end_pin_to_edge": {
+     "v": 1.29,
+     "st": "SOURCED",
+     "s": "DKC_DIM"
+    },
+    "clear_between_rows": {
+     "v": 22.86,
+     "st": "DERIVED",
+     "n": "25.40 - one 2.54 Dupont housing"
+    }
+   },
+   "ports": [
+    {
+     "id": "micro_usb",
+     "edge": "-y",
+     "along": {
+      "v": 13.97,
+      "st": "DERIVED",
+      "s": "DKC_DIM",
+      "n": "centred on the 27.94 width as drawn"
+     },
+     "z_c": {
+      "v": 1.5,
+      "st": "ESTIMATE"
+     },
+     "body_w": {
+      "v": 8.0,
+      "st": "ESTIMATE",
+      "n": "micro-B receptacle ~7.5-8; measure"
+     },
+     "body_h": {
+      "v": 3.0,
+      "st": "ESTIMATE"
+     },
+     "protrude": {
+      "v": 1.0,
+      "st": "ESTIMATE",
+      "n": "receptacle lip just past the PCB edge as drawn"
+     },
+     "cutout_w": {
+      "v": 12.0,
+      "st": "ESTIMATE",
+      "n": "micro-B plug overmold ~11 x 7; measure your cable"
+     },
+     "cutout_h": {
+      "v": 8.0,
+      "st": "ESTIMATE"
+     },
+     "external": true,
+     "note": "power + serial (DKC_GUIDE). Short micro-B to USB-A jumper runs OUTSIDE the right wall to a Pi USB-A port; also used to reflash (firmware/dist/flash-pi.sh)."
+    }
+   ],
+   "variant_flag": "Repo assumes DevKitC V4 (WIRING.md pin table, J2/J3 19-pin headers). The common 30-pin 'DOIT ESP32 DEVKIT V1' has 15 pins/side, a different outline and pin map; no manufacturer drawing found -- UNKNOWN, measure if that is what is on the bench."
+  },
+  "hx711_sparkfun": {
+   "name": "SparkFun Load Cell Amplifier HX711, SEN-13879 (board rev v11 in SparkFun's design files)",
+   "origin": "PCB corner on the load-cell (RED/BLK/WHT/GRN/YLW) edge, nearest the YLW pin; +x toward the VDD/VCC/DAT/CLK/GND edge",
+   "pcb": {
+    "L": {
+     "v": 30.48,
+     "st": "SOURCED",
+     "s": "HX711_BRD",
+     "n": "1.20 in"
+    },
+    "W": {
+     "v": 22.86,
+     "st": "SOURCED",
+     "s": "HX711_BRD",
+     "n": "0.90 in"
+    },
+    "T": {
+     "v": 1.6,
+     "st": "ESTIMATE",
+     "n": "measure"
+    }
+   },
+   "holes": {
+    "d": {
+     "v": 3.302,
+     "st": "SOURCED",
+     "s": "HX711_BRD"
+    },
+    "screw": {
+     "v": "M3 (or M2.5 loose)",
+     "st": "DERIVED",
+     "s": "HX711_BRD",
+     "n": "3.3 mm hole"
+    },
+    "pad_keepout_d": {
+     "v": 5.588,
+     "st": "SOURCED",
+     "s": "HX711_BRD",
+     "n": "STAND-OFF keepout circle r=2.794"
+    },
+    "xy": [
+     {
+      "v": [
+       2.54,
+       2.54
+      ],
+      "st": "SOURCED",
+      "s": "HX711_BRD"
+     },
+     {
+      "v": [
+       27.94,
+       2.54
+      ],
+      "st": "SOURCED",
+      "s": "HX711_BRD"
+     },
+     {
+      "v": [
+       2.54,
+       20.32
+      ],
+      "st": "SOURCED",
+      "s": "HX711_BRD"
+     },
+     {
+      "v": [
+       27.94,
+       20.32
+      ],
+      "st": "SOURCED",
+      "s": "HX711_BRD"
+     }
+    ]
+   },
+   "above_pcb_max": {
+    "v": 23.0,
+    "st": "ESTIMATE",
+    "n": "worst case: vertical 0.1in header (2.5) + female Dupont (~14.5) + wire bend (~6). Soldering wires straight to the pads drops this to ~3 mm."
+   },
+   "below_pcb": {
+    "v": 2.0,
+    "st": "ESTIMATE",
+    "n": "through-hole pin stubs"
+   },
+   "headers": [
+    {
+     "id": "load_cell_JP4",
+     "edge": "-x",
+     "x": {
+      "v": 1.27,
+      "st": "SOURCED",
+      "s": "HX711_BRD"
+     },
+     "y_pins": {
+      "v": [
+       6.35,
+       8.89,
+       11.43,
+       13.97,
+       16.51
+      ],
+      "st": "SOURCED",
+      "s": "HX711_BRD"
+     },
+     "pins": "YLW(shield/SD), GRN(A+), WHT(A-), BLK(E-), RED(E+) -- from y=6.35 up (HX711_BRD silkscreen)"
+    },
+    {
+     "id": "mcu_J1",
+     "edge": "+x",
+     "x": {
+      "v": 29.21,
+      "st": "SOURCED",
+      "s": "HX711_BRD"
+     },
+     "y_pins": {
+      "v": [
+       6.35,
+       8.89,
+       11.43,
+       13.97,
+       16.51
+      ],
+      "st": "SOURCED",
+      "s": "HX711_BRD"
+     },
+     "pins": "GND, CLK, DAT, VCC(5V excitation), VDD(3V3 logic) -- from y=6.35 up (HX711_BRD silkscreen; VCC/VDD per WIRING.md)"
+    },
+    {
+     "id": "B_channel_JP2",
+     "x": {
+      "v": 21.59,
+      "st": "SOURCED",
+      "s": "HX711_BRD"
+     },
+     "note": "B+/B- unused"
+    }
+   ],
+   "wire_bend_zone": {
+    "v": 10.0,
+    "st": "DESIGN",
+    "n": "clear zone off each header edge for jumper/lead bends"
+   },
+   "variant_flag": "Generic green 'HX711 module' boards (as in cad/params.py CONCEPT_HX711_BOARD 34 x 21, ESTIMATE) vary by vendor in size, hole count/position and pin order -- MEASURE the board you have."
+  },
+  "load_cells": {
+   "TAL220": {
+    "name": "SparkFun SEN-13329 TAL220 10 kg straight bar",
+    "L": {
+     "v": 80.0,
+     "st": "SOURCED",
+     "s": "TAL220_DS"
+    },
+    "W": {
+     "v": 12.7,
+     "st": "SOURCED",
+     "s": "TAL220_DS"
+    },
+    "H": {
+     "v": 12.7,
+     "st": "SOURCED",
+     "s": "TAL220_DS"
+    },
+    "holes_from_each_end": {
+     "v": [
+      5.0,
+      20.0
+     ],
+     "st": "SOURCED",
+     "s": "TAL220_DS",
+     "n": "5 + 15"
+    },
+    "hole_cc": {
+     "v": 15.0,
+     "st": "SOURCED",
+     "s": "TAL220_DS"
+    },
+    "fixed_end": "cable end, 2x M5 (TAL220_DS)",
+    "free_end": "force-arrow (F) end, 2x M4 (TAL220_DS)",
+    "clear_hole_M4": {
+     "v": 4.5,
+     "st": "SOURCED",
+     "s": "ISO273"
+    },
+    "clear_hole_M5": {
+     "v": 5.5,
+     "st": "SOURCED",
+     "s": "ISO273"
+    },
+    "gauge_zone_from_cable_end": {
+     "v": [
+      20.0,
+      60.0
+     ],
+     "st": "DERIVED",
+     "s": "TAL220_DS",
+     "n": "between inner holes; nothing may touch the bar here"
+    },
+    "wires": {
+     "v": "4 x d0.8",
+     "st": "SOURCED",
+     "s": "TAL220_DS"
+    },
+    "lead_len": {
+     "v": [
+      220.0,
+      250.0
+     ],
+     "st": "SOURCED",
+     "s": "TAL220_DS",
+     "n": "datasheet 220; SparkFun page (TAL220_PAGE) 250"
+    },
+    "safe_overload_pct": {
+     "v": 120,
+     "st": "SOURCED",
+     "s": "TAL220_DS"
+    }
+   },
+   "TAL220B": {
+    "name": "SparkFun SEN-14729 TAL220B 5 kg straight bar",
+    "L": {
+     "v": 55.0,
+     "st": "SOURCED",
+     "s": "TAL220B_DS"
+    },
+    "W": {
+     "v": 12.7,
+     "st": "SOURCED",
+     "s": "TAL220B_DS"
+    },
+    "H": {
+     "v": 12.7,
+     "st": "SOURCED",
+     "s": "TAL220B_DS"
+    },
+    "hole_cc": {
+     "v": 40.0,
+     "st": "SOURCED",
+     "s": "TAL220B_DS"
+    },
+    "holes_from_each_end": {
+     "v": [
+      7.5
+     ],
+     "st": "DERIVED",
+     "s": "TAL220B_DS",
+     "n": "(55-40)/2, symmetric as drawn"
+    },
+    "fixed_end": "cable end, M5 (TAL220B_DS)",
+    "free_end": "far end, M5 (TAL220B_DS)",
+    "wires": {
+     "v": "4 x d0.8",
+     "st": "SOURCED",
+     "s": "TAL220B_DS"
+    },
+    "lead_len": {
+     "v": 200.0,
+     "st": "SOURCED",
+     "s": "TAL220B_DS"
+    },
+    "safe_overload_pct": {
+     "v": 120,
+     "st": "SOURCED",
+     "s": "TAL220B_DS"
+    }
+   },
+   "mounting": {
+    "rule": "Z-stack: base spacer under the FIXED (cable) end only, platform spacer on top of the FREE end only; the bar spans between as a cantilever. Arrow on the bar points in the load direction (WIRING.md / SparkFun).",
+    "min_flex_gap": {
+     "v": 2.0,
+     "st": "DESIGN",
+     "n": "min air gap under the free end and over the fixed end; full-scale deflection is not on either datasheet (ESTIMATE: well under 1 mm for these parallel-beam bars) -- Scout's FLEX_GAP 10 satisfies this"
+    },
+    "overload_stop": "recommended: printed stop under the platform edge at ~1-1.5 mm (DESIGN); README notes v0.1 has none",
+    "screw_engagement": "M4 >= 6 mm, M5 >= 7.5 mm (1.5 x d, DESIGN); screw tip must not pass the bar's far face into the flex gap; thread depth not on the datasheets -- measure",
+    "bundle_od": {
+     "v": 2.0,
+     "st": "ESTIMATE",
+     "n": "4 x d0.8 wires bundled ~1.9-2.0; Scout's CABLE_OD 5.0 is an ESTIMATE -- measure"
+    },
+    "miniature_note": "Load cells are full size too: TAL220 needs 80 mm, TAL220B 55 mm. For a miniature rig prefer TAL220B. Firmware MIN_LOAD_G = 50 g (WIRING.md): a miniature tote must weigh > 50 g empty (aim >= 100 g, DESIGN) or it reads as an empty slot, and R5's 60% lift-off drop needs a real mass."
+   }
+  }
+ },
+ "rules": {
+  "min_wall": {
+   "v": 1.2,
+   "st": "DESIGN",
+   "n": "FDM minimum wall (brief); bay walls use 2.0"
+  },
+  "bay_wall": {
+   "v": 2.0,
+   "st": "DESIGN"
+  },
+  "bay_floor": {
+   "v": 2.0,
+   "st": "DESIGN"
+  },
+  "bay_lid": {
+   "v": 2.0,
+   "st": "DESIGN"
+  },
+  "fit_clearance_per_side": {
+   "v": [
+    0.2,
+    0.3
+   ],
+   "st": "DESIGN",
+   "n": "board pockets/ledges: 0.2-0.3 mm per side"
+  },
+  "min_board_to_board": {
+   "v": 3.0,
+   "st": "DESIGN"
+  },
+  "min_board_to_wall": {
+   "v": 0.5,
+   "st": "DESIGN",
+   "n": "> fit clearance + print tolerance"
+  },
+  "max_port_recess": {
+   "v": 1.5,
+   "st": "DESIGN",
+   "n": "PCB edge to inner wall face on a port edge"
+  },
+  "min_cutout_web": {
+   "v": 1.2,
+   "st": "DESIGN",
+   "n": "material between cutouts and to corners/floor/lid = min wall"
+  },
+  "min_top_clearance": {
+   "v": 1.0,
+   "st": "DESIGN"
+  },
+  "outside_plug_zone": {
+   "v": 40.0,
+   "st": "ESTIMATE",
+   "n": "keep 40 mm clear outside the front and right walls for plugs + cable bends"
+  },
+  "usb_bend_radius": {
+   "v": 25.0,
+   "st": "ESTIMATE",
+   "n": "no authoritative figure; ~5-10x a 3.5-5 mm USB cable OD"
+  },
+  "print_bed": {
+   "v": [
+    220.0,
+    220.0,
+    250.0
+   ],
+   "st": "DESIGN",
+   "n": "cad/params.py BED_XYZ"
+  },
+  "inserts": "Pi 5: M2.5 brass heat-set inserts in 6 mm OD bosses (hole per insert vendor's spec, ESTIMATE ~3.5-4.0 mm) for repeated assembly; or M2.5 self-tapping into a ~2.2 mm pilot (ESTIMATE) for a few cycles. HX711: M3 heat-set or self-tap M3 into ~2.7 mm pilot (ESTIMATE). ESP32: no screws (pedestal + strap)."
+ },
+ "layout": {
+  "name": "Layout A: 'port wall' on the right, Pi in the front-right corner",
+  "frame": "bay interior; origin = inner front-left floor corner; X right (wall 'right' at X=bay.L), Y back (wall 'front' at Y=0), Z up from inner floor",
+  "bay": {
+   "L": {
+    "v": 142.0,
+    "st": "DESIGN"
+   },
+   "W": {
+    "v": 90.0,
+    "st": "DESIGN"
+   },
+   "H": {
+    "v": 30.0,
+    "st": "DESIGN"
+   }
+  },
+  "placements": [
+   {
+    "part": "rpi5",
+    "id": "pi",
+    "rot": 0,
+    "x0": 56.0,
+    "y0": 1.0,
+    "z_pcb": 5.0,
+    "why": "USB-C + micro-HDMI face the front wall, Ethernet + 4x USB-A face the right wall; 5 mm M2.5 standoffs"
+   },
+   {
+    "part": "esp32_devkitc_v4",
+    "id": "esp32",
+    "rot": 90,
+    "x0": 86.7,
+    "y0": 61.0,
+    "z_pcb": 21.0,
+    "why": "USB end on the right wall next to the Pi USB ports (short external jumper; reflash from outside); raised on a 21 mm central pedestal so pins-down Dupont jumpers fit"
+   },
+   {
+    "part": "hx711_sparkfun",
+    "id": "hx711_S1",
+    "rot": 0,
+    "x0": 10.0,
+    "y0": 4.0,
+    "z_pcb": 3.0,
+    "why": "S1 / T01 left slot; load-cell edge faces the left wall grommet"
+   },
+   {
+    "part": "hx711_sparkfun",
+    "id": "hx711_S2",
+    "rot": 0,
+    "x0": 10.0,
+    "y0": 32.0,
+    "z_pcb": 3.0,
+    "why": "S2 / T02 right slot"
+   }
+  ],
+  "passthroughs": [
+   {
+    "id": "lead_S1",
+    "wall": "left",
+    "along": 15.43,
+    "z_c": 10.0,
+    "d": 6.0,
+    "why": "S1 load-cell 4-wire lead + grommet; zip-tie anchor slot inside"
+   },
+   {
+    "id": "lead_S2",
+    "wall": "left",
+    "along": 43.43,
+    "z_c": 10.0,
+    "d": 6.0,
+    "why": "S2 load-cell lead"
+   },
+   {
+    "id": "led_harness",
+    "wall": "back",
+    "along": 30.0,
+    "z_c": 10.0,
+    "d": 6.0,
+    "why": "slot LEDs S1/S2 (+ optional shelf LEDs)"
+   }
+  ],
+  "lid_vent": {
+   "x": [
+    56.0,
+    128.0
+   ],
+   "y": [
+    1.0,
+    57.0
+   ],
+   "why": "open grille over the Pi + Active Cooler (blower intake from above)"
+  }
+ }
+}

@@ -1,0 +1,9 @@
+{
+  "source": "stl/concept_rig_assembly_PLACEHOLDER.stl",
+  "points": 11138,
+  "format": "little-endian float32 x,y,z interleaved",
+  "units": "unit sphere (divide-by 1.1383 m)",
+  "up": "+Y",
+  "front": "-Z (aisle side)",
+  "status": "CAD concept, PLACEHOLDER sizes, viewing only"
+}

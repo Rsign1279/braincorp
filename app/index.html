@@ -4,31 +4,108 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>StockTrace — laptop-only demo (SIMULATED)</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/app/styles.css">
 </head>
-<body>
+<body class="fx">
+  <canvas id="fx-stage" aria-hidden="true"></canvas>
+  <div class="fx-light" aria-hidden="true"><i></i><i></i><i></i></div>
   <div id="app">
     <header class="top">
-      <div class="brand">
-        <span class="logo">ST</span>
-        <div>
-          <h1>StockTrace</h1>
-          <p class="sub">Laptop-only demo · IGNITE Brain Corp pitch</p>
-        </div>
-      </div>
-      <div class="banners">
-        <span class="tag sim" id="hw-badge">SIMULATED</span>
-        <span class="tag">Not live Walmart or BrainOS data</span>
-      </div>
-      <nav class="tabs" id="tabs">
+      <nav class="tabs" id="tabs" aria-label="Demo views">
         <a href="#picker" data-view="picker">Picker</a>
         <a href="#stocker" data-view="stocker">Stocker</a>
         <a href="#twin" data-view="twin">Twin view</a>
         <a href="#runner" data-view="runner">Scenario runner</a>
       </nav>
+      <div class="brand">
+        <span class="rule" aria-hidden="true"></span>
+        <div>
+          <h1>StockTrace</h1>
+          <p class="sub">Laptop-only demo · IGNITE Brain Corp pitch</p>
+        </div>
+        <span class="rule" aria-hidden="true"></span>
+      </div>
+      <div class="banners">
+        <span class="tag sim" id="hw-badge">SIMULATED</span>
+        <span class="tag">Not live Walmart or BrainOS data</span>
+        <button type="button" class="say" data-go="console">Open the demo</button>
+      </div>
+      <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="tabs"><span></span><span></span></button>
     </header>
 
-    <div class="honesty" id="honesty"></div>
+    <div class="landing">
+      <section class="panel hero" data-shape="case" aria-label="StockTrace">
+        <h2 class="side-word left reveal">Restock</h2>
+        <h2 class="side-word right reveal">Verified</h2>
+        <p class="float-label reveal">Floating: DEMO-CEREAL case <span class="tag sim">SIMULATED SKU</span></p>
+        <div class="hero-foot">
+          <div class="hero-left reveal">
+            <div class="hero-chips">
+              <span>QR identity</span><span>Two load-cell slots</span>
+              <span>Shelf check</span><span>Pi 5 + ESP32</span>
+            </div>
+            <hr>
+            <p class="statement">Restock verification for the aisle.<br>The QR decides. The weight confirms.</p>
+          </div>
+          <div class="hero-cta reveal">
+            <button type="button" class="cta solid" data-go="twin">Open the demo</button>
+            <button type="button" class="cta ghost" data-go="runner">Run the milestone</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel stream" data-shape="path" aria-label="Backroom to shelf">
+        <p class="stream-line reveal"><span>Backroom</span><span>Cart</span><span>Bay</span><span>Shelf</span></p>
+      </section>
+
+      <section class="panel form" data-shape="tote" aria-label="Where every case lands right">
+        <div class="form-top reveal">
+          <h2 class="display">Where every case<br>lands right</h2>
+          <p class="muted-s">Tote T01 rides slot S1 from the backroom to bay B3. A wrong tote or a wrong bay is caught on the spot.</p>
+        </div>
+        <div class="form-foot">
+          <dl class="stats reveal">
+            <div><dt>138</dt><dd>automated tests passing</dd></div>
+            <div><dt>7</dt><dd>task states, OPEN to VERIFIED</dd></div>
+            <div><dt>2</dt><dd>cart slots, one load cell each</dd></div>
+          </dl>
+          <h2 class="display right reveal">Built for the<br>sales floor</h2>
+        </div>
+      </section>
+
+      <section class="panel shaped" data-shape="wave" aria-label="How StockTrace checks a restock">
+        <div class="shaped-head reveal">
+          <h2 class="display">Shaped for<br>the next restock</h2>
+          <p class="muted-s">Four checks stand between a case and a VERIFIED shelf. In this demo the hardware is <span class="tag sim">SIMULATED</span>.</p>
+        </div>
+        <div class="cards">
+          <article class="wcard reveal"><span class="num">01</span><p>The stocker claims the task and scans the tote. Scan T02 by mistake and StockTrace says "Wrong tote."</p><h3>QR decides</h3></article>
+          <article class="wcard reveal"><span class="num">02</span><p>T01 sits on slot S1. Its load cell must read the expected weight before the task moves to LOADED.</p><h3>Weight confirms</h3></article>
+          <article class="wcard reveal"><span class="num">03</span><p>Scan bay A2 and it's "Wrong bay." Scan B3 and the task is AT_BAY, with slot S1's LED lit.</p><h3>Right bay, right slot</h3></article>
+          <article class="wcard reveal"><span class="num">04</span><p>Two units go on B3. The bay QR and the SKU QR are both read, and a person confirms the count.</p><h3>Shelf check</h3></article>
+        </div>
+      </section>
+
+      <section class="panel verify" data-shape="rig" aria-label="The StockTrace rig">
+        <h2 class="mega reveal">Verify</h2>
+        <p class="side-copy left reveal">Ready to see it work? Run the scripted restock and watch one task move from OPEN to VERIFIED.</p>
+        <p class="side-copy right reveal"><span class="tag">CAD concept</span> The rig is drawn from our CAD model, with placeholder sizes until the real parts are measured.</p>
+        <div class="verify-bar reveal">
+          <button type="button" data-go="picker">Picker</button>
+          <button type="button" data-go="stocker">Stocker</button>
+          <button type="button" data-go="twin">Twin view</button>
+          <button type="button" class="go" data-go="runner">Start the demo <span aria-hidden="true">→</span></button>
+        </div>
+      </section>
+    </div>
+
+    <section id="console" class="console" aria-label="Live demo console">
+      <div class="console-head">
+        <p class="eyebrow">Live demo console</p>
+        <h2 class="display">The restock,<br>step by step</h2>
+      </div>
+<div class="honesty" id="honesty"></div>
 
     <section id="live-qr" class="live-qr" aria-label="Live QR input">
       <div class="live-qr-copy">
@@ -51,6 +128,7 @@
     <main id="main">
       <p class="boot">Loading simulated aisle…</p>
     </main>
+    </section>
 
     <footer class="foot">
       <span>Thresholds from SPEC.md v0.1 (tunable in config/rules.json). Hardware is simulated: cart LEDs, load cells, and shelf checks.</span>
@@ -58,5 +136,7 @@
     </footer>
   </div>
   <script src="/app/ui.js" type="module"></script>
+  <script src="/app/fx/landing.js" type="module"></script>
+  <script src="/app/fx/stage.js" type="module"></script>
 </body>
 </html>

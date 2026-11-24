@@ -11,7 +11,7 @@
 ## 1. Honesty rules (read before rehearsal)
 
 1. Every claim carries a tag, said out loud or on screen: **[LIVE]** works in the demo you are running; **[SIMULATED]** is sim hardware, a mock, or seeded aisle data; **[PROPOSED]** is future work.
-2. The cart/rig is a **CAD concept** (the script also says "concept render"). Sizes are placeholders. Never call it a photo or a built product.
+2. Every rig view drawn from our CAD files is a **CAD concept**; Rahul's Nov 18 cart picture is a **concept image**. Sizes are placeholders. Never call it a photo or a built product.
 3. **No logos** on any slide or screen. Walmart and Brain Corp appear only as plain text, and only to cite public sources.
 4. **No partnership, endorsement, or contact** with Walmart or Brain Corp. **No BrainOS API** claim. Section 5 of `RESEARCH.md` is PROPOSED only.
 5. **$0 budget.** We ask for feedback, not funding.
@@ -22,7 +22,7 @@
 
 ## 2. Slide by slide
 
-The script has **7 slides** (not 5). At 140 words per minute the spoken blocks are about 65 / 51 / 53 / 44 / 38 / 28 / 28 seconds, roughly 5:07 in total, so there is no spare time; rehearse to the script, not ad lib.
+The script has **7 slides** (not 5). At 140 words per minute the spoken blocks are about 66 / 51 / 53 / 44 / 38 / 28 / 28 seconds, roughly 5:07 in total, so there is no spare time; rehearse to the script, not ad lib.
 
 | # | Slide (from script) | Must be on screen | Tag(s) | Evidence to have ready |
 | --- | --- | --- | --- | --- |
@@ -30,7 +30,7 @@ The script has **7 slides** (not 5). At 140 words per minute the spoken blocks a
 | 2 | The idea: evidence for one restock handoff | "QR identity + confirmed lift + fresh shelf check" | SIMULATED (aisle data), PROPOSED (robot re-check) | `SPEC.md` §4 |
 | 3 | The demo: Milestone 1 | The live app (section 3 below), SIMULATED badge visible unless the cart reads LIVE | SIMULATED / LIVE | `SPEC.md` §6 |
 | 4 | When things go wrong | Wrong tote, Wrong SKU, PARTIAL, HARDWARE LOST | SIMULATED (mocked serial) | `qa/run6`–`run9` |
-| 5 | What we have tested | "10 of 10 laptop-only runs, 0 false closes"; 138 automated tests; 9 QA runs | SIMULATED hardware | `qa/run3/REPORT.md`, `qa/README.md` |
+| 5 | What we have tested | "10 of 10 laptop-only runs, 0 false closes"; 143 automated tests; 9 QA runs | SIMULATED hardware | `qa/run3/REPORT.md`, `qa/README.md` |
 | 6 | What's next | Live scanner, ESP32 + load cells; robot re-check | PROPOSED | `STATUS.md` |
 | 7 | The ask | "Feedback, not a partnership. Budget $0." | — | — |
 | B1 | **Backup: How we fit** (show only if asked) | Competitor table, 4 rows max: Brain Corp Inventory Scan, Simbe Tally, Walmart VizPick, StockTrace. Line: "Scanners find the gap; StockTrace proves the fix." | sources in footer | `RESEARCH.md` §4 |
@@ -80,7 +80,7 @@ Short honest answers with sources are in [`RESEARCH.md` §6](RESEARCH.md#6-quest
 
 | Fact | Value | Checked against |
 | --- | --- | --- |
-| Automated tests | 138 pass of 138 | `npm test` on `0394c00` (clean tree, Nov 24) |
+| Automated tests | 143 pass of 143 | `npm test` on `c218b3f` (Nov 24) |
 | QA runs | 9 (`qa/run1` … `qa/run9`) | folder listing, `qa/README.md` |
 | Cart slots | 2 (S1, S2) | `SPEC.md` §1 |
 | Bays | 6 (A1–A3, B1–B3); demo uses A2 and B3 | `SPEC.md` §1, `config/rules.json` |
@@ -90,12 +90,12 @@ Short honest answers with sources are in [`RESEARCH.md` §6](RESEARCH.md#6-quest
 
 ## 6. Suggested script edits
 
-These are suggestions for Rahul; `PITCH_SCRIPT.md` is unchanged.
+These are suggestions for Rahul. Items 1, 2 and 4 were applied to `PITCH_SCRIPT.md` and the deck on Nov 24; the rest are unchanged.
 
-1. **Slide 1, Fast Company "about two and a half minutes".** On Nov 24 our fetch of the Fast Company page was blocked, so that number is not re-confirmed. The same-day primary source, [Walmart Global Tech (Jun 3, 2021)](https://tech.walmart.com/content/walmart-global-tech/en_us/blog/post/our-new-augmented-reality-feature-for-associates.html), says "what previously took associates several minutes ... now takes an average of 42 seconds." Suggested line: "In June 2021, Walmart said finding the right back-room box used to take several minutes, and about forty-two seconds with its AR app." Keep Fast Company only if someone re-opens it and sees the 2.5-minute figure.
-2. **Slide 1, the 20% figure.** The source says it was in Walmart's **test stores**, "in some of the categories that tend to be our hardest to pick." Add "in test stores": "...a twenty percent gain in first-try finds in some hard-to-pick categories, in test stores."
+1. **(Applied Nov 24.) Slide 1, Fast Company "about two and a half minutes".** On Nov 24 our fetch of the Fast Company page was blocked, so that number is not re-confirmed. The same-day primary source, [Walmart Global Tech (Jun 3, 2021)](https://tech.walmart.com/content/walmart-global-tech/en_us/blog/post/our-new-augmented-reality-feature-for-associates.html), says "what previously took associates several minutes ... now takes an average of 42 seconds." Suggested line: "In June 2021, Walmart said finding the right back-room box used to take several minutes, and about forty-two seconds with its AR app." Keep Fast Company only if someone re-opens it and sees the 2.5-minute figure.
+2. **(Applied Nov 24.) Slide 1, the 20% figure.** The source says it was in Walmart's **test stores**, "in some of the categories that tend to be our hardest to pick." Add "in test stores": "...a twenty percent gain in first-try finds in some hard-to-pick categories, in test stores."
 3. **Slide 2 or 7, one positioning line (optional, keep the word count).** "Shelf-scanning robots find the gap. StockTrace proves the fix." Supported by Sam's Club's Inventory Scan description ([Oct 2022](https://corporate.walmart.com/about/samsclub/news/2022/10/20/sams-club-finalizes-national-deployment-of-inventory-scan-brain-corp-becomes-the-worlds-largest-supplier-of-robotic-inventory-scanners)). If added, cut the same number of words elsewhere; the talk is already ~5:07.
-4. **Rig label.** The script says "concept render"; the app and `SPEC.md` §7 say "CAD concept". Pick one for slides, e.g. "CAD concept render".
+4. **(Applied Nov 24.) Rig label.** CAD views are labeled "CAD concept" everywhere, matching the app and `SPEC.md` §7; Rahul's own cart picture stays "concept image".
 5. **Slide count.** The team has been calling it a 5-slide pitch, but the script has 7. Either keep 7 (fits ~5:07) or merge 6 into 7; don't add slides.
 
 Nothing found in research contradicts the script's honesty rules, the 16% CMR figure (re-checked in the HBS-hosted PDF), the Walmart Oct 2020 source, or the "no public number for endcap-move time" statement.

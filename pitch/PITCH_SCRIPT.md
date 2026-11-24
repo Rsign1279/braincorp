@@ -6,11 +6,11 @@
 **Author:** Signal (SEO & AEO Desk). First draft: Tuesday, Nov 17, 2026.  
 **Spec of record:** `SPEC.md` v0.1, including the disconnect rules at `c56370a`.  
 **Budget:** $0.  
-**Spoken length:** 699 words, about 5.0 minutes at 140 words per minute.
+**Spoken length:** 716 words, about 5.1 minutes at 140 words per minute.
 
 **How to use this file.** Read only the **Spoken** blocks aloud. Slide titles and the one-line on-screen text stay on the slide unless you choose to read them. Whenever you make a claim, say or point to its label: [LIVE], [SIMULATED], or [PROPOSED].
 
-**Cart image:** Rahul confirmed Nov 18 that the cart image is a concept render, not a real photo. Label it "concept render" on every slide that shows it, and the STL views from it too.
+**Cart image:** Rahul confirmed Nov 18 that his cart image is not a real photo. Label that picture "concept image" on every slide that shows it. Every view drawn from our CAD files (STL views, CAD renders, the app's rig) is labeled "CAD concept".
 
 **Honesty rules (do not skip):**
 
@@ -19,7 +19,7 @@
 - Shelf lights stay off by default. The cart lights the correct slot. The bay QR confirms the shelf. An on-screen bay guide is only a guide, never evidence.
 - If LocateAnything output is shown, it is recorded and must stay labeled "research evaluation, not part of the product" (NVIDIA non-commercial license).
 - Do not say "Tesla Vision" or claim Tesla technology or affiliation. If asked about visual inspiration, say only "inspired by camera-based perception."
-- Any cart photo or CAD view is a "concept render" unless a real cart photo is confirmed.
+- Any CAD view is a "CAD concept"; Rahul's Nov 18 cart picture is a "concept image". Neither is a real cart photo unless one is confirmed.
 - No claim of a Walmart or Brain Corp partnership, endorsement, or contact. No BrainOS API claim. Seeded store data is [SIMULATED].
 - Budget is $0. We are not asking for funding.
 
@@ -45,13 +45,13 @@
 
 A picker is sent to a bay that used to hold the case. The endcap has moved. The product is still in the store, but the location is stale.
 
-We use only public numbers. In June 2021, Walmart told Fast Company it used to take about two and a half minutes to find the right back-room box, and forty-two seconds with Walmart's own app. That is 2021 back-room search, not a time we measured. In October 2020, Walmart reported a twenty percent first-time pick-rate gain in some hard categories. Outside Walmart, a 2001 study of one large retailer found sixteen percent of the items shoppers asked staff for could not be found, not because they were out of stock, but because they were misplaced in storage or the wrong aisle. We have no public number for time lost when a sales-floor endcap moves. Our demo is that case: A2 moved to B3.
+We use only public numbers. In June 2021, Walmart said finding the right back-room box used to take associates several minutes, and now takes an average of forty-two seconds with its own app. That is 2021 back-room search, not a time we measured. In October 2020, Walmart reported a twenty percent first-time pick-rate gain in test stores, in some of its hardest-to-pick categories. Outside Walmart, a 2001 study of one large retailer found sixteen percent of the items shoppers asked staff for could not be found, not because they were out of stock, but because they were misplaced in storage or the wrong aisle. We have no public number for time lost when a sales-floor endcap moves. Our demo is that case: A2 moved to B3.
 
 **Sources (not on the slide):**
 
-- Mark Wilson, "This behind-the-scenes app keeps Walmart's shelves stocked all the time," *Fast Company*, June 3, 2021, [https://www.fastcompany.com/90642935/this-behind-the-scenes-app-keeps-walmarts-shelves-stocked-all-the-time](https://www.fastcompany.com/90642935/this-behind-the-scenes-app-keeps-walmarts-shelves-stocked-all-the-time).
+- Srini Venkatesan, "Our new Augmented Reality feature for associates has made inventory that plays 'hide and seek' a thing of the past," Walmart Global Tech blog, June 3, 2021, [https://tech.walmart.com/content/walmart-global-tech/en_us/blog/post/our-new-augmented-reality-feature-for-associates.html](https://tech.walmart.com/content/walmart-global-tech/en_us/blog/post/our-new-augmented-reality-feature-for-associates.html). Exact wording: "what previously took associates several minutes to complete now takes an average of 42 seconds." (Replaces the Fast Company "about two and a half minutes" figure, which could not be re-confirmed.)
 - Ananth Raman, Nicole DeHoratius, and Zeynep Ton, "Execution: The Missing Link in Retail Operations," *California Management Review* 43, no. 3 (Spring 2001), [PDF hosted by Harvard Business School](https://www.hbs.edu/faculty/Shared%20Documents/conferences/2014-strategy-research/Execution%20-%20The%20Missing%20Link%20in%20Retail%20Operations.pdf). The 16% is at an unnamed retailer ("Beta"), not Walmart; say "one large retailer".
-- John Crecelius, "In This New Era of Retail, We're Testing New Ways to Operate, and It's the Customer Who Wins," Walmart Corporate, October 29, 2020, [https://corporate.walmart.com/news/2020/10/29/in-this-new-era-of-retail-were-testing-new-ways-to-operate-and-its-the-customer-who-wins](https://corporate.walmart.com/news/2020/10/29/in-this-new-era-of-retail-were-testing-new-ways-to-operate-and-its-the-customer-who-wins).
+- John Crecelius, "In This New Era of Retail, We're Testing New Ways to Operate, and It's the Customer Who Wins," Walmart Corporate, October 29, 2020, [https://corporate.walmart.com/news/2020/10/29/in-this-new-era-of-retail-were-testing-new-ways-to-operate-and-its-the-customer-who-wins](https://corporate.walmart.com/news/2020/10/29/in-this-new-era-of-retail-were-testing-new-ways-to-operate-and-its-the-customer-who-wins). The 20% is from Walmart's test stores, "in some of the categories that tend to be our hardest to pick."
 
 ---
 
@@ -65,7 +65,7 @@ StockTrace is a student-team prototype for this IGNITE brief. It closes a restoc
 
 QR decides tote, case, and bay identity. Weight never tells items apart; it only confirms a lift of at least sixty percent on the lit slot, held stable. The cart lights the correct slot. Shelf lights stay off and are never evidence. A bay name on screen is only a guide.
 
-Aisle data is [SIMULATED]. A robot re-check is [PROPOSED]. A cart picture is labeled "concept render". LocateAnything, if shown, is recorded and labeled "research evaluation, not part of the product."
+Aisle data is [SIMULATED]. A robot re-check is [PROPOSED]. A cart picture is labeled "CAD concept". LocateAnything, if shown, is recorded and labeled "research evaluation, not part of the product."
 
 ---
 
@@ -137,7 +137,7 @@ We are asking for feedback, not a partnership and not funding. Budget is zero do
 - Independent observer shelf record is still NA in the QA reports. The blank sheet now exists (`qa/OBSERVER_RECORD.md`, `e9ba825`) and gets filled in at the Nov 27 trials; until then the script says "still ahead".
 - Cable-drop rules pass QA runs 7 and 8 with a mocked port (`qa/run7/REPORT.md`, `qa/run8/REPORT.md`; R6-4 closed on `2a643db`). R8-1 closed on `4ef2c3b` (QA run 9, `af4bc5d`); the laptop-only build is confirmed. Still open: a real ESP32 unplug with live `hello` and load-cell zero.
 - Cart deck and tote measurements, and which parts are in hand or borrowable, are still waiting on the team (`STATUS.md`).
-- CAD: Scout's concept rig STL (`b95b0f7`, QA pass `ba531b9`) is modeled as a table with legs, as in the concept image, and every size is a placeholder. Show it only as "concept render". Whether the real build is a table or a cart is Rahul's call; once he answers, "cart" wording in this script changes to match.
+- CAD: Scout's concept rig STL (`b95b0f7`, QA pass `ba531b9`) is modeled as a table with legs, as in the concept image, and every size is a placeholder. Show it only as "CAD concept". Whether the real build is a table or a cart is Rahul's call; once he answers, "cart" wording in this script changes to match.
 - Repo: private GitHub repo [Rsign1279/braincorp](https://github.com/Rsign1279/braincorp), live Nov 19. Not for public sharing until the pitch claims are approved.
 - Endcap-move time cost: still no public figure for associate time lost when a sales-floor endcap moves, and the script says so out loud. Slide 1 now adds the closest sourced fact instead: 16% of requested items misplaced, not out of stock, at one large retailer (Raman, DeHoratius & Ton, *California Management Review*, 2001).
 - Name: Rahul confirmed Nov 19 that we keep StockTrace (`SPEC.md` §8 can close).

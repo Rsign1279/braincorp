@@ -43,7 +43,7 @@ flowchart LR
 
 ```bash
 npm start      # http://localhost:8080, Node 20+, no dependencies, works offline
-npm test       # 143 tests
+npm test       # 144 tests
 node scripts/run-milestone.mjs bar   # 10-run milestone bar
 ```
 

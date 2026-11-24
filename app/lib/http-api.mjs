@@ -9,7 +9,10 @@ async function readBody(req) {
   const raw = Buffer.concat(chunks).toString("utf8");
   if (!raw) return {};
   try {
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    // Fuzz F2: null, arrays and bare values used to crash handlers with a 500.
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return { raw };
+    return parsed;
   } catch {
     return { raw };
   }
@@ -45,6 +48,14 @@ export function createSession() {
     getState: () => engine.getState(),
   });
   return { engine, scanInput };
+}
+
+// Fuzz F3: scripted runs are SIMULATED (SPEC: mode is chosen before a run, never
+// switched mid-run). With a live cart they used to fail with a raw 500.
+export const SCRIPTED_NEEDS_SIM = "Scripted runs are SIMULATED. Disconnect the cart first, then run them.";
+function liveCart(engine) {
+  const hw = engine.hardware;
+  return hw?.live === true || hw?.mode === "LIVE" || hw?.mode === "HARDWARE LOST";
 }
 
 export async function handleApi(req, res, session) {
@@ -113,6 +124,7 @@ export async function handleApi(req, res, session) {
     }
     if (pathname === "/api/milestone" && method === "POST") {
       const body = await readBody(req);
+      if (liveCart(engine)) return json(res, 409, { ...engine.getState(), error: SCRIPTED_NEEDS_SIM });
       try {
         const state = runMilestone(engine, body);
         return json(res, 200, state);
@@ -122,8 +134,12 @@ export async function handleApi(req, res, session) {
     }
     if (pathname === "/api/milestone-bar" && method === "POST") {
       const body = await readBody(req);
-      const result = runMilestoneBar(engine, body);
-      return json(res, 200, result);
+      if (liveCart(engine)) return json(res, 409, { ...engine.getState(), error: SCRIPTED_NEEDS_SIM });
+      try {
+        return json(res, 200, runMilestoneBar(engine, body));
+      } catch (err) {
+        return json(res, 200, { ...engine.getState(), error: String(err.message ?? err) });
+      }
     }
     if (pathname === "/api/hardware/connect" && method === "POST") {
       const body = await readBody(req);

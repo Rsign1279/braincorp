@@ -336,8 +336,10 @@ async function onClick(ev) {
   if (act === "place") await api("/api/place", { method: "POST", body: JSON.stringify({ slot: btn.dataset.slot, toteId: btn.dataset.tote }) });
   if (act === "remove") await api("/api/remove", { method: "POST", body: JSON.stringify({ slot: btn.dataset.slot, dropFraction: 1 }) });
   if (act === "reset") await api("/api/reset", { method: "POST", body: "{}" });
-  if (act === "milestone") await api("/api/milestone", { method: "POST", body: "{}" });
-  if (act === "bar") await api("/api/milestone-bar", { method: "POST", body: "{}" });
+  if (act === "milestone" || act === "bar") {
+    const r = await api(act === "bar" ? "/api/milestone-bar" : "/api/milestone", { method: "POST", body: "{}" });
+    if (r?.error) setCartStatus(r.error);
+  }
   if (act === "card") await api(`/api/cards/${btn.dataset.card}/run`, { method: "POST", body: "{}" });
   if (act === "pick") await api("/api/pick", { method: "POST", body: JSON.stringify({ outcome: btn.dataset.outcome }) });
   await refresh();

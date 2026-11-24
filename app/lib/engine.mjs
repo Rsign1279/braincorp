@@ -962,9 +962,12 @@ export function createEngine(options = {}) {
       readable: input.readable,
     };
     if (task.status !== "PLACED" && task.status !== "PARTIAL") {
-      if (task.status !== "AT_BAY" && task.status !== "LOADED" && task.status !== "CLAIMED" && task.status !== "OPEN") {
-        // fall through only for unexpected, still evaluate freshness vs removal
-      }
+      // SPEC §5: only PLACED/PARTIAL accept a shelf check. VERIFIED is final, so a
+      // later qty=1 check must not demote it to PARTIAL. Rejection; state unchanged.
+      const message = `Ignored: shelf check is not valid at ${task.status}`;
+      setMessage(message, true);
+      log({ type: "shelf-check", rule: "R6+R7+R8", accepted: false, message, state: task.status, payload: `qty=${check.visibleQty}` });
+      return getState();
     }
     const ev = evaluateShelfCheck({ check, removalAt: task.removalAt, task, rules });
     if (ev.close) {
@@ -1019,6 +1022,13 @@ export function createEngine(options = {}) {
   }
 
   function recordTare(phase, grams, slot = "S1") {
+    if (typeof slot !== "string" || !Object.prototype.hasOwnProperty.call(state.cradle, slot)) {
+      // Fuzz F2: an unknown slot is a logged rejection, not a crash.
+      const message = "Unknown slot";
+      setMessage(message, true);
+      log({ type: "tare", rule: "SCALE", accepted: false, message, payload: String(slot) });
+      return { rule: "SCALE", accepted: false, message };
+    }
     const tareG = state.cradle[slot].tareG ?? 0;
     const ev = evaluateScaleHealth(grams, tareG, rules);
     if (phase === "before") runMeta.tareBefore = grams;

@@ -386,7 +386,7 @@ html, body.fx {
 .no-webgl .reveal, .reveal.in { opacity: 1; }
 
 /* Console: the working app, on frosted dark glass */
-.console { position: relative; z-index: 2; padding: 90px 0 10px; background: linear-gradient(180deg, transparent, rgba(10,12,15,.78) 160px, rgba(10,12,15,.92)); }
+.console { position: relative; z-index: 2; overflow-x: clip; padding: 90px 0 10px; background: linear-gradient(180deg, transparent, rgba(10,12,15,.78) 160px, rgba(10,12,15,.92)); }
 .console-head { padding: 0 40px 18px; display: flex; justify-content: space-between; align-items: flex-end; }
 .eyebrow { margin: 0 0 10px; font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
 .console .honesty { margin: 0 40px; background: rgba(245,196,81,.07); border: 1px solid rgba(245,196,81,.25); border-radius: 3px; }
@@ -472,3 +472,7 @@ input[type="text"], input[type="number"], select { background: rgba(8,10,13,.6);
 }
 
 @media (max-width: 520px) { body.fx .mega { font-size: 30px; padding: 0 12px; } }
+
+html, body.fx { overflow-x: clip; }
+body.fx .landing { overflow-x: clip; }
+@media (max-width: 900px) { body.fx #main .grid { grid-template-columns: minmax(0, 1fr); } body.fx #main .card { min-width: 0; } body.fx #main .card table { display: block; max-width: 100%; overflow-x: auto; } }

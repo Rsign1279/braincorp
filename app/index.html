@@ -36,21 +36,21 @@
 
     <div class="landing">
       <section class="panel hero" data-shape="case" aria-label="StockTrace">
-        <h2 class="side-word left reveal">Restock</h2>
-        <h2 class="side-word right reveal">Verified</h2>
+        <h2 class="side-word left reveal">Scan</h2>
+        <h2 class="side-word right reveal">Verify</h2>
         <p class="float-label reveal">Floating: DEMO-CEREAL case <span class="tag sim">SIMULATED SKU</span></p>
         <div class="hero-foot">
           <div class="hero-left reveal">
             <div class="hero-chips">
-              <span>QR identity</span><span>Two load-cell slots</span>
-              <span>Shelf check</span><span>Pi 5 + ESP32</span>
+              <span>QR identity</span><span>Slot weights</span>
+              <span>Shelf check</span><span>Backroom to shelf</span>
             </div>
             <hr>
-            <p class="statement">Restock verification for the aisle.<br>The QR decides. The weight confirms.</p>
+            <p class="statement">Restock proof for<br>the last fifty feet.</p>
           </div>
           <div class="hero-cta reveal">
-            <button type="button" class="cta solid" data-go="twin">Open the demo</button>
-            <button type="button" class="cta ghost" data-go="runner">Run the milestone</button>
+            <button type="button" class="cta solid" data-go="picker">Start a pick</button>
+            <button type="button" class="cta ghost" data-go="twin">See how it works</button>
           </div>
         </div>
       </section>
@@ -61,41 +61,41 @@
 
       <section class="panel form" data-shape="tote" aria-label="Where every case lands right">
         <div class="form-top reveal">
-          <h2 class="display">Where every case<br>lands right</h2>
+          <h2 class="display">The endcap<br>moved.</h2>
           <p class="muted-s">Tote T01 rides slot S1 from the backroom to bay B3. A wrong tote or a wrong bay is caught on the spot.</p>
         </div>
         <div class="form-foot">
           <dl class="stats reveal">
-            <div><dt>138</dt><dd>automated tests passing</dd></div>
-            <div><dt>7</dt><dd>task states, OPEN to VERIFIED</dd></div>
-            <div><dt>2</dt><dd>cart slots, one load cell each</dd></div>
+            <div><dt>138</dt><dd>automated tests</dd></div>
+            <div><dt>9</dt><dd>QA rounds</dd></div>
+            <div><dt>2</dt><dd>weighed cart slots</dd></div>
           </dl>
-          <h2 class="display right reveal">Built for the<br>sales floor</h2>
+          <h2 class="display right reveal">The proof<br>didn't.</h2>
         </div>
       </section>
 
       <section class="panel shaped" data-shape="wave" aria-label="How StockTrace checks a restock">
         <div class="shaped-head reveal">
-          <h2 class="display">Shaped for<br>the next restock</h2>
-          <p class="muted-s">Four checks stand between a case and a VERIFIED shelf. In this demo the hardware is <span class="tag sim">SIMULATED</span>.</p>
+          <h2 class="display">Every handoff,<br>verified.</h2>
+          <p class="muted-s">QR identity decides, and weight only confirms. Seeded store data is <span class="tag sim">SIMULATED</span>.</p>
         </div>
         <div class="cards">
           <article class="wcard reveal"><span class="num">01</span><p>The stocker claims the task and scans the tote. Scan T02 by mistake and StockTrace says "Wrong tote."</p><h3>QR decides</h3></article>
           <article class="wcard reveal"><span class="num">02</span><p>T01 sits on slot S1. Its load cell must read the expected weight before the task moves to LOADED.</p><h3>Weight confirms</h3></article>
-          <article class="wcard reveal"><span class="num">03</span><p>Scan bay A2 and it's "Wrong bay." Scan B3 and the task is AT_BAY, with slot S1's LED lit.</p><h3>Right bay, right slot</h3></article>
+          <article class="wcard reveal"><span class="num">03</span><p>Scan bay A2 and it's "Wrong bay." Scan B3 and the task is AT_BAY, with slot S1's LED lit.</p><h3>Verified handoff</h3></article>
           <article class="wcard reveal"><span class="num">04</span><p>Two units go on B3. The bay QR and the SKU QR are both read, and a person confirms the count.</p><h3>Shelf check</h3></article>
         </div>
       </section>
 
       <section class="panel verify" data-shape="rig" aria-label="The StockTrace rig">
-        <h2 class="mega reveal">Verify</h2>
+        <h2 class="mega reveal">Built to be checked.</h2>
         <p class="side-copy left reveal">Ready to see it work? Run the scripted restock and watch one task move from OPEN to VERIFIED.</p>
         <p class="side-copy right reveal"><span class="tag">CAD concept</span> The rig is drawn from our CAD model, with placeholder sizes until the real parts are measured.</p>
         <div class="verify-bar reveal">
-          <button type="button" data-go="picker">Picker</button>
-          <button type="button" data-go="stocker">Stocker</button>
-          <button type="button" data-go="twin">Twin view</button>
-          <button type="button" class="go" data-go="runner">Start the demo <span aria-hidden="true">→</span></button>
+          <button type="button" data-go="picker">Pick</button>
+          <button type="button" data-go="twin">Weigh</button>
+          <button type="button" data-go="stocker">Hand off</button>
+          <button type="button" class="go" data-go="stocker">Shelf check <span aria-hidden="true">→</span></button>
         </div>
       </section>
     </div>
@@ -131,6 +131,7 @@
     </section>
 
     <footer class="foot">
+      <span>StockTrace is a student prototype. Store data is simulated.</span>
       <span>Thresholds from SPEC.md v0.1 (tunable in config/rules.json). Hardware is simulated: cart LEDs, load cells, and shelf checks.</span>
       <span>LocateAnything, if shown, is recorded — research evaluation, not part of the product.</span>
     </footer>

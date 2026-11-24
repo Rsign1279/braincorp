@@ -1,0 +1,21 @@
+{
+  "format": "little-endian float32 x,y,z interleaved, unit sphere, +Y up",
+  "points_per_target": 8000,
+  "targets": [
+    {
+      "file": "morph_rig.bin",
+      "points": 8000,
+      "note": "concept rig assembly, CAD concept, PLACEHOLDER sizes"
+    },
+    {
+      "file": "morph_tote.bin",
+      "points": 8000,
+      "note": "concept tote T01, CAD concept"
+    },
+    {
+      "file": "morph_cereal_box.bin",
+      "points": 8000,
+      "note": "plain generic cereal-size box 195x70x290 mm, no branding"
+    }
+  ]
+}

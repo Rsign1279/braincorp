@@ -94,6 +94,8 @@ h2 { font-size: 50px; line-height: 1.08; max-width: 1408px; }
 .step p { margin: 8px 0 0; font-size: 15.5px; line-height: 1.38; color: var(--cardmuted); }
 .step.bad .st { color: #a33a3a; }
 .ask h3 { font-size: 22px !important; letter-spacing: .1em !important; line-height: 1.3 !important; }
+.compact .big { margin: 14px 0 6px; }
+.compact .wcard { padding: 22px 26px; }
 .step.ok { box-shadow: 0 0 0 2px var(--lilac), 0 0 40px -6px rgba(201,188,255,.55); }
 
 /* stats */
@@ -238,7 +240,7 @@ h2 { font-size: 50px; line-height: 1.08; max-width: 1408px; }
   <div class="notes">
     <p>StockTrace is a student-team prototype for this IGNITE brief. It closes a restock only when a fresh shelf check agrees. We are not claiming a Walmart or Brain Corp partnership, endorsement, or any contact. Budget is zero dollars.</p>
     <p>QR decides tote, case, and bay identity. Weight never tells items apart; it only confirms a lift of at least sixty percent on the lit slot, held stable. The cart lights the correct slot. Shelf lights stay off and are never evidence. A bay name on screen is only a guide.</p>
-    <p>Aisle data is [SIMULATED]. A robot re-check is [PROPOSED]. A cart picture is labeled “CAD concept”. LocateAnything, if shown, is recorded and labeled “research evaluation, not part of the product.”</p>
+    <p>Aisle data is [SIMULATED]. A robot re-check is [PROPOSED]. CAD views are labeled “CAD concept”. Rahul’s cart picture is labeled “concept image”. LocateAnything, if shown, is recorded and labeled “research evaluation, not part of the product.”</p>
   </div>
 </section>
 
@@ -375,9 +377,9 @@ h2 { font-size: 50px; line-height: 1.08; max-width: 1408px; }
     <div class="kicker"><span class="n">Q&amp;A</span><span class="rule"></span>Backup</div>
     <h2>How it’s tested</h2>
     <div style="display:grid; grid-template-columns: 1.05fr 1fr; gap: 40px; margin-top: 36px; flex:1; min-height:0;">
-      <div class="cards" style="grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; margin-top:0; height: 520px;">
+      <div class="cards compact" style="grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; margin-top:0; height: 560px;">
         <div class="wcard"><span class="num">01</span><div class="big">143</div><p><b>Automated tests</b>, all passing (<code>npm test</code>).</p></div>
-        <div class="wcard"><span class="num">02</span><div class="big">9</div><p><b>QA rounds</b>, qa/run1–run9. Run 9 passes; no open findings.</p></div>
+        <div class="wcard"><span class="num">02</span><div class="big">9</div><p><b>QA rounds</b>, qa/run1–run9. Run 9 passes; no new findings. Real-hardware checks still open.</p></div>
         <div class="wcard"><span class="num">03</span><div class="big">2</div><p><b>Weighed cart slots</b>, S1 and S2 — one load cell and one LED each.</p></div>
         <div class="wcard"><span class="num">04</span><div class="big">6</div><p><b>Shelf bays</b>, A1–B3. The demo uses A2 and B3; the rest are props.</p></div>
       </div>
@@ -387,12 +389,12 @@ h2 { font-size: 50px; line-height: 1.08; max-width: 1408px; }
         <div class="pills" style="margin-top:22px"><span class="pill sim">Simulated hardware</span><span class="pillnote">All results so far are laptop-only. Real Pi 5, ESP32, scanner, and webcam not run yet.</span></div>
       </div>
     </div>
-    <div class="source"><b>Sources</b>npm test on main at c218b3f (143 of 143 pass) · qa/README.md run history (runs 1–9) · SPEC.md §1 layout (S1/S2, bays A1 A2 A3 / B1 B2 B3)</div>
+    <div class="source"><b>Sources</b>npm test at c218b3f (143 of 143 pass) · qa/README.md run history (runs 1–9) · SPEC.md §1 layout (S1/S2, bays A1 A2 A3 / B1 B2 B3)</div>
   </div>
   <div class="notes">
     <p class="stage">[Backup — not in the timed script. Use only for questions.]</p>
-    <p>Automated tests: 143 of 143 pass on main at c218b3f (npm test).</p>
-    <p>Nine QA rounds, qa/run1 to run9. Runs 1 and 2 failed and were fixed; run 3 onward passes; run 6 was mixed by design while the disconnect spec changed; run 9 on 4ef2c3b passes with no open findings. Every run folder has its own REPORT.md, driver script, raw logs, and trials.csv, so any run can be repeated.</p>
+    <p>Automated tests: 143 of 143 pass at c218b3f (npm test).</p>
+    <p>Nine QA rounds, qa/run1 to run9. Runs 1 and 2 failed and were fixed; run 3 onward passes; run 6 was mixed by design while the disconnect spec changed; run 9 on 4ef2c3b passes with no new findings. Real-hardware checks are still open: a real ESP32 unplug, a USB scanner or webcam, and the scored bar with an observer. Every run folder has its own REPORT.md, driver script, raw logs, and trials.csv, so any run can be repeated.</p>
     <p>The cart has two weighed slots: S1 left with tote T01, S2 right with T02, each with its own load cell and LED. Shelf bays are A1 A2 A3 on top and B1 B2 B3 below; the demo uses only A2 and B3, and the other four are labelled props that are never a valid target.</p>
     <p>All results so far are from a laptop with simulated hardware. None of them replaces a real ESP32 unplug or a real scan. The rig image is a CAD concept with placeholder sizes.</p>
     <p>If asked about visual inspiration, say only “inspired by camera-based perception.”</p>

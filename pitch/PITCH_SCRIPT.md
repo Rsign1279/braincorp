@@ -6,7 +6,7 @@
 **Author:** Signal (SEO & AEO Desk). First draft: Tuesday, Nov 17, 2026.  
 **Spec of record:** `SPEC.md` v0.1, including the disconnect rules at `c56370a`.  
 **Budget:** $0.  
-**Spoken length:** 716 words, about 5.1 minutes at 140 words per minute.
+**Spoken length:** 722 words, about 5.2 minutes at 140 words per minute.
 
 **How to use this file.** Read only the **Spoken** blocks aloud. Slide titles and the one-line on-screen text stay on the slide unless you choose to read them. Whenever you make a claim, say or point to its label: [LIVE], [SIMULATED], or [PROPOSED].
 
@@ -65,7 +65,7 @@ StockTrace is a student-team prototype for this IGNITE brief. It closes a restoc
 
 QR decides tote, case, and bay identity. Weight never tells items apart; it only confirms a lift of at least sixty percent on the lit slot, held stable. The cart lights the correct slot. Shelf lights stay off and are never evidence. A bay name on screen is only a guide.
 
-Aisle data is [SIMULATED]. A robot re-check is [PROPOSED]. A cart picture is labeled "CAD concept". LocateAnything, if shown, is recorded and labeled "research evaluation, not part of the product."
+Aisle data is [SIMULATED]. A robot re-check is [PROPOSED]. CAD views are labeled "CAD concept". Rahul's cart picture is labeled "concept image". LocateAnything, if shown, is recorded and labeled "research evaluation, not part of the product."
 
 ---
 

@@ -35,6 +35,7 @@ MUT = [
     ("tote jammed in seat (FIT_CLEAR -0.4)", None),
     ("totes collide (TOTE_RIM=(104.0,82.0))", "TOTE_RIM=(104.0,82.0)"),
     ("no ballast (BALLAST_WELLS=(3,2,0))", "BALLAST_WELLS=(3,2,0)"),
+    ("Pi 5 datasheet value disagrees with electronics_fit.json (PI_L=86.0)", "PI_L=86.0"),
     ("bed too small (BED_XYZ=(180.0,180.0,180.0))", "BED_XYZ=(180.0,180.0,180.0)"),
 ]
 print("== mutation tests (each must FAIL) ==")

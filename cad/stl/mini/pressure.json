@@ -4,7 +4,7 @@
    "loadcell": "TAL220B",
    "clear_delta": "-0.2",
    "fit_clear": 0.2,
-   "passed": 81,
+   "passed": 91,
    "failed": 0,
    "fails": []
   },
@@ -12,15 +12,15 @@
    "loadcell": "TAL220B",
    "clear_delta": "0",
    "fit_clear": 0.4,
-   "passed": 81,
+   "passed": 91,
    "failed": 0,
    "fails": []
   },
   {
    "loadcell": "TAL220B",
    "clear_delta": "+0.2",
-   "fit_clear": 0.6000000000000001,
-   "passed": 81,
+   "fit_clear": 0.6,
+   "passed": 91,
    "failed": 0,
    "fails": []
   },
@@ -28,7 +28,7 @@
    "loadcell": "TAL220",
    "clear_delta": "-0.2",
    "fit_clear": 0.2,
-   "passed": 83,
+   "passed": 93,
    "failed": 0,
    "fails": []
   },
@@ -36,15 +36,15 @@
    "loadcell": "TAL220",
    "clear_delta": "0",
    "fit_clear": 0.4,
-   "passed": 83,
+   "passed": 93,
    "failed": 0,
    "fails": []
   },
   {
    "loadcell": "TAL220",
    "clear_delta": "+0.2",
-   "fit_clear": 0.6000000000000001,
-   "passed": 83,
+   "fit_clear": 0.6,
+   "passed": 93,
    "failed": 0,
    "fails": []
   }

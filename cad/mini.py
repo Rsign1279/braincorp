@@ -310,6 +310,12 @@ def deck():
         # load-cell lead hole
         lx, ly = lead_hole_xy(sgn)
         cuts.append(cyl(p.LEAD_HOLE, ZT - 1, ZD + 1, "z", (lx, ly, 0)))
+        # strain relief: zip-tie bridge beside the lead hole (tie loops round the lead before it drops,
+        # so a tug on the harness pulls on the deck, not on the gauge or the HX711 screw terminals)
+        zw, zh = p.ZIP_SLOT
+        by0 = ly + p.LEAD_HOLE / 2 + 1.5; by1 = by0 + 7.0
+        adds.append(box(lx - 3.5, lx + 3.5, by0, by1, ZD - E, ZD + 5.0))
+        cuts.append(box(lx - 5, lx + 5, (by0 + by1) / 2 - zw / 2, (by0 + by1) / 2 + zw / 2, ZD + 1.2, ZD + 1.2 + zh))
         # LED: hole, bezel ring, engraved slot name
         bo, bh = p.LED_BEZEL
         adds.append(cyl(bo, ZD - E, ZD + bh, "z", (xc, LED_Y, 0)))
@@ -329,9 +335,7 @@ def deck():
         bands = [(vy0 + 2, LED_Y - 7), (LED_Y + 7, min(vy1, y_top))] if abs(x - XC) < 8 else [(vy0 + 2, min(vy1, y_top))]
         for (ya, yb) in bands:
             if yb - ya > 3: cuts.append(box(x - vw / 2, x + vw / 2, ya, yb, ZT - 1, ZD + 1))
-    m = D(U(body, *adds), cuts)
-    # keep the stop posts whole: re-add any post the vents nicked (posts sit outside the grille by design)
-    return m
+    return D(U(body, *adds), cuts)
 
 def platform():
     """One weigh platform in its S2 position (S1 = same part rotated 180 deg about z)."""
@@ -577,6 +581,23 @@ TOL = 0.05   # mm^3: coincident faces may leave numeric dust
 def run_checks(parts, prox):
     rows = []
     def row(name, ok, detail): rows.append(dict(check=name, result="PASS" if ok else "FAIL", detail=detail))
+    # 0. datasheet values in params_mini.py vs Pulse's electronics_fit.json (geometry comes from the JSON;
+    #    this proves the two independent transcriptions of the drawings agree)
+    pi, es, hx = PARTS["rpi5"], PARTS["esp32_devkitc_v4"], PARTS["hx711_sparkfun"]
+    pport = {q["id"]: jv(q["along"]) for q in pi["ports"]}
+    def same(a, b): return np.allclose(np.array(a, dtype=float), np.array(b, dtype=float), atol=0.01)
+    xc = [("Pi 5 PCB 85 x 56", (p.PI_L, p.PI_W), (jv(pi["pcb"]["L"]), jv(pi["pcb"]["W"]))),
+          ("Pi 5 holes 58 x 49 from 3.5", p.PI_HOLES, [jv(h) for h in pi["holes"]["xy"]]),
+          ("Pi 5 hole d 2.7", p.PI_HOLE_D, jv(pi["holes"]["d"])),
+          ("Pi 5 USB-C / HDMI0 / HDMI1 centres", (p.PI_USBC_X, *p.PI_HDMI_X), (pport["usbc_power"], pport["micro_hdmi_0"], pport["micro_hdmi_1"])),
+          ("Pi 5 Ethernet / USB stack centres", (p.PI_ETH_Y, p.PI_USBA_Y[1], p.PI_USBA_Y[0]), (pport["ethernet"], pport["usb_stack_a"], pport["usb_stack_b"])),
+          ("Active Cooler 63.5 x 42.5 x 13.7", p.COOLER, (jv(pi["cooler"]["L"]), jv(pi["cooler"]["W"]), jv(pi["cooler"]["H_dim"]))),
+          ("ESP32 PCB 48.26 x 27.94", p.ESP_PCB, (jv(es["pcb"]["W"]), jv(es["pcb"]["L"]))),
+          ("ESP32 antenna overhang 6.04", p.ESP_ANT_OVER, jv(es["antenna_overhang"])),
+          ("HX711 PCB 30.48 x 22.86", p.HX_PCB, (jv(hx["pcb"]["L"]), jv(hx["pcb"]["W"]))),
+          ("HX711 holes (SparkFun STAND-OFF)", p.HX_HOLES, [jv(h) for h in hx["holes"]["xy"]])]
+    for name, mine, theirs in xc:
+        row(f"datasheet cross-check vs electronics_fit.json: {name}", same(mine, theirs), f"params_mini {mine} / json {theirs}")
     static = U(parts["tub"], parts["deck"], parts["handle"], *[parts[k] for k in parts if k.startswith("wheel_")])
     moving = {s: U(parts[f"platform_{s}"], parts[f"spacer_{s}"], parts[f"tote_{'T01' if s == 'S1' else 'T02'}"], parts[f"cover_{'T01' if s == 'S1' else 'T02'}"]) for s, _ in SLOTS}
     # 1. printed parts vs each other in the assembly
@@ -695,25 +716,13 @@ def estimate(m, solid=False):
 # ------------------------------------------------------------------ render (matplotlib)
 def render(meshes, path, title, elev=24, azim=-60, size=(12, 8), sub=None):
     import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
-    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
-    from matplotlib.colors import to_rgb
-    fig = plt.figure(figsize=size, dpi=110); ax = fig.add_subplot(111, projection="3d")
-    tris_all, cols_all = [], []
-    light = np.array([0.35, -0.55, 0.75]); light /= np.linalg.norm(light)
-    for m, color in meshes:
-        tris = m.vertices[m.faces]
-        n = m.face_normals
-        shade = 0.42 + 0.58 * np.clip(n @ light, 0, 1)
-        cols = np.clip(np.array(to_rgb(color))[None, :] * shade[:, None], 0, 1)
-        tris_all.append(tris); cols_all.append(cols)
-    tris = np.concatenate(tris_all); cols = np.concatenate(cols_all)
-    ax.add_collection3d(Poly3DCollection(tris, facecolors=cols, edgecolors="none"))
-    b = np.vstack([m.bounds for m, _ in meshes]); lo, hi = b.min(0), b.max(0)
-    ax.set_xlim(lo[0], hi[0]); ax.set_ylim(lo[1], hi[1]); ax.set_zlim(lo[2], hi[2])
-    ax.set_box_aspect(np.maximum(hi - lo, 1)); ax.view_init(elev=elev, azim=azim)
-    ax.set_axis_off()
-    fig.suptitle(title + ("\n" + sub if sub else ""), fontsize=11)
-    plt.tight_layout(); fig.savefig(path, dpi=110); plt.close(fig)
+    from zrender import render_rgb
+    w, h = int(size[0] * 100), int(size[1] * 100) - 90
+    img = render_rgb(meshes, elev=elev, azim=azim, width=w, height=h)
+    fig = plt.figure(figsize=size, dpi=100); ax = fig.add_axes([0, 0, 1, (h / 100) / size[1]])
+    ax.imshow(img, interpolation="antialiased"); ax.set_axis_off()
+    fig.suptitle(title + ("\n" + sub if sub else ""), fontsize=11, y=0.985)
+    fig.savefig(path, dpi=100); plt.close(fig)
 
 # ------------------------------------------------------------------ print-ready parts
 def print_parts(parts, cov, wh, t1, t2):
@@ -802,6 +811,11 @@ def main():
     for r in results:
         chk = trimesh.load(os.path.join(stl_dir, r["file"]))
         r["reloaded_watertight"] = bool(chk.is_watertight)
+    if sub:   # variant build: keep only the parts that differ from the default (TAL220B) set
+        for r in results:
+            mine, base = os.path.join(stl_dir, r["file"]), os.path.join(HERE, "stl", "mini", r["file"])
+            if os.path.exists(base) and open(mine, "rb").read() == open(base, "rb").read():
+                os.remove(mine); r["same_as_default"] = True
     view = U(*parts.values())
     view.export(os.path.join(stl_dir, "mini_assembly_VIEW_ONLY.stl"), file_type="stl")
     # previews
@@ -817,8 +831,8 @@ def main():
         return out
     tag = f"MINI DEMO CART - PROTOTYPE ({p.LOADCELL}, FIT_CLEAR {p.FIT_CLEAR:.2f} mm). No logos. Electronics = proxies"
     render(colored(), os.path.join(prev_dir, "mini_assembly_iso.png"), "StockTrace mini demo cart - PROTOTYPE", sub=tag)
-    render(colored(), os.path.join(prev_dir, "mini_assembly_front.png"), "Mini cart from the aisle (front): S1/T01 left, S2/T02 right, LEDs on the front strip", elev=12, azim=-90, sub=tag)
-    render(colored(), os.path.join(prev_dir, "mini_assembly_ports.png"), "Right end: Pi 5 USB-A/Ethernet + ESP32 micro-USB windows (keep 40 mm clear)", elev=14, azim=-20, sub=tag)
+    if not sub: render(colored(), os.path.join(prev_dir, "mini_assembly_front.png"), "Mini cart from the aisle (front): S1/T01 left, S2/T02 right, LEDs on the front strip", elev=12, azim=-90, sub=tag)
+    if not sub: render(colored(), os.path.join(prev_dir, "mini_assembly_ports.png"), "Right end: Pi 5 USB-A/Ethernet + ESP32 micro-USB windows (keep 40 mm clear)", elev=14, azim=-20, sub=tag)
     # exploded
     ex = []
     lift = dict(tub=0, deck=40, platform_S1=80, platform_S2=80, spacer_S1=60, spacer_S2=60, tote_T01=130, tote_T02=130, cover_T01=110, cover_T02=110)
@@ -828,12 +842,13 @@ def main():
     for name, (a, kind) in prox.items():
         if kind == "board": ex.append((aabb_mesh(a), "#2a8c4a"))
         if name.startswith("bar_"): ex.append((mv(aabb_mesh(a), 0, 0, 50), "#b0b6bd"))
-    render(ex, os.path.join(prev_dir, "mini_exploded.png"), "Exploded: tub (Pi 5, ESP32, 2x HX711 in layout A) / deck + bars / spacers / platforms / totes", elev=22, azim=-55, size=(12, 10), sub=tag)
+    if not sub: render(ex, os.path.join(prev_dir, "mini_exploded.png"), "Exploded: tub (Pi 5, ESP32, 2x HX711 in layout A) / deck + bars / spacers / platforms / totes", elev=22, azim=-55, size=(12, 10), sub=tag)
     # inside view (deck hidden)
     inside = [(parts["tub"], "#3b4350")] + [(aabb_mesh(a), {"board": "#2a8c4a", "env": "#7fd1a0", "jack": "#d0d0d0"}.get(kind, "#999999"))
                                            for n, (a, kind) in prox.items() if kind in ("board", "jack") or n.startswith("pi_top")]
-    render(inside, os.path.join(prev_dir, "mini_bay_inside.png"), "Electronics bay, deck off: Pi 5 front-right, ESP32 on its 21 mm pedestal, HX711 S1/S2 left", elev=55, azim=-70, sub=tag)
+    if not sub: render(inside, os.path.join(prev_dir, "mini_bay_inside.png"), "Electronics bay, deck off: Pi 5 front-right, ESP32 on its 21 mm pedestal, HX711 S1/S2 left", elev=55, azim=-70, sub=tag)
     for fn, (m, qty, orient, desc) in pp.items():
+        if sub and not os.path.exists(os.path.join(stl_dir, fn)): continue
         render([(m, "#4a7bb7")], os.path.join(prev_dir, fn.replace(".stl", ".png")), f"{fn}  (print x{qty}, {orient})", size=(8, 6))
     # plate layout (top view footprints)
     import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt

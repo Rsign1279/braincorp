@@ -10,7 +10,7 @@
    127.6,
    110.0
   ],
-  "passed": 81,
+  "passed": 91,
   "failed": 0
  },
  "parts": [
@@ -43,15 +43,15 @@
    "winding_consistent": true,
    "is_volume": true,
    "bodies": 1,
-   "volume_cm3": 105.17,
+   "volume_cm3": 105.58,
    "bbox_mm": [
     203.2,
     127.6,
     21.7
    ],
    "fits_bed": true,
-   "est_g_each": 80.6,
-   "est_h_each": 2.26,
+   "est_g_each": 81.0,
+   "est_h_each": 2.27,
    "reloaded_watertight": true
   },
   {
@@ -263,6 +263,56 @@
   ]
  ],
  "checks": [
+  {
+   "check": "datasheet cross-check vs electronics_fit.json: Pi 5 PCB 85 x 56",
+   "result": "PASS",
+   "detail": "params_mini (85.0, 56.0) / json (85.0, 56.0)"
+  },
+  {
+   "check": "datasheet cross-check vs electronics_fit.json: Pi 5 holes 58 x 49 from 3.5",
+   "result": "PASS",
+   "detail": "params_mini ((3.5, 3.5), (61.5, 3.5), (3.5, 52.5), (61.5, 52.5)) / json [[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]]"
+  },
+  {
+   "check": "datasheet cross-check vs electronics_fit.json: Pi 5 hole d 2.7",
+   "result": "PASS",
+   "detail": "params_mini 2.7 / json 2.7"
+  },
+  {
+   "check": "datasheet cross-check vs electronics_fit.json: Pi 5 USB-C / HDMI0 / HDMI1 centres",
+   "result": "PASS",
+   "detail": "params_mini (11.2, 25.8, 39.2) / json (11.2, 25.8, 39.2)"
+  },
+  {
+   "check": "datasheet cross-check vs electronics_fit.json: Pi 5 Ethernet / USB stack centres",
+   "result": "PASS",
+   "detail": "params_mini (10.2, 29.1, 47.0) / json (10.2, 29.1, 47.0)"
+  },
+  {
+   "check": "datasheet cross-check vs electronics_fit.json: Active Cooler 63.5 x 42.5 x 13.7",
+   "result": "PASS",
+   "detail": "params_mini (63.5, 42.5, 13.7) / json (63.5, 42.5, 13.7)"
+  },
+  {
+   "check": "datasheet cross-check vs electronics_fit.json: ESP32 PCB 48.26 x 27.94",
+   "result": "PASS",
+   "detail": "params_mini (48.26, 27.94) / json (48.26, 27.94)"
+  },
+  {
+   "check": "datasheet cross-check vs electronics_fit.json: ESP32 antenna overhang 6.04",
+   "result": "PASS",
+   "detail": "params_mini 6.04 / json 6.04"
+  },
+  {
+   "check": "datasheet cross-check vs electronics_fit.json: HX711 PCB 30.48 x 22.86",
+   "result": "PASS",
+   "detail": "params_mini (30.48, 22.86) / json (30.48, 22.86)"
+  },
+  {
+   "check": "datasheet cross-check vs electronics_fit.json: HX711 holes (SparkFun STAND-OFF)",
+   "result": "PASS",
+   "detail": "params_mini ((2.54, 2.54), (27.94, 2.54), (2.54, 20.32), (27.94, 20.32)) / json [[2.54, 2.54], [27.94, 2.54], [2.54, 20.32], [27.94, 20.32]]"
+  },
   {
    "check": "printed parts: pairwise interference in assembly",
    "result": "PASS",
@@ -616,7 +666,7 @@
   {
    "check": "STL mini_deck.stl: watertight, positive volume, one body, fits bed",
    "result": "PASS",
-   "detail": "bbox [203.2, 127.6, 21.7], 105.17 cm3, bodies 1"
+   "detail": "bbox [203.2, 127.6, 21.7], 105.58 cm3, bodies 1"
   },
   {
    "check": "STL mini_platform.stl: watertight, positive volume, one body, fits bed",
@@ -678,11 +728,6 @@
    ],
    "status": "ASSUMPTION",
    "note": "printer build volume; Rahul has not told us his printer. Change and rebuild; the bed check uses this"
-  },
-  "NOZZLE": {
-   "value": 0.4,
-   "status": "ASSUMPTION",
-   "note": "nozzle diameter"
   },
   "MIN_WALL": {
    "value": 1.6,
@@ -860,33 +905,6 @@
    "status": "VERIFIED",
    "note": "https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-mechanical-drawing.pdf (USB/Ethernet stand 3 mm past the board edge)"
   },
-  "PI_USB_STACK": {
-   "value": [
-    17.5,
-    14.5,
-    16.0
-   ],
-   "status": "ASSUMPTION",
-   "note": "USB-A double-stack proxy (depth, width, height above PCB); heights not on the Pi 5 drawing; MEASURE"
-  },
-  "PI_ETH_BLOCK": {
-   "value": [
-    21.5,
-    16.0,
-    13.5
-   ],
-   "status": "ASSUMPTION",
-   "note": "RJ45 proxy (depth, width, height); MEASURE"
-  },
-  "PI_EDGE_PORT": {
-   "value": [
-    9.0,
-    7.5,
-    3.5
-   ],
-   "status": "ASSUMPTION",
-   "note": "USB-C / micro-HDMI receptacle proxy (width, depth, height)"
-  },
   "PLUG_USBC": {
    "value": [
     12.35,
@@ -948,11 +966,6 @@
    "status": "DESIGN",
    "note": "per-side clearance for flush jacks (USB-A, Ethernet): window = jack + 2 x this"
   },
-  "PI_STANDOFF_H": {
-   "value": 5.0,
-   "status": "DESIGN",
-   "note": "PCB bottom above tub floor (room for through-hole pins and the microSD under the board)"
-  },
   "COOLER": {
    "value": [
     63.5,
@@ -961,19 +974,6 @@
    ],
    "status": "VERIFIED",
    "note": "https://datasheets.raspberrypi.com/cooling/raspberry-pi-active-cooler-product-brief.pdf (63.50 x 42.50, 13.70 tall)"
-  },
-  "COOLER_XY": {
-   "value": [
-    4.0,
-    7.0
-   ],
-   "status": "ASSUMPTION",
-   "note": "cooler corner position on the board for the proxy; the brief gives size only. Stays inside the board outline"
-  },
-  "FAN_CLEAR": {
-   "value": 6.0,
-   "status": "DESIGN",
-   "note": "free air above the cooler before the deck underside"
   },
   "ESP_PCB": {
    "value": [
@@ -1003,30 +1003,10 @@
    "status": "ASSUMPTION",
    "note": "PCB thickness, not on the Espressif drawing"
   },
-  "ESP_MODULE_H": {
-   "value": 3.2,
-   "status": "ASSUMPTION",
-   "note": "WROOM module height above PCB for the proxy"
-  },
-  "ESP_USB": {
-   "value": [
-    8.0,
-    6.0,
-    3.0,
-    1.0
-   ],
-   "status": "ASSUMPTION",
-   "note": "micro-USB receptacle proxy (width, depth, height, overhang past PCB edge); MEASURE"
-  },
   "ESP_HEADER_BELOW": {
    "value": 8.5,
    "status": "MEASURE",
    "note": "header plastic + pin tails below the PCB (pins point down on stock DevKitC); MEASURE yours"
-  },
-  "ESP_JUMPER_KEEPOUT": {
-   "value": 20.0,
-   "status": "DESIGN",
-   "note": "free height under the PCB for female Dupont jumpers on the pins"
   },
   "ESP_VARIANT": {
    "value": "DevKitC V4 (WROOM-32/32E)",
@@ -1067,16 +1047,6 @@
    "value": 1.6,
    "status": "ASSUMPTION",
    "note": "PCB thickness"
-  },
-  "HX_KEEPOUT_UP": {
-   "value": 12.0,
-   "status": "DESIGN",
-   "note": "space above the board for soldered wires / header + Dupont"
-  },
-  "HX_STANDOFF_H": {
-   "value": 3.0,
-   "status": "DESIGN",
-   "note": "board bottom above floor (layout A z_pcb 3)"
   },
   "HX_PILOT": {
    "value": 2.6,
@@ -1328,11 +1298,6 @@
    "value": 5.5,
    "status": "DESIGN",
    "note": "deck-screw boss centre from the outside faces"
-  },
-  "CENTER_PILLAR_Y": {
-   "value": 20.0,
-   "status": "DESIGN",
-   "note": "two centre pillars at x=0, y=+/-this carry the deck under the pedestals"
   },
   "VENT": {
    "value": [

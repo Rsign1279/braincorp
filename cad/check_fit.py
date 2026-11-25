@@ -217,6 +217,157 @@ check(abs(2 * v(tb["holes_from_each_end"])[0] + v(tb["hole_cc"]) - v(tb["L"])) <
 check(v(LC["mounting"]["min_flex_gap"]) > 0, "flex gap defined")
 
 # ------------------------------------------------------------ report: Scout's geometry (never fails)
+def _concept_src():
+    path = os.path.join(HERE, "concept.py")
+    try:
+        return open(path, encoding="utf-8").read()
+    except OSError:
+        return ""
+
+def _esp32_support_edge_inset(eW, src):
+    """Distance from each long ESP32 edge to the support centre, from concept.py.
+
+    Current concept.py sits the board on a central pedestal of width
+    CONCEPT_STANDOFF[0] (box from cy - pw/2 to cy + pw/2), so the support
+    centre is the board centre and the inset is eW/2. Older concept.py used
+    corner cylinders at bw/2 - 2.5; that 2.5 was hardcoded there, not a param.
+    """
+    if "cy - pw / 2" in src and "cy + pw / 2" in src:
+        return eW / 2.0
+    return 2.5
+
+def _pi_is_loose_prop(pm, src):
+    """True when the Pi 5 is only in the desk-prop group (CONCEPT_PROPS_X)."""
+    if not hasattr(pm, "CONCEPT_PROPS_X"):
+        return False
+    if not src:
+        return True  # param exists; concept.py unreadable — keep the conflict
+    return "def props(" in src and "raspberry_pi_5" in src
+
+def _ebox_pi_port_params(pm):
+    """Enclosure params that would mean a Pi bay or Pi ports exist.
+
+    Today's CONCEPT_EBOX_* set is L, W, H, WALL, USB_D. USB_D is the single
+    ESP32→Pi cable exit, not a Pi port in the box. No Pi-bay, vent, or
+    microSD param exists, so this is empty unless someone adds one.
+    """
+    found = []
+    for n in dir(pm):
+        if not n.startswith("CONCEPT_EBOX_"):
+            continue
+        tail = n[len("CONCEPT_EBOX_"):]
+        if any(s in tail for s in ("PI", "VENT", "MICROSD", "HDMI", "ETHERNET", "USBC", "USB_A", "USB_C")):
+            found.append(n)
+    return found
+
+def scout_conflicts(pm, warn=None, ok=None):
+    """Report-only conflicts with Scout's params/concept. May append to warn/ok."""
+    out = []
+    if pm is None:
+        return out
+    if warn is None: warn = WARN
+    if ok is None: ok = OK
+    src = _concept_src()
+    hx = P["hx711_sparkfun"]; e = P["esp32_devkitc_v4"]
+    eL, eW = pm.CONCEPT_ESP32_BOARD; od, hole, sh = pm.CONCEPT_STANDOFF
+    true_len = v(e["pcb"]["W"]) + v(e["antenna_overhang"])
+    if abs(eL - v(e["pcb"]["W"])) > 0.5:
+        out.append(f"CONCEPT_ESP32_BOARD length {eL} treats the {v(e['antenna_overhang'])} mm antenna overhang as PCB (PCB = {v(e['pcb']['W'])}, overall {true_len:.2f}); width {eW} vs 27.94 OK")
+    pin_inset = (v(e["pcb"]["L"]) - v(e["pin_rows"]["row_spacing"])) / 2
+    pin_clear = v(e["pin_rows"]["pitch"]) / 2
+    edge_inset = _esp32_support_edge_inset(eW, src)
+    if abs(edge_inset - pin_inset) < od / 2 + pin_clear:
+        clear = v(e["pin_rows"]["clear_between_rows"])
+        out.append(f"concept.py puts a {od} mm ESP32 support {edge_inset:.2f} mm in from the long edges, within od/2+{pin_clear:g} of the pin rows (pins {pin_inset:g} mm in, full length) -> use a central pedestal no wider than {clear} mm")
+    if sh < v(e["below_pcb"]):
+        out.append(f"ESP32 standoff height {sh} mm < {v(e['below_pcb'])} mm needed for pins-down + Dupont jumpers (ESTIMATE)")
+    hL, hW = pm.CONCEPT_HX711_BOARD
+    if (hL, hW) != (v(hx["pcb"]["L"]), v(hx["pcb"]["W"])):
+        sp = [(round(hL / 2 - 2.5, 2), round(hW / 2 - 2.5, 2))]
+        sf = [(round(v(hx["pcb"]["L"]) / 2 - 2.54, 2), round(v(hx["pcb"]["W"]) / 2 - 2.54, 2))]
+        out.append(f"CONCEPT_HX711_BOARD {hL} x {hW} (generic, ESTIMATE) vs SparkFun SEN-13879 (WIRING.md) 30.48 x 22.86; standoffs at +-{sp[0]} vs SparkFun holes at +-{sf[0]} from centre -> holes will not line up")
+    if hole < v(hx["holes"]["d"]) - 1.0:
+        out.append(f"standoff screw hole {hole} mm (M2.5 self-tap) vs SparkFun HX711 hole {v(hx['holes']['d'])} mm (M3) -- fine for M2.5 pilot only if the boss lines up")
+    if abs(pm.CABLE_OD - v(LC["mounting"]["bundle_od"])) > 1.0:
+        out.append(f"CABLE_OD {pm.CABLE_OD} (ESTIMATE) vs 4 x d0.8 wires ~{v(LC['mounting']['bundle_od'])} mm (ESTIMATE): strain-relief clip squeeze {pm.CLIP_SQUEEZE} mm will not grip a bare 4-wire lead")
+    if pm.CONCEPT_EBOX_USB_D < math.hypot(10.6, 8.5):
+        out.append(f"enclosure USB exit d{pm.CONCEPT_EBOX_USB_D} round hole: a micro-B plug overmold (USB-IF max 10.6 x 8.5) may not pass (diagonal ~{math.hypot(10.6, 8.5):.1f}); or route the cable before fitting the plug")
+    iL = pm.CONCEPT_EBOX_L - 2 * pm.CONCEPT_EBOX_WALL; iW = pm.CONCEPT_EBOX_W - 2 * pm.CONCEPT_EBOX_WALL; iH = pm.CONCEPT_EBOX_H - pm.CONCEPT_EBOX_WALL
+    if iL >= BL and iW >= BW and iH >= BH:
+        warn.append(f"Scout's enclosure interior {iL} x {iW} x {iH} can hold this bay's contents ({BL} x {BW} x {BH})")
+    # No CONCEPT_EBOX_* param defines a Pi bay or Pi ports; the Pi 5 lives in
+    # concept.py props() at CONCEPT_PROPS_X. Keep the conflict until one of those changes.
+    if _pi_is_loose_prop(pm, src) and not _ebox_pi_port_params(pm):
+        out.append("concept rig has the Pi 5 as a loose PROP (concept_props at CONCEPT_PROPS_X), not in the electronics enclosure; enclosure has ONE side hole (CONCEPT_EBOX_USB_D) and no param for a Pi bay, Pi ports, vents or microSD access")
+    fg = pm.FLEX_GAP
+    if fg < v(LC["mounting"]["min_flex_gap"]):
+        out.append(f"FLEX_GAP {fg} < min {v(LC['mounting']['min_flex_gap'])}")
+    else:
+        ok.append(f"Scout FLEX_GAP {fg} >= min flex gap {v(LC['mounting']['min_flex_gap'])}")
+    for k in ("TAL220", "TAL220B"):
+        c = pm.LOADCELLS[k]
+        if (c["L"], c["W"], c["H"]) != (v(LC[k]["L"]), v(LC[k]["W"]), v(LC[k]["H"])):
+            out.append(f"{k} bar size differs from datasheet")
+        else:
+            ok.append(f"Scout {k} bar {c['L']} x {c['W']} x {c['H']} matches datasheet")
+    if pm.LOADCELLS["TAL220"]["cable_len"] != 220.0:
+        warn.append(f"TAL220 lead length: params {pm.LOADCELLS['TAL220']['cable_len']} (SparkFun page) vs datasheet 220 -- plan routing for 220")
+    return out
+
+def _conflict_flags(pm):
+    cs = scout_conflicts(pm, warn=[], ok=[])
+    return any("pin rows" in c for c in cs), any("loose PROP" in c for c in cs)
+
+def run_conflict_mutations(pm):
+    """Flipping the params that gate the two geometry conflicts must flip them."""
+    mut_ok, mut_fail = [], []
+    saved_standoff = pm.CONCEPT_STANDOFF
+    saved_props = getattr(pm, "CONCEPT_PROPS_X", None)
+    had_props = hasattr(pm, "CONCEPT_PROPS_X")
+    had_vent = hasattr(pm, "CONCEPT_EBOX_VENT")
+    saved_vent = getattr(pm, "CONCEPT_EBOX_VENT", None)
+    try:
+        has_pins, has_pi = _conflict_flags(pm)
+        (mut_ok if not has_pins else mut_fail).append(
+            "baseline: central pedestal (CONCEPT_STANDOFF width between the pin rows) clears the pin-row conflict"
+            if not has_pins else
+            "baseline: ESP32 pin-row conflict should be clear with the central pedestal")
+        (mut_ok if has_pi else mut_fail).append(
+            "baseline: Pi-as-prop conflict present (CONCEPT_PROPS_X set, no enclosure Pi-bay param)"
+            if has_pi else
+            "baseline: Pi-as-prop conflict should still be reported (no Pi-bay param)")
+        hole_h, sh = saved_standoff[1], saved_standoff[2]
+        pm.CONCEPT_STANDOFF = (24.0, hole_h, sh)
+        has_pins_w, _ = _conflict_flags(pm)
+        (mut_ok if has_pins_w else mut_fail).append("mutation: CONCEPT_STANDOFF width 16->24 raises the pin-row conflict")
+        pm.CONCEPT_STANDOFF = saved_standoff
+        has_pins_r, _ = _conflict_flags(pm)
+        (mut_ok if not has_pins_r else mut_fail).append("mutation: restoring CONCEPT_STANDOFF width 16 clears the pin-row conflict")
+        if had_props:
+            delattr(pm, "CONCEPT_PROPS_X")
+        _, has_pi_d = _conflict_flags(pm)
+        (mut_ok if not has_pi_d else mut_fail).append("mutation: deleting CONCEPT_PROPS_X clears the Pi-as-prop conflict")
+        pm.CONCEPT_PROPS_X = saved_props
+        _, has_pi_r = _conflict_flags(pm)
+        (mut_ok if has_pi_r else mut_fail).append("mutation: restoring CONCEPT_PROPS_X raises the Pi-as-prop conflict")
+        pm.CONCEPT_EBOX_VENT = 20.0
+        _, has_pi_v = _conflict_flags(pm)
+        (mut_ok if not has_pi_v else mut_fail).append("mutation: adding CONCEPT_EBOX_VENT (a Pi-bay/vent param) clears the Pi-as-prop conflict")
+        delattr(pm, "CONCEPT_EBOX_VENT")
+        _, has_pi_n = _conflict_flags(pm)
+        (mut_ok if has_pi_n else mut_fail).append("mutation: removing CONCEPT_EBOX_VENT raises the Pi-as-prop conflict again")
+    finally:
+        pm.CONCEPT_STANDOFF = saved_standoff
+        if had_props:
+            pm.CONCEPT_PROPS_X = saved_props
+        elif hasattr(pm, "CONCEPT_PROPS_X"):
+            delattr(pm, "CONCEPT_PROPS_X")
+        if had_vent:
+            pm.CONCEPT_EBOX_VENT = saved_vent
+        elif hasattr(pm, "CONCEPT_EBOX_VENT"):
+            delattr(pm, "CONCEPT_EBOX_VENT")
+    return mut_ok, mut_fail
+
 conflicts = []
 try:
     spec = importlib.util.spec_from_file_location("params", os.path.join(HERE, "params.py"))
@@ -224,44 +375,8 @@ try:
 except Exception as e:  # params.py missing or broken: report only
     pm = None; conflicts.append(f"could not import cad/params.py ({e})")
 if pm:
-    hx = P["hx711_sparkfun"]; e = P["esp32_devkitc_v4"]
-    eL, eW = pm.CONCEPT_ESP32_BOARD; od, hole, sh = pm.CONCEPT_STANDOFF
-    true_len = v(e["pcb"]["W"]) + v(e["antenna_overhang"])
-    if abs(eL - v(e["pcb"]["W"])) > 0.5:
-        conflicts.append(f"CONCEPT_ESP32_BOARD length {eL} treats the {v(e['antenna_overhang'])} mm antenna overhang as PCB (PCB = {v(e['pcb']['W'])}, overall {true_len:.2f}); width {eW} vs 27.94 OK")
-    edge_inset = 2.5; pin_inset = 1.27
-    if abs(edge_inset - pin_inset) < od / 2 + 1.27:
-        conflicts.append(f"concept.py puts {od} mm ESP32 corner standoffs {edge_inset} mm in from the long edges, on the pin rows (pins {pin_inset} mm in, full length) -> use a central pedestal")
-    if sh < v(e["below_pcb"]):
-        conflicts.append(f"ESP32 standoff height {sh} mm < {v(e['below_pcb'])} mm needed for pins-down + Dupont jumpers (ESTIMATE)")
-    hL, hW = pm.CONCEPT_HX711_BOARD
-    if (hL, hW) != (v(hx["pcb"]["L"]), v(hx["pcb"]["W"])):
-        sp = [(round(hL / 2 - 2.5, 2), round(hW / 2 - 2.5, 2))]
-        sf = [(round(v(hx["pcb"]["L"]) / 2 - 2.54, 2), round(v(hx["pcb"]["W"]) / 2 - 2.54, 2))]
-        conflicts.append(f"CONCEPT_HX711_BOARD {hL} x {hW} (generic, ESTIMATE) vs SparkFun SEN-13879 (WIRING.md) 30.48 x 22.86; standoffs at +-{sp[0]} vs SparkFun holes at +-{sf[0]} from centre -> holes will not line up")
-    if hole < v(hx["holes"]["d"]) - 1.0:
-        conflicts.append(f"standoff screw hole {hole} mm (M2.5 self-tap) vs SparkFun HX711 hole {v(hx['holes']['d'])} mm (M3) -- fine for M2.5 pilot only if the boss lines up")
-    if abs(pm.CABLE_OD - v(LC["mounting"]["bundle_od"])) > 1.0:
-        conflicts.append(f"CABLE_OD {pm.CABLE_OD} (ESTIMATE) vs 4 x d0.8 wires ~{v(LC['mounting']['bundle_od'])} mm (ESTIMATE): strain-relief clip squeeze {pm.CLIP_SQUEEZE} mm will not grip a bare 4-wire lead")
-    if pm.CONCEPT_EBOX_USB_D < math.hypot(10.6, 8.5):
-        conflicts.append(f"enclosure USB exit d{pm.CONCEPT_EBOX_USB_D} round hole: a micro-B plug overmold (USB-IF max 10.6 x 8.5) may not pass (diagonal ~{math.hypot(10.6, 8.5):.1f}); or route the cable before fitting the plug")
-    iL = pm.CONCEPT_EBOX_L - 2 * pm.CONCEPT_EBOX_WALL; iW = pm.CONCEPT_EBOX_W - 2 * pm.CONCEPT_EBOX_WALL; iH = pm.CONCEPT_EBOX_H - pm.CONCEPT_EBOX_WALL
-    if iL >= BL and iW >= BW and iH >= BH:
-        WARN.append(f"Scout's enclosure interior {iL} x {iW} x {iH} can hold this bay's contents ({BL} x {BW} x {BH})")
-    conflicts.append("concept rig has the Pi 5 as a loose PROP (concept_props), not in the electronics enclosure; enclosure has ONE side hole (USB) and no Pi ports, vents or microSD access")
-    fg = pm.FLEX_GAP
-    if fg < v(LC["mounting"]["min_flex_gap"]):
-        conflicts.append(f"FLEX_GAP {fg} < min {v(LC['mounting']['min_flex_gap'])}")
-    else:
-        OK.append(f"Scout FLEX_GAP {fg} >= min flex gap {v(LC['mounting']['min_flex_gap'])}")
-    for k in ("TAL220", "TAL220B"):
-        c = pm.LOADCELLS[k]
-        if (c["L"], c["W"], c["H"]) != (v(LC[k]["L"]), v(LC[k]["W"]), v(LC[k]["H"])):
-            conflicts.append(f"{k} bar size differs from datasheet")
-        else:
-            OK.append(f"Scout {k} bar {c['L']} x {c['W']} x {c['H']} matches datasheet")
-    if pm.LOADCELLS["TAL220"]["cable_len"] != 220.0:
-        WARN.append(f"TAL220 lead length: params {pm.LOADCELLS['TAL220']['cable_len']} (SparkFun page) vs datasheet 220 -- plan routing for 220")
+    conflicts.extend(scout_conflicts(pm))
+MUT_OK, MUT_FAIL = ([], []) if not pm else run_conflict_mutations(pm)
 
 def stl_bbox(path):
     with open(path, "rb") as f:
@@ -291,4 +406,8 @@ for w in WARN: print("NOTE:", w)
 for c in conflicts: print("CONFLICT (report only, Scout's files not edited):", c)
 for f in FAIL: print("FAIL:", f)
 print(f"{len(OK)} checks passed, {len(FAIL)} failed, {len(conflicts)} conflicts reported")
-sys.exit(1 if FAIL else 0)
+for m in MUT_OK: print("MUT OK:", m)
+for m in MUT_FAIL: print("MUT FAIL:", m)
+if MUT_OK or MUT_FAIL:
+    print(f"{len(MUT_OK)} conflict-mutation checks passed, {len(MUT_FAIL)} failed")
+sys.exit(1 if FAIL or MUT_FAIL else 0)

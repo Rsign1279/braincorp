@@ -1,0 +1,158 @@
+{
+ "sweeps": [
+  {
+   "loadcell": "TAL220B",
+   "clear_delta": "-0.2",
+   "fit_clear": 0.2,
+   "passed": 81,
+   "failed": 0,
+   "fails": []
+  },
+  {
+   "loadcell": "TAL220B",
+   "clear_delta": "0",
+   "fit_clear": 0.4,
+   "passed": 81,
+   "failed": 0,
+   "fails": []
+  },
+  {
+   "loadcell": "TAL220B",
+   "clear_delta": "+0.2",
+   "fit_clear": 0.6000000000000001,
+   "passed": 81,
+   "failed": 0,
+   "fails": []
+  },
+  {
+   "loadcell": "TAL220",
+   "clear_delta": "-0.2",
+   "fit_clear": 0.2,
+   "passed": 83,
+   "failed": 0,
+   "fails": []
+  },
+  {
+   "loadcell": "TAL220",
+   "clear_delta": "0",
+   "fit_clear": 0.4,
+   "passed": 83,
+   "failed": 0,
+   "fails": []
+  },
+  {
+   "loadcell": "TAL220",
+   "clear_delta": "+0.2",
+   "fit_clear": 0.6000000000000001,
+   "passed": 83,
+   "failed": 0,
+   "fails": []
+  }
+ ],
+ "mutations": [
+  {
+   "mutation": "platforms touch (PLATFORM_GAP=0)",
+   "caught": true,
+   "failed_checks": [
+    "printed parts: pairwise interference in assembly",
+    "electronics proxies: no overlaps between boards / envelopes / hardware",
+    "S1 platform+tote float at rest (no contact with chassis or other slot)",
+    "S1 lateral play >= 1.0 mm in x and y",
+    "S2 platform+tote float at rest (no contact with chassis or other slot)",
+    "S2 lateral play >= 1.0 mm in x and y"
+   ]
+  },
+  {
+   "mutation": "deck too low for Pi + cooler air (TUB_H=28)",
+   "caught": true,
+   "failed_checks": [
+    "env: pi_top_env(cooler+air) clear of printed parts",
+    "jack: jack:ethernet clear of printed parts",
+    "board: esp32_module+antenna clear of printed parts",
+    "plug: plug:esp32_micro_usb clear of printed parts",
+    "env: hx711_S1_above(env) clear of printed parts",
+    "env: hx711_S1_bend_cell(env) clear of printed parts"
+   ]
+  },
+  {
+   "mutation": "micro-USB window too small (CUT_MICROB=(11.0,9.0))",
+   "caught": true,
+   "failed_checks": [
+    "plug pass: ESP32 micro-B plug body 10.6x8.5 through 11.0x9.0 window",
+    "plug pass: ESP32 micro-USB window >= 12 x 9.5 (Sentinel)"
+   ]
+  },
+  {
+   "mutation": "USB-C window too small (CUT_USBC=(12.5,7.0))",
+   "caught": true,
+   "failed_checks": [
+    "plug pass: USB-C plug body 12.35x6.5 through 12.5x7.0 window"
+   ]
+  },
+  {
+   "mutation": "ESP32 pedestal on the pin rows (ESP_PEDESTAL=(34.0,26.0))",
+   "caught": true,
+   "failed_checks": [
+    "env: esp32_jumpers_row1(env) clear of printed parts",
+    "env: esp32_jumpers_row2(env) clear of printed parts",
+    "ESP32 pedestal fits between pin rows (<= 18 wide, height = z_pcb)"
+   ]
+  },
+  {
+   "mutation": "stop gap bigger than bar-to-platform air (STOP_GAP=3.0)",
+   "caught": true,
+   "failed_checks": [
+    "S1 at stop, platform still clear of the bar (except its own spacer end)",
+    "S2 at stop, platform still clear of the bar (except its own spacer end)"
+   ]
+  },
+  {
+   "mutation": "bar touches deck (PEDESTAL_H=1.5)",
+   "caught": true,
+   "failed_checks": [
+    "bar_S1: gauge zone free (+/-1 mm side, +/-2 mm top/bottom)",
+    "bar_S2: gauge zone free (+/-1 mm side, +/-2 mm top/bottom)",
+    "load-cell flex gaps >= 2 mm (electronics_fit.json)"
+   ]
+  },
+  {
+   "mutation": "tote jammed in seat (FIT_CLEAR -0.4)",
+   "caught": true,
+   "failed_checks": [
+    "printed parts: pairwise interference in assembly",
+    "tote in seat: clearance at top of straight lip (taper included)"
+   ]
+  },
+  {
+   "mutation": "totes collide (TOTE_RIM=(104.0,82.0))",
+   "caught": true,
+   "failed_checks": [
+    "printed parts: pairwise interference in assembly",
+    "S1 platform+tote float at rest (no contact with chassis or other slot)",
+    "S1 lateral play >= 1.0 mm in x and y",
+    "S2 platform+tote float at rest (no contact with chassis or other slot)",
+    "S2 lateral play >= 1.0 mm in x and y",
+    "tote in seat: clearance at top of straight lip (taper included)"
+   ]
+  },
+  {
+   "mutation": "no ballast (BALLAST_WELLS=(3,2,0))",
+   "caught": true,
+   "failed_checks": [
+    "tote mass (ESTIMATE) >= 150 g target with ballast; printed-only shown for reference"
+   ]
+  },
+  {
+   "mutation": "bed too small (BED_XYZ=(180.0,180.0,180.0))",
+   "caught": true,
+   "failed_checks": [
+    "STL mini_tub.stl: watertight, positive volume, one body, fits bed",
+    "STL mini_deck.stl: watertight, positive volume, one body, fits bed"
+   ]
+  }
+ ],
+ "verdict": {
+  "sweep_all_pass": true,
+  "all_mutations_caught": true
+ }
+}

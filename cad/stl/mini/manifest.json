@@ -1,0 +1,1482 @@
+{
+ "name": "StockTrace mini demo cart - PROTOTYPE",
+ "loadcell": "TAL220B",
+ "units": "mm",
+ "summary": {
+  "loadcell": "TAL220B",
+  "fit_clear": 0.4,
+  "cart_mm": [
+   203.2,
+   127.6,
+   110.0
+  ],
+  "passed": 81,
+  "failed": 0
+ },
+ "parts": [
+  {
+   "file": "mini_tub.stl",
+   "qty": 1,
+   "orientation": "floor down, open top up; port windows have 45 deg shoulders",
+   "desc": "chassis tub: electronics bay (layout A), deck/handle/axle inserts, Pi + HX711 standoffs, ESP32 pedestal",
+   "watertight": true,
+   "winding_consistent": true,
+   "is_volume": true,
+   "bodies": 1,
+   "volume_cm3": 128.92,
+   "bbox_mm": [
+    203.2,
+    137.6,
+    40.0
+   ],
+   "fits_bed": true,
+   "est_g_each": 128.7,
+   "est_h_each": 3.6,
+   "reloaded_watertight": true
+  },
+  {
+   "file": "mini_deck.stl",
+   "qty": 1,
+   "orientation": "flat bottom down (pedestals, stop posts, LED bezels up)",
+   "desc": "deck/lid: load-cell pedestals, overload stops, LED holes, S1/S2 engraving, vent grille over the Pi",
+   "watertight": true,
+   "winding_consistent": true,
+   "is_volume": true,
+   "bodies": 1,
+   "volume_cm3": 105.17,
+   "bbox_mm": [
+    203.2,
+    127.6,
+    21.7
+   ],
+   "fits_bed": true,
+   "est_g_each": 80.6,
+   "est_h_each": 2.26,
+   "reloaded_watertight": true
+  },
+  {
+   "file": "mini_platform.stl",
+   "qty": 2,
+   "orientation": "flat bottom down, corner lips up",
+   "desc": "weigh platform (S1 and S2 are the same part, S1 turned 180 deg)",
+   "watertight": true,
+   "winding_consistent": true,
+   "is_volume": true,
+   "bodies": 1,
+   "volume_cm3": 54.46,
+   "bbox_mm": [
+    91.6,
+    83.6,
+    12.0
+   ],
+   "fits_bed": true,
+   "est_g_each": 30.6,
+   "est_h_each": 0.86,
+   "reloaded_watertight": true
+  },
+  {
+   "file": "mini_platform_spacer.stl",
+   "qty": 2,
+   "orientation": "channel UP (flat face on the bed)",
+   "desc": "free-end spacer between bar top and platform; print 100% infill",
+   "watertight": true,
+   "winding_consistent": true,
+   "is_volume": true,
+   "bodies": 1,
+   "volume_cm3": 0.8,
+   "bbox_mm": [
+    12.5,
+    22.0,
+    4.0
+   ],
+   "fits_bed": true,
+   "est_g_each": 1.0,
+   "est_h_each": 0.03,
+   "reloaded_watertight": true
+  },
+  {
+   "file": "mini_tote_T01.stl",
+   "qty": 1,
+   "orientation": "base down, open top up",
+   "desc": "mini tote T01: coin-ballast wells, end hand-holes, raised T01 on the front",
+   "watertight": true,
+   "winding_consistent": true,
+   "is_volume": true,
+   "bodies": 1,
+   "volume_cm3": 82.94,
+   "bbox_mm": [
+    93.0,
+    85.0,
+    60.0
+   ],
+   "fits_bed": true,
+   "est_g_each": 67.3,
+   "est_h_each": 1.89,
+   "reloaded_watertight": true
+  },
+  {
+   "file": "mini_tote_T02.stl",
+   "qty": 1,
+   "orientation": "base down, open top up",
+   "desc": "mini tote T02 (same mass by design)",
+   "watertight": true,
+   "winding_consistent": true,
+   "is_volume": true,
+   "bodies": 1,
+   "volume_cm3": 82.97,
+   "bbox_mm": [
+    93.0,
+    85.0,
+    60.0
+   ],
+   "fits_bed": true,
+   "est_g_each": 67.4,
+   "est_h_each": 1.89,
+   "reloaded_watertight": true
+  },
+  {
+   "file": "mini_tote_ballast_cover.stl",
+   "qty": 2,
+   "orientation": "flat",
+   "desc": "drop-in cover over the ballast wells, one per tote",
+   "watertight": true,
+   "winding_consistent": true,
+   "is_volume": true,
+   "bodies": 1,
+   "volume_cm3": 9.3,
+   "bbox_mm": [
+    80.53,
+    72.53,
+    1.6
+   ],
+   "fits_bed": true,
+   "est_g_each": 11.5,
+   "est_h_each": 0.32,
+   "reloaded_watertight": true
+  },
+  {
+   "file": "mini_wheel.stl",
+   "qty": 4,
+   "orientation": "flat, hub up",
+   "desc": "wheel, turns on an M3 screw into the axle-boss insert",
+   "watertight": true,
+   "winding_consistent": true,
+   "is_volume": true,
+   "bodies": 1,
+   "volume_cm3": 5.62,
+   "bbox_mm": [
+    30.0,
+    30.0,
+    9.0
+   ],
+   "fits_bed": true,
+   "est_g_each": 3.4,
+   "est_h_each": 0.1,
+   "reloaded_watertight": true
+  },
+  {
+   "file": "mini_handle.stl",
+   "qty": 1,
+   "orientation": "lying flat (6 mm thick)",
+   "desc": "push handle, LEFT end wall, 2x M3 into inserts",
+   "watertight": true,
+   "winding_consistent": true,
+   "is_volume": true,
+   "bodies": 1,
+   "volume_cm3": 27.1,
+   "bbox_mm": [
+    101.0,
+    119.6,
+    6.0
+   ],
+   "fits_bed": true,
+   "est_g_each": 20.0,
+   "est_h_each": 0.56,
+   "reloaded_watertight": true
+  },
+  {
+   "file": "mini_bay_qr_stand_41mm.stl",
+   "qty": 1,
+   "orientation": "on its side (triangle face down)",
+   "desc": "bay QR label stand, 41 mm pocket (ST:BAY:A2 / ST:BAY:B3 labels)",
+   "watertight": true,
+   "winding_consistent": true,
+   "is_volume": true,
+   "bodies": 1,
+   "volume_cm3": 41.71,
+   "bbox_mm": [
+    49.8,
+    35.56,
+    49.0
+   ],
+   "fits_bed": true,
+   "est_g_each": 18.3,
+   "est_h_each": 0.51,
+   "reloaded_watertight": true
+  },
+  {
+   "file": "mini_bay_qr_stand_62mm.stl",
+   "qty": 1,
+   "orientation": "on its side (triangle face down)",
+   "desc": "bay QR label stand, 62 mm pocket (ST:BAY:A2 / ST:BAY:B3 labels)",
+   "watertight": true,
+   "winding_consistent": true,
+   "is_volume": true,
+   "bodies": 1,
+   "volume_cm3": 116.99,
+   "bbox_mm": [
+    69.54,
+    49.65,
+    70.0
+   ],
+   "fits_bed": true,
+   "est_g_each": 44.6,
+   "est_h_each": 1.25,
+   "reloaded_watertight": true
+  }
+ ],
+ "plates": [
+  [
+   "tub",
+   "tote_ballast_cover #1",
+   "tote_ballast_cover #2",
+   "bay_qr_stand_41mm"
+  ],
+  [
+   "deck",
+   "tote_T01",
+   "tote_T02",
+   "platform_spacer #1"
+  ],
+  [
+   "handle",
+   "platform #1",
+   "platform #2",
+   "bay_qr_stand_62mm",
+   "wheel #1",
+   "platform_spacer #2"
+  ],
+  [
+   "wheel #2",
+   "wheel #3",
+   "wheel #4"
+  ]
+ ],
+ "checks": [
+  {
+   "check": "printed parts: pairwise interference in assembly",
+   "result": "PASS",
+   "detail": "max 0.000 mm3"
+  },
+  {
+   "check": "board: pi_pcb clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "env: pi_top_env(cooler+air) clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "jack: jack:usbc_power clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "jack: jack:micro_hdmi_0 clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "jack: jack:micro_hdmi_1 clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "jack: jack:ethernet clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "jack: jack:usb_stack_a clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "jack: jack:usb_stack_b clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "plug: plug:usbc_power clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "plug: plug:micro_hdmi_0 clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "plug: plug:micro_hdmi_1 clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "plug: plug:usb_stack_aa clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "plug: plug:usb_stack_ab clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "plug: plug:usb_stack_ba clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "plug: plug:usb_stack_bb clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "board: esp32_pcb clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "board: esp32_module+antenna clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "env: esp32_jumpers_row1(env) clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "env: esp32_jumpers_row2(env) clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "jack: jack:esp32_micro_usb clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "plug: plug:esp32_micro_usb clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "board: hx711_S1_pcb clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "env: hx711_S1_above(env) clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "env: hx711_S1_bend_cell(env) clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "env: hx711_S1_bend_mcu(env) clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "board: hx711_S2_pcb clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "env: hx711_S2_above(env) clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "env: hx711_S2_bend_cell(env) clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "env: hx711_S2_bend_mcu(env) clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "env: pi_microsd_access(env) clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "bar_S1: gauge zone free (+/-1 mm side, +/-2 mm top/bottom)",
+   "result": "PASS",
+   "detail": "vs chassis 0.000, vs own platform 0.000, vs other 0.000 mm3"
+  },
+  {
+   "check": "hw: screw_head_fixed_S1_0 clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "hw: led_S1 clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "env: led_S1_legs(env) clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "bar_S2: gauge zone free (+/-1 mm side, +/-2 mm top/bottom)",
+   "result": "PASS",
+   "detail": "vs chassis 0.000, vs own platform 0.000, vs other 0.000 mm3"
+  },
+  {
+   "check": "hw: screw_head_fixed_S2_0 clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "hw: led_S2 clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "env: led_S2_legs(env) clear of printed parts",
+   "result": "PASS",
+   "detail": "0.000 / 0.000 mm3"
+  },
+  {
+   "check": "fit: pi_pcb + 0.40 mm clearance",
+   "result": "PASS",
+   "detail": "0.000 mm3"
+  },
+  {
+   "check": "fit: esp32_pcb + 0.40 mm clearance",
+   "result": "PASS",
+   "detail": "0.000 mm3"
+  },
+  {
+   "check": "fit: esp32_module+antenna + 0.40 mm clearance",
+   "result": "PASS",
+   "detail": "0.000 mm3"
+  },
+  {
+   "check": "fit: hx711_S1_pcb + 0.40 mm clearance",
+   "result": "PASS",
+   "detail": "0.000 mm3"
+  },
+  {
+   "check": "fit: hx711_S2_pcb + 0.40 mm clearance",
+   "result": "PASS",
+   "detail": "0.000 mm3"
+  },
+  {
+   "check": "electronics proxies: no overlaps between boards / envelopes / hardware",
+   "result": "PASS",
+   "detail": "none"
+  },
+  {
+   "check": "plug pass: USB-C plug body 12.35x6.5 through 14.0x8.5 window",
+   "result": "PASS",
+   "detail": "margin 0.83 / 1.00 per side (need >= 0.40)"
+  },
+  {
+   "check": "plug pass: micro-HDMI plug body 11.5x7.0 through 13.0x8.5 window",
+   "result": "PASS",
+   "detail": "margin 0.75 / 0.75 per side (need >= 0.40)"
+  },
+  {
+   "check": "plug pass: ESP32 micro-B plug body 10.6x8.5 through 12.4x10.0 window",
+   "result": "PASS",
+   "detail": "margin 0.90 / 0.75 per side (need >= 0.40)"
+  },
+  {
+   "check": "plug pass: ESP32 micro-USB window >= 12 x 9.5 (Sentinel)",
+   "result": "PASS",
+   "detail": "(12.4, 10.0)"
+  },
+  {
+   "check": "S1 platform+tote float at rest (no contact with chassis or other slot)",
+   "result": "PASS",
+   "detail": "0.000 mm3"
+  },
+  {
+   "check": "S1 overload stop engages after 1.0 mm travel",
+   "result": "PASS",
+   "detail": "contact at 1.1 mm: 14.40 mm3; none at 0.9 mm"
+  },
+  {
+   "check": "S1 at stop, platform still clear of the bar (except its own spacer end)",
+   "result": "PASS",
+   "detail": "0.000 mm3"
+  },
+  {
+   "check": "S1 lateral play >= 1.0 mm in x and y",
+   "result": "PASS",
+   "detail": "max 0.000 mm3"
+  },
+  {
+   "check": "S2 platform+tote float at rest (no contact with chassis or other slot)",
+   "result": "PASS",
+   "detail": "0.000 mm3"
+  },
+  {
+   "check": "S2 overload stop engages after 1.0 mm travel",
+   "result": "PASS",
+   "detail": "contact at 1.1 mm: 14.40 mm3; none at 0.9 mm"
+  },
+  {
+   "check": "S2 at stop, platform still clear of the bar (except its own spacer end)",
+   "result": "PASS",
+   "detail": "0.000 mm3"
+  },
+  {
+   "check": "S2 lateral play >= 1.0 mm in x and y",
+   "result": "PASS",
+   "detail": "max 0.000 mm3"
+  },
+  {
+   "check": "tote in seat: clearance at top of straight lip (taper included)",
+   "result": "PASS",
+   "detail": "0.225 mm per side"
+  },
+  {
+   "check": "tote T01 rim clear of tote T02 rim",
+   "result": "PASS",
+   "detail": "6.60 mm"
+  },
+  {
+   "check": "tote T01 vs T02 interference",
+   "result": "PASS",
+   "detail": "0.000 mm3"
+  },
+  {
+   "check": "Pi 5 top incl. cooler + air (25.6) under the deck",
+   "result": "PASS",
+   "detail": "Pi top 25.6, deck underside 37.6"
+  },
+  {
+   "check": "bay interior >= 142 x 90 x 31 (electronics_fit.json)",
+   "result": "PASS",
+   "detail": "199.2 x 123.6 x 37.6"
+  },
+  {
+   "check": "HX711 hole pattern 25.40 x 17.78 (= +/-12.70, +/-8.89 from centre)",
+   "result": "PASS",
+   "detail": "25.40 x 17.78"
+  },
+  {
+   "check": "Pi 5 hole pattern 58 x 49",
+   "result": "PASS",
+   "detail": "from electronics_fit.json"
+  },
+  {
+   "check": "ESP32 overall 54.30 = PCB 48.26 + antenna 6.04",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "ESP32 pedestal fits between pin rows (<= 18 wide, height = z_pcb)",
+   "result": "PASS",
+   "detail": "(34.0, 16.0), h 21.0"
+  },
+  {
+   "check": "load-cell flex gaps >= 2 mm (electronics_fit.json)",
+   "result": "PASS",
+   "detail": "below 3.5, above 2.5"
+  },
+  {
+   "check": "screw engagement into bar (fixed M5x16, free M5x12) >= 1.5d and < bar height",
+   "result": "PASS",
+   "detail": "fixed 8.5, free 8.0 (bar 12.7)"
+  },
+  {
+   "check": "min wall >= 1.6 (tub wall, floor, deck, tote wall, lip, insert wall)",
+   "result": "PASS",
+   "detail": "insert wall 1.90"
+  },
+  {
+   "check": "STL mini_tub.stl: watertight, positive volume, one body, fits bed",
+   "result": "PASS",
+   "detail": "bbox [203.2, 137.6, 40.0], 128.92 cm3, bodies 1"
+  },
+  {
+   "check": "STL mini_deck.stl: watertight, positive volume, one body, fits bed",
+   "result": "PASS",
+   "detail": "bbox [203.2, 127.6, 21.7], 105.17 cm3, bodies 1"
+  },
+  {
+   "check": "STL mini_platform.stl: watertight, positive volume, one body, fits bed",
+   "result": "PASS",
+   "detail": "bbox [91.6, 83.6, 12.0], 54.46 cm3, bodies 1"
+  },
+  {
+   "check": "STL mini_platform_spacer.stl: watertight, positive volume, one body, fits bed",
+   "result": "PASS",
+   "detail": "bbox [12.5, 22.0, 4.0], 0.8 cm3, bodies 1"
+  },
+  {
+   "check": "STL mini_tote_T01.stl: watertight, positive volume, one body, fits bed",
+   "result": "PASS",
+   "detail": "bbox [93.0, 85.0, 60.0], 82.94 cm3, bodies 1"
+  },
+  {
+   "check": "STL mini_tote_T02.stl: watertight, positive volume, one body, fits bed",
+   "result": "PASS",
+   "detail": "bbox [93.0, 85.0, 60.0], 82.97 cm3, bodies 1"
+  },
+  {
+   "check": "STL mini_tote_ballast_cover.stl: watertight, positive volume, one body, fits bed",
+   "result": "PASS",
+   "detail": "bbox [80.53, 72.53, 1.6], 9.3 cm3, bodies 1"
+  },
+  {
+   "check": "STL mini_wheel.stl: watertight, positive volume, one body, fits bed",
+   "result": "PASS",
+   "detail": "bbox [30.0, 30.0, 9.0], 5.62 cm3, bodies 1"
+  },
+  {
+   "check": "STL mini_handle.stl: watertight, positive volume, one body, fits bed",
+   "result": "PASS",
+   "detail": "bbox [101.0, 119.6, 6.0], 27.1 cm3, bodies 1"
+  },
+  {
+   "check": "STL mini_bay_qr_stand_41mm.stl: watertight, positive volume, one body, fits bed",
+   "result": "PASS",
+   "detail": "bbox [49.8, 35.56, 49.0], 41.71 cm3, bodies 1"
+  },
+  {
+   "check": "STL mini_bay_qr_stand_62mm.stl: watertight, positive volume, one body, fits bed",
+   "result": "PASS",
+   "detail": "bbox [69.54, 49.65, 70.0], 116.99 cm3, bodies 1"
+  },
+  {
+   "check": "tote mass (ESTIMATE) >= 150 g target with ballast; printed-only shown for reference",
+   "result": "PASS",
+   "detail": "printed 67 g + cover 12 g + 30 nickels 150 g = 229 g (MEASURE: weigh it)"
+  }
+ ],
+ "params": {
+  "BED_XYZ": {
+   "value": [
+    220.0,
+    220.0,
+    250.0
+   ],
+   "status": "ASSUMPTION",
+   "note": "printer build volume; Rahul has not told us his printer. Change and rebuild; the bed check uses this"
+  },
+  "NOZZLE": {
+   "value": 0.4,
+   "status": "ASSUMPTION",
+   "note": "nozzle diameter"
+  },
+  "MIN_WALL": {
+   "value": 1.6,
+   "status": "DESIGN",
+   "note": "minimum printed wall = 4 lines of a 0.4 nozzle; checked on every wall param"
+  },
+  "FIT_CLEAR": {
+   "value": 0.4,
+   "status": "DESIGN",
+   "note": "clearance per side for boards in pockets, tote in its seat, port windows (0.3-0.5 typical; pressure-tested at +/-0.2)"
+  },
+  "PLA_DENSITY": {
+   "value": 1.24,
+   "status": "ASSUMPTION",
+   "note": "g/cm3, generic PLA; filament grams are an ESTIMATE"
+  },
+  "INFILL": {
+   "value": 0.2,
+   "status": "DESIGN",
+   "note": "infill fraction used for the gram estimate"
+  },
+  "SHELL_T": {
+   "value": 0.9,
+   "status": "DESIGN",
+   "note": "solid shell thickness used for the gram estimate (2 perimeters / 4-5 top+bottom layers)"
+  },
+  "FLOW_MM3_S": {
+   "value": 8.0,
+   "status": "ASSUMPTION",
+   "note": "average extrusion rate for the print-time ESTIMATE (conservative PLA, 0.4 nozzle)"
+  },
+  "CLEAR_HOLES": {
+   "value": {
+    "M2.5": 2.9,
+    "M3": 3.4,
+    "M4": 4.5,
+    "M5": 5.5
+   },
+   "status": "DESIGN",
+   "note": "ISO 273 medium clearance holes (M2.5 2.9, M3 3.4, M4 4.5, M5 5.5)"
+  },
+  "CAP_HEAD": {
+   "value": {
+    "M3": [
+     5.5,
+     3.0
+    ],
+    "M4": [
+     7.0,
+     4.0
+    ],
+    "M5": [
+     8.5,
+     5.0
+    ]
+   },
+   "status": "VERIFIED",
+   "note": "ISO 4762 socket head cap screw (M3 dk 5.5 k 3; M4 dk 7 k 4; M5 dk 8.5 k 5)"
+  },
+  "INSERT_M3_HOLE": {
+   "value": 4.0,
+   "status": "VERIFIED",
+   "note": "https://www.cnckitchen.com/s/CNCKitchen_Heat-Set-Insert-Dimensions-and-Design-Guidelines.pdf (M3 x 5.7: hole D2 4.0)"
+  },
+  "INSERT_M3_OD": {
+   "value": 4.6,
+   "status": "VERIFIED",
+   "note": "https://www.cnckitchen.com/s/CNCKitchen_Heat-Set-Insert-Dimensions-and-Design-Guidelines.pdf (M3 x 5.7: insert D1 4.6)"
+  },
+  "INSERT_M3_L": {
+   "value": 5.7,
+   "status": "VERIFIED",
+   "note": "https://www.cnckitchen.com/s/CNCKitchen_Heat-Set-Insert-Dimensions-and-Design-Guidelines.pdf (M3 x 5.7: L 5.7)"
+  },
+  "INSERT_M3_DEPTH": {
+   "value": 6.7,
+   "status": "VERIFIED",
+   "note": "https://www.cnckitchen.com/s/CNCKitchen_Heat-Set-Insert-Dimensions-and-Design-Guidelines.pdf (blind hole min L + 1 mm)"
+  },
+  "INSERT_MIN_WALL": {
+   "value": 1.6,
+   "status": "VERIFIED",
+   "note": "https://www.cnckitchen.com/s/CNCKitchen_Heat-Set-Insert-Dimensions-and-Design-Guidelines.pdf (M3: W 1.6)"
+  },
+  "INSERT_HOLE_COMP": {
+   "value": 0.2,
+   "status": "ASSUMPTION",
+   "note": "printed holes shrink; CNC Kitchen found ~4.2 mm in CAD best for its M3 insert. Print a test hole and adjust"
+  },
+  "INSERT_BOSS_OD": {
+   "value": 8.0,
+   "status": "DESIGN",
+   "note": ">= insert OD 4.6 + 2 x 1.6 min wall = 7.8"
+  },
+  "SELF_TAP_M25": {
+   "value": 2.2,
+   "status": "DESIGN",
+   "note": "pilot hole for an M2.5 screw cut straight into PLA (board standoffs)"
+  },
+  "PI_L": {
+   "value": 85.0,
+   "status": "VERIFIED",
+   "note": "https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-mechanical-drawing.pdf (85)"
+  },
+  "PI_W": {
+   "value": 56.0,
+   "status": "VERIFIED",
+   "note": "https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-mechanical-drawing.pdf (56)"
+  },
+  "PI_PCB_T": {
+   "value": 1.6,
+   "status": "ASSUMPTION",
+   "note": "PCB thickness; not dimensioned on the Pi 5 drawing (1.6 is the usual Pi board stock)"
+  },
+  "PI_HOLES": {
+   "value": [
+    [
+     3.5,
+     3.5
+    ],
+    [
+     61.5,
+     3.5
+    ],
+    [
+     3.5,
+     52.5
+    ],
+    [
+     61.5,
+     52.5
+    ]
+   ],
+   "status": "VERIFIED",
+   "note": "https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-mechanical-drawing.pdf (3.5 from edges, 58 x 49 pattern)"
+  },
+  "PI_HOLE_D": {
+   "value": 2.7,
+   "status": "VERIFIED",
+   "note": "https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-mechanical-drawing.pdf (\u00d82.7). M2.5 screw is the usual convention for a 2.7 hole, not stated on the drawing"
+  },
+  "PI_PAD_D": {
+   "value": 6.0,
+   "status": "VERIFIED",
+   "note": "https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-mechanical-drawing.pdf (6 mm pad around each hole) -> standoff top OD"
+  },
+  "PI_USBC_X": {
+   "value": 11.2,
+   "status": "VERIFIED",
+   "note": "https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-mechanical-drawing.pdf (USB-C centre 11.2 from left edge)"
+  },
+  "PI_HDMI_X": {
+   "value": [
+    25.8,
+    39.2
+   ],
+   "status": "VERIFIED",
+   "note": "https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-mechanical-drawing.pdf (micro HDMI 0/1 centres 25.8, 39.2)"
+  },
+  "PI_USBA_Y": {
+   "value": [
+    47.0,
+    29.1
+   ],
+   "status": "VERIFIED",
+   "note": "https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-mechanical-drawing.pdf (USB stack centres 47, 29.1 from bottom edge)"
+  },
+  "PI_ETH_Y": {
+   "value": 10.2,
+   "status": "VERIFIED",
+   "note": "https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-mechanical-drawing.pdf (Ethernet centre 10.2)"
+  },
+  "PI_PORT_OVERHANG": {
+   "value": 3.0,
+   "status": "VERIFIED",
+   "note": "https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-mechanical-drawing.pdf (USB/Ethernet stand 3 mm past the board edge)"
+  },
+  "PI_USB_STACK": {
+   "value": [
+    17.5,
+    14.5,
+    16.0
+   ],
+   "status": "ASSUMPTION",
+   "note": "USB-A double-stack proxy (depth, width, height above PCB); heights not on the Pi 5 drawing; MEASURE"
+  },
+  "PI_ETH_BLOCK": {
+   "value": [
+    21.5,
+    16.0,
+    13.5
+   ],
+   "status": "ASSUMPTION",
+   "note": "RJ45 proxy (depth, width, height); MEASURE"
+  },
+  "PI_EDGE_PORT": {
+   "value": [
+    9.0,
+    7.5,
+    3.5
+   ],
+   "status": "ASSUMPTION",
+   "note": "USB-C / micro-HDMI receptacle proxy (width, depth, height)"
+  },
+  "PLUG_USBC": {
+   "value": [
+    12.35,
+    6.5
+   ],
+   "status": "VERIFIED",
+   "note": "USB Type-C plug overmold max width x thickness, USB Type-C Cable and Connector Spec Fig 3-11 (via https://electronics.stackexchange.com/questions/475901 ; spec PDF https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/196/USB-Type_2D00_C-Spec-R2.4-_2D00_-October-2024.pdf). Some real cables are bigger (13.0 x 7.4 reported)"
+  },
+  "PLUG_MICROB": {
+   "value": [
+    10.6,
+    8.5
+   ],
+   "status": "ASSUMPTION",
+   "note": "micro-B plug body envelope commonly cited from Micro-USB spec Fig 4-4/4-5 (https://xemstudio.com/objects/cable-and-plug-sizes/); spec figure not read directly"
+  },
+  "PLUG_MICROHDMI": {
+   "value": [
+    11.5,
+    7.0
+   ],
+   "status": "ASSUMPTION",
+   "note": "micro-HDMI plug body; no spec figure found. MEASURE your cable"
+  },
+  "PLUG_USBA": {
+   "value": [
+    16.0,
+    8.0
+   ],
+   "status": "ASSUMPTION",
+   "note": "USB-A plug body max (xemstudio sheet); only matters if a jack sits behind the wall face"
+  },
+  "CUT_USBC": {
+   "value": [
+    14.0,
+    8.5
+   ],
+   "status": "DESIGN",
+   "note": "USB-C window (w, h) >= plug body + 2 x 0.6"
+  },
+  "CUT_MICROHDMI": {
+   "value": [
+    13.0,
+    8.5
+   ],
+   "status": "DESIGN",
+   "note": "each micro-HDMI window, merged into one slot"
+  },
+  "CUT_MICROB": {
+   "value": [
+    12.4,
+    10.0
+   ],
+   "status": "DESIGN",
+   "note": "ESP32 micro-USB window >= 12 x 9.5 (Sentinel) and >= plug body + 2 x 0.6"
+  },
+  "CUT_JACK_CLEAR": {
+   "value": 0.5,
+   "status": "DESIGN",
+   "note": "per-side clearance for flush jacks (USB-A, Ethernet): window = jack + 2 x this"
+  },
+  "PI_STANDOFF_H": {
+   "value": 5.0,
+   "status": "DESIGN",
+   "note": "PCB bottom above tub floor (room for through-hole pins and the microSD under the board)"
+  },
+  "COOLER": {
+   "value": [
+    63.5,
+    42.5,
+    13.7
+   ],
+   "status": "VERIFIED",
+   "note": "https://datasheets.raspberrypi.com/cooling/raspberry-pi-active-cooler-product-brief.pdf (63.50 x 42.50, 13.70 tall)"
+  },
+  "COOLER_XY": {
+   "value": [
+    4.0,
+    7.0
+   ],
+   "status": "ASSUMPTION",
+   "note": "cooler corner position on the board for the proxy; the brief gives size only. Stays inside the board outline"
+  },
+  "FAN_CLEAR": {
+   "value": 6.0,
+   "status": "DESIGN",
+   "note": "free air above the cooler before the deck underside"
+  },
+  "ESP_PCB": {
+   "value": [
+    48.26,
+    27.94
+   ],
+   "status": "VERIFIED",
+   "note": "https://dl.espressif.com/dl/schematics/esp32_devkitc_v4_dimensions.pdf (PCB 48.26 x 27.94)"
+  },
+  "ESP_ANT_OVER": {
+   "value": 6.04,
+   "status": "VERIFIED",
+   "note": "https://dl.espressif.com/dl/schematics/esp32_devkitc_v4_dimensions.pdf (module antenna 6.04 past PCB edge, 18.00 wide)"
+  },
+  "ESP_MODULE_W": {
+   "value": 18.0,
+   "status": "VERIFIED",
+   "note": "https://dl.espressif.com/dl/schematics/esp32_devkitc_v4_dimensions.pdf (18.00)"
+  },
+  "ESP_ROW_PITCH": {
+   "value": 25.4,
+   "status": "VERIFIED",
+   "note": "https://dl.espressif.com/dl/schematics/esp32_devkitc_v4_dimensions.pdf (header rows 25.40 apart, 2.54 pitch)"
+  },
+  "ESP_PCB_T": {
+   "value": 1.6,
+   "status": "ASSUMPTION",
+   "note": "PCB thickness, not on the Espressif drawing"
+  },
+  "ESP_MODULE_H": {
+   "value": 3.2,
+   "status": "ASSUMPTION",
+   "note": "WROOM module height above PCB for the proxy"
+  },
+  "ESP_USB": {
+   "value": [
+    8.0,
+    6.0,
+    3.0,
+    1.0
+   ],
+   "status": "ASSUMPTION",
+   "note": "micro-USB receptacle proxy (width, depth, height, overhang past PCB edge); MEASURE"
+  },
+  "ESP_HEADER_BELOW": {
+   "value": 8.5,
+   "status": "MEASURE",
+   "note": "header plastic + pin tails below the PCB (pins point down on stock DevKitC); MEASURE yours"
+  },
+  "ESP_JUMPER_KEEPOUT": {
+   "value": 20.0,
+   "status": "DESIGN",
+   "note": "free height under the PCB for female Dupont jumpers on the pins"
+  },
+  "ESP_VARIANT": {
+   "value": "DevKitC V4 (WROOM-32/32E)",
+   "status": "MEASURE",
+   "note": "other ESP32 dev boards (30-pin DOIT, DevKitC-1/S3) have different sizes; this pocket is ONLY for DevKitC V4. https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html"
+  },
+  "HX_PCB": {
+   "value": [
+    30.48,
+    22.86
+   ],
+   "status": "VERIFIED",
+   "note": "https://cdn.sparkfun.com/assets/e/d/3/9/e/SparkFun_HX711_Load_Cell_v11.zip (SparkFun_HX711_Load_Cell.brd, Eagle board outline + STAND-OFF elements) -> 30.48 x 22.86 (SparkFun SEN-13879). Generic green HX711 boards differ: MEASURE"
+  },
+  "HX_HOLES": {
+   "value": [
+    [
+     2.54,
+     2.54
+    ],
+    [
+     27.94,
+     2.54
+    ],
+    [
+     2.54,
+     20.32
+    ],
+    [
+     27.94,
+     20.32
+    ]
+   ],
+   "status": "VERIFIED",
+   "note": "https://cdn.sparkfun.com/assets/e/d/3/9/e/SparkFun_HX711_Load_Cell_v11.zip (SparkFun_HX711_Load_Cell.brd, Eagle board outline + STAND-OFF elements) (4 STAND-OFF at 25.4 x 17.78)"
+  },
+  "HX_PCB_T": {
+   "value": 1.6,
+   "status": "ASSUMPTION",
+   "note": "PCB thickness"
+  },
+  "HX_KEEPOUT_UP": {
+   "value": 12.0,
+   "status": "DESIGN",
+   "note": "space above the board for soldered wires / header + Dupont"
+  },
+  "HX_STANDOFF_H": {
+   "value": 3.0,
+   "status": "DESIGN",
+   "note": "board bottom above floor (layout A z_pcb 3)"
+  },
+  "HX_PILOT": {
+   "value": 2.6,
+   "status": "DESIGN",
+   "note": "self-tap pilot for M3 into PLA (board holes are 3.3)"
+  },
+  "HX_IS_SPARKFUN": {
+   "value": true,
+   "status": "MEASURE",
+   "note": "True = SparkFun SEN-13879 (4 corner holes). If yours is a generic board, set HX_PCB to your size; the pocket rails + zip-tie slot still hold it"
+  },
+  "MINI_LOADCELL": {
+   "value": "TAL220B",
+   "status": "MEASURE",
+   "note": "TAL220B (55 mm, 5 kg) is the default for the mini (Pulse ELECTRONICS_FIT.md); TAL220 (80 mm) also builds. Read the label on yours"
+  },
+  "TAL220_DIMS": {
+   "value": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/TAL220M4M5Update.pdf (80 x 12.7 x 12.7; holes 5 and 5+15 from each end; 2xM4 force end, 2xM5 cable end)",
+   "status": "VERIFIED",
+   "note": "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/TAL220M4M5Update.pdf"
+  },
+  "TAL220B_DIMS": {
+   "value": "https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf (55 x 12.7 x 12.7; 40 c-c holes, 2xM5)",
+   "status": "VERIFIED",
+   "note": "https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf"
+  },
+  "CELL_DEFLECTION": {
+   "value": "unknown",
+   "status": "MEASURE",
+   "note": "full-scale deflection is NOT in either datasheet; the overload-stop gap assumes << 1 mm at demo loads. Check reading stays linear with your heaviest tote"
+  },
+  "BLOCK_LEN": {
+   "value": 25.0,
+   "status": "DESIGN",
+   "note": "pedestal / platform spacer length along the bar (covers both holes of a TAL220 end, stops before the gauge zone)"
+  },
+  "BLOCK_W": {
+   "value": 22.0,
+   "status": "DESIGN",
+   "note": "pedestal / spacer width across the bar"
+  },
+  "CHANNEL_DEPTH": {
+   "value": 1.5,
+   "status": "DESIGN",
+   "note": "bar sits this deep in a locating channel (anti-rotation)"
+  },
+  "CHANNEL_CLEAR": {
+   "value": 0.4,
+   "status": "DESIGN",
+   "note": "total side play of the bar in its channel"
+  },
+  "PEDESTAL_H": {
+   "value": 5.0,
+   "status": "DESIGN",
+   "note": "fixed-end pedestal height on the deck -> bar floats 3.5 mm above the deck"
+  },
+  "SPACER_H": {
+   "value": 4.0,
+   "status": "DESIGN",
+   "note": "free-end spacer under the platform -> 2.5 mm air between bar top and platform"
+  },
+  "STOP_GAP": {
+   "value": 1.0,
+   "status": "DESIGN",
+   "note": "overload stop: platform corners land on deck posts after this much travel"
+  },
+  "STOP_POST": {
+   "value": 6.0,
+   "status": "DESIGN",
+   "note": "square overload-stop post size"
+  },
+  "LED_D": {
+   "value": 5.0,
+   "status": "VERIFIED",
+   "note": "https://www.kingbrightusa.com/images/catalog/SPEC/WP7113ID.pdf (Kingbright WP7113, T-1 3/4 5 mm lamp) (body \u00d85.0)"
+  },
+  "LED_FLANGE_D": {
+   "value": 5.9,
+   "status": "VERIFIED",
+   "note": "https://www.kingbrightusa.com/images/catalog/SPEC/WP7113ID.pdf (Kingbright WP7113, T-1 3/4 5 mm lamp) (flange \u00d85.9, 1.0 thick)"
+  },
+  "LED_LEN": {
+   "value": 8.6,
+   "status": "VERIFIED",
+   "note": "https://www.kingbrightusa.com/images/catalog/SPEC/WP7113ID.pdf (Kingbright WP7113, T-1 3/4 5 mm lamp) (8.6 body incl. flange)"
+  },
+  "LED_TYPE": {
+   "value": "single 5 mm LED + 330 ohm resistor",
+   "status": "VERIFIED",
+   "note": "firmware/WIRING.md: GPIO27 (S1) / GPIO14 (S2) -> 330 ohm -> LED, ordinary single LEDs (no WS2812)"
+  },
+  "LED_KEEPOUT": {
+   "value": [
+    9.0,
+    10.0
+   ],
+   "status": "DESIGN",
+   "note": "free zone under each LED (diameter, depth): bend the legs flat under the deck; the 330 ohm resistor sits inline in the harness, not under the LED"
+  },
+  "TOTE_BASE": {
+   "value": [
+    84.0,
+    76.0
+   ],
+   "status": "DESIGN",
+   "note": "mini tote outside base (x, y)"
+  },
+  "TOTE_RIM": {
+   "value": [
+    90.0,
+    82.0
+   ],
+   "status": "DESIGN",
+   "note": "mini tote outside top (x, y), tapered like a real tote"
+  },
+  "TOTE_H": {
+   "value": 60.0,
+   "status": "DESIGN",
+   "note": "mini tote height"
+  },
+  "TOTE_WALL": {
+   "value": 2.0,
+   "status": "DESIGN",
+   "note": "tote wall / floor (5 lines at 0.4)"
+  },
+  "TOTE_HANDLE": {
+   "value": [
+    30.0,
+    9.0
+   ],
+   "status": "DESIGN",
+   "note": "end hand-hole (width, straight height) with a 45 deg peaked top (no bridge)"
+  },
+  "TOTE_LABEL": {
+   "value": [
+    2.6,
+    1.0
+   ],
+   "status": "DESIGN",
+   "note": "raised T01/T02 pixel size and raise height on the front face (5x7 font -> 18 mm tall)"
+  },
+  "TOTE_MIN_MASS_G": {
+   "value": [
+    100,
+    150
+   ],
+   "status": "DESIGN",
+   "note": "empty tote floor / target: firmware MIN_LOAD_G 50 g treats lighter as an empty slot; tare tolerance +/-15 g -> aim >= 150 g"
+  },
+  "COIN": {
+   "value": [
+    21.21,
+    1.95,
+    5.0
+   ],
+   "status": "VERIFIED",
+   "note": "US nickel diameter, thickness, mass: https://www.usmint.gov/learn/coin-and-medal-programs/coin-specifications"
+  },
+  "BALLAST_WELLS": {
+   "value": [
+    3,
+    2,
+    5
+   ],
+   "status": "DESIGN",
+   "note": "coin wells in the tote floor (cols, rows, coins per well) -> 30 nickels = 150 g; any dense ballast (steel nuts, washers) also works; WEIGH the finished tote"
+  },
+  "WELL_CLEAR": {
+   "value": 0.3,
+   "status": "DESIGN",
+   "note": "radial clearance coin to well"
+  },
+  "BALLAST_COVER_T": {
+   "value": 1.6,
+   "status": "DESIGN",
+   "note": "drop-in cover plate over the wells (glue or tape it to make it permanent)"
+  },
+  "TOTE_MASS_MEASURE": {
+   "value": "MEASURE",
+   "status": "MEASURE",
+   "note": "the app seed calibratedMassG must be replaced by the WEIGHED mass of each finished tote (T01, T02)"
+  },
+  "LIP_WALL": {
+   "value": 2.4,
+   "status": "DESIGN",
+   "note": "corner lip wall"
+  },
+  "LIP_H": {
+   "value": 5.0,
+   "status": "DESIGN",
+   "note": "corner lip height (tote taper checked against it)"
+  },
+  "LIP_LEG": {
+   "value": 16.0,
+   "status": "DESIGN",
+   "note": "corner lip leg length"
+  },
+  "PLATE_MARGIN": {
+   "value": 1.0,
+   "status": "DESIGN",
+   "note": "plate beyond the lips"
+  },
+  "PLATE_T_MIN": {
+   "value": 6.0,
+   "status": "DESIGN",
+   "note": "plate thickness; grows if a counterbore needs it (>= 1.5 mm under the screw head)"
+  },
+  "PLATFORM_GAP": {
+   "value": 8.0,
+   "status": "DESIGN",
+   "note": "air between the S1 and S2 platforms (they must never touch)"
+  },
+  "WALL": {
+   "value": 2.0,
+   "status": "DESIGN",
+   "note": "tub wall (5 lines); 2.0 = electronics_fit.json bay_wall, so the Pi USB/Ethernet jacks (3.0 overhang) end flush with the outer face"
+  },
+  "FLOOR": {
+   "value": 2.4,
+   "status": "DESIGN",
+   "note": "tub floor"
+  },
+  "DECK_T": {
+   "value": 4.0,
+   "status": "DESIGN",
+   "note": "deck (lid) thickness"
+  },
+  "EDGE": {
+   "value": 6.0,
+   "status": "DESIGN",
+   "note": "deck beyond the platforms at the ends"
+  },
+  "FRONT_STRIP": {
+   "value": 22.0,
+   "status": "DESIGN",
+   "note": "deck strip in front of the platforms (LEDs + S1/S2 labels)"
+  },
+  "REAR_STRIP": {
+   "value": 22.0,
+   "status": "DESIGN",
+   "note": "deck strip behind the platforms (vents, screws)"
+  },
+  "TUB_H": {
+   "value": 40.0,
+   "status": "DESIGN",
+   "note": "tub height incl. floor -> 37.6 interior (>= 31 required: Pi + cooler + air 25.6, LED leads above the Pi)"
+  },
+  "BOSS_INSET": {
+   "value": 5.5,
+   "status": "DESIGN",
+   "note": "deck-screw boss centre from the outside faces"
+  },
+  "CENTER_PILLAR_Y": {
+   "value": 20.0,
+   "status": "DESIGN",
+   "note": "two centre pillars at x=0, y=+/-this carry the deck under the pedestals"
+  },
+  "VENT": {
+   "value": [
+    2.5,
+    6.0
+   ],
+   "status": "DESIGN",
+   "note": "vent slot width and pitch (deck + floor over/under the Pi)"
+  },
+  "ZIP_SLOT": {
+   "value": [
+    3.2,
+    1.8
+   ],
+   "status": "ASSUMPTION",
+   "note": "zip-tie tunnel (for a 2.5 x 1 mm tie, the common small size)"
+  },
+  "ROOF_RISE": {
+   "value": 6.0,
+   "status": "DESIGN",
+   "note": "wall windows get 45 deg shoulders this tall so the printed bridge over a window is shorter (full peak on narrow windows)"
+  },
+  "MID_BOSS_X": {
+   "value": -70.0,
+   "status": "DESIGN",
+   "note": "x of the two mid-wall deck screws (clear of the S1 LED and the HX711 wire-bend zone)"
+  },
+  "LED_BEZEL": {
+   "value": [
+    10.0,
+    2.0
+   ],
+   "status": "DESIGN",
+   "note": "raised ring round each LED on the deck (OD, height)"
+  },
+  "LABEL_PX": {
+   "value": [
+    1.2,
+    0.6
+   ],
+   "status": "DESIGN",
+   "note": "deck S1/S2 engraving pixel size and depth (5x7 font)"
+  },
+  "HANDLE_SCREW_Y": {
+   "value": 30.0,
+   "status": "DESIGN",
+   "note": "handle screws at y = +/-this on the LEFT end wall (right wall carries the Pi/ESP32 ports)"
+  },
+  "LEAD_HOLE": {
+   "value": 6.0,
+   "status": "DESIGN",
+   "note": "deck pass-through per load-cell lead (electronics_fit.json uses 6 mm grommet holes)"
+  },
+  "LEAD_OD": {
+   "value": 2.0,
+   "status": "ASSUMPTION",
+   "note": "4 x 0.8 mm wire lead bundle (electronics_fit.json ESTIMATE)"
+  },
+  "ESP_PEDESTAL": {
+   "value": [
+    34.0,
+    16.0
+   ],
+   "status": "DESIGN",
+   "note": "central ESP32 pedestal (length along board, width <= 18 between pin rows); height = layout z_pcb 21"
+  },
+  "ESP_TAPE": {
+   "value": "double-sided foam tape on the pedestal",
+   "status": "DESIGN",
+   "note": "DevKitC V4 has NO mounting holes (Espressif drawing); tape + the plugged USB cable hold it"
+  },
+  "WHEEL_D": {
+   "value": 30.0,
+   "status": "DESIGN",
+   "note": "printed wheel diameter"
+  },
+  "WHEEL_W": {
+   "value": 8.0,
+   "status": "DESIGN",
+   "note": "wheel width"
+  },
+  "WHEEL_HUB": {
+   "value": [
+    9.0,
+    1.0
+   ],
+   "status": "DESIGN",
+   "note": "hub spacer on the wheel (OD, length) so the rim clears the axle boss"
+  },
+  "AXLE_BOSS": {
+   "value": [
+    9.0,
+    5.0
+   ],
+   "status": "DESIGN",
+   "note": "axle boss on the tub wall (OD, length); M3 insert inside"
+  },
+  "AXLE_SCREW": {
+   "value": "M3 x 16 (shoulder screw better)",
+   "status": "DESIGN",
+   "note": "wheel turns on the screw shank; a plain M3 is fine for a desk demo"
+  },
+  "WHEEL_INSET": {
+   "value": 22.0,
+   "status": "DESIGN",
+   "note": "wheel axle distance from each end"
+  },
+  "GROUND_CLEAR": {
+   "value": 6.0,
+   "status": "DESIGN",
+   "note": "tub bottom above the table"
+  },
+  "HANDLE_H": {
+   "value": 60.0,
+   "status": "DESIGN",
+   "note": "push-handle top above the deck"
+  },
+  "HANDLE_T": {
+   "value": 6.0,
+   "status": "DESIGN",
+   "note": "handle plate thickness (printed flat)"
+  },
+  "HANDLE_POST": {
+   "value": 9.0,
+   "status": "DESIGN",
+   "note": "handle post / bar width"
+  },
+  "QR_SIZES": {
+   "value": [
+    41.0,
+    62.0
+   ],
+   "status": "DESIGN",
+   "note": "label pockets: 41 = a ~40 mm QR (reprint smaller); 62 = the 2.4 in (61 mm) QR in labels/stocktrace_labels.pdf, trimmed"
+  },
+  "QR_POCKET_DEPTH": {
+   "value": 0.8,
+   "status": "DESIGN",
+   "note": "label pocket depth (paper + tape)"
+  },
+  "QR_TILT": {
+   "value": 70.0,
+   "status": "DESIGN",
+   "note": "label face angle from the table (deg)"
+  }
+ }
+}

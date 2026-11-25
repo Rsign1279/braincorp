@@ -30,7 +30,7 @@ The script has **7 slides** (not 5). At 140 words per minute the spoken blocks a
 | 2 | The idea: evidence for one restock handoff | "QR identity + confirmed lift + fresh shelf check" | SIMULATED (aisle data), PROPOSED (robot re-check) | `SPEC.md` §4 |
 | 3 | The demo: Milestone 1 | The live app (section 3 below), SIMULATED badge visible unless the cart reads LIVE | SIMULATED / LIVE | `SPEC.md` §6 |
 | 4 | When things go wrong | Wrong tote, Wrong SKU, PARTIAL, HARDWARE LOST | SIMULATED (mocked serial) | `qa/run6`–`run9` |
-| 5 | What we have tested | "10 of 10 laptop-only runs, 0 false closes"; 143 automated tests; 9 QA runs | SIMULATED hardware | `qa/run3/REPORT.md`, `qa/README.md` |
+| 5 | What we have tested | "10 of 10 laptop-only runs, 0 false closes"; 160 automated tests (`npm test` at `639171c`); 9 QA runs | SIMULATED hardware | `qa/run3/REPORT.md`, `qa/README.md` |
 | 6 | What's next | Live scanner, ESP32 + load cells; robot re-check | PROPOSED | `STATUS.md` |
 | 7 | The ask | "Feedback, not a partnership. Budget $0." | — | — |
 | B1 | **Backup: How we fit** (show only if asked) | Competitor table, 4 rows max: Brain Corp Inventory Scan, Simbe Tally, Walmart VizPick, StockTrace. Line: "Scanners find the gap; StockTrace proves the fix." | sources in footer | `RESEARCH.md` §4 |
@@ -80,7 +80,7 @@ Short honest answers with sources are in [`RESEARCH.md` §6](RESEARCH.md#6-quest
 
 | Fact | Value | Checked against |
 | --- | --- | --- |
-| Automated tests | 143 pass of 143 | `npm test` on `c218b3f` (Nov 24) |
+| Automated tests | 160 pass of 160 | npm test at `639171c` (160 of 160 pass), Nov 24 |
 | QA runs | 9 (`qa/run1` … `qa/run9`) | folder listing, `qa/README.md` |
 | Cart slots | 2 (S1, S2) | `SPEC.md` §1 |
 | Bays | 6 (A1–A3, B1–B3); demo uses A2 and B3 | `SPEC.md` §1, `config/rules.json` |

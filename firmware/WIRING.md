@@ -127,7 +127,7 @@ Serial is 115200 8N1. You should see `{"t":"hello","fw":"0.1.0"}` on connect or 
 
 ### Flash from the Raspberry Pi 5 (no Arduino toolchain needed)
 
-`firmware/dist/` holds the prebuilt image of this sketch (fw 0.1.0, same source as the compile above), with `SHA256SUMS`. The script writes bootloader `0x1000`, partition table `0x8000`, otadata `0xe000` and app `0x10000` only. It does **not** touch NVS at `0x9000`, so tare and calibration survive a reflash.
+`firmware/dist/` holds the prebuilt image of this sketch (fw 0.1.0 with the pipeline-QA hardening below, same source as the compile above), with `SHA256SUMS`. The script writes bootloader `0x1000`, partition table `0x8000`, otadata `0xe000` and app `0x10000` only. It does **not** touch NVS at `0x9000`, so tare and calibration survive a reflash.
 
 ```
 python3 -m venv ~/esptool-venv && ~/esptool-venv/bin/pip install esptool   # once, needs internet
@@ -148,3 +148,18 @@ python3 firmware/tools/stserial.py '{"cmd":"zero_report"}'
 ```
 
 Use the real mass in grams for `known_g`, as in the calibration procedure above.
+
+## Firmware changes from pipeline QA (Pulse, `qa/pipeline/REPORT.md`)
+
+Same pins, same protocol version string (`0.1.0`), same partition layout and flash offsets. NVS keys (`stcradle`: `s1 o1 c1 s2 o2 c2`) are unchanged, so a board calibrated on the old image keeps its calibration after `flash-pi.sh`.
+
+- A dead or unplugged HX711 no longer freezes the board. Before, `tare`, `calibrate` and `zero_report` waited forever for that amplifier. Now each sample times out after 400 ms and the board reports `bay N HX711 not ready`.
+- A reading pinned at the 24-bit rail (loose wire, overload) is reported as `bay N HX711 saturated` and never becomes a stable "load".
+- If a calibrate fails, the live scale stays as it was. Before, a failed calibrate left the scale at 1.0 until reboot, so 500 g read as about 138,500. Calibrate also refuses a mass that moves the reading by less than 1000 counts (the mass isn't on the bay). It also refuses a `known_g` that isn't finite or is over 100,000. Before, `1e39` produced a scale of 0 and `inf` weights.
+- A command line over 240 characters is rejected whole. Before, it was cut short and could still run (for example, a padded `tare`).
+- The receive buffer is now 4 KB, up from 256 B. Before, about 30 of 40 commands sent during a 1 s tare were lost.
+- `calibrate` clears the loaded tote, as `tare` already did. `hello` carries `calibrated:[bay1,bay2]` from NVS, and `{"cmd":"hello"}` asks for it again.
+- `firmware/tools/stserial.py` sends `{"cmd":"hello"}` if it misses the boot hello. On a cable pull it exits 3 with one line instead of a traceback.
+
+All of this was checked against simulated hardware only (the real sketch built natively behind a pty). Run the bench checklist in `qa/pipeline/REPORT.md` when the cart hardware arrives.
+

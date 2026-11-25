@@ -47,6 +47,16 @@ static const float STABLE_BAND_G = 20.0f;
 static const float ZERO_LIMIT_G = 15.0f;
 static const float MIN_LOAD_G = 50.0f;
 
+// Link and scale robustness (qa/pipeline/REPORT.md).
+static const int RX_BUFFER_BYTES = 4096;     // commands keep arriving during ~1 s blocking tare/calibrate reads
+static const int MAX_LINE = 240;             // longer command lines are rejected whole, never truncated
+static const unsigned long HX_SAMPLE_TIMEOUT_MS = 400;  // per sample; HX711 at 10 SPS is ready every 100 ms
+static const unsigned long HX_DEAD_AFTER_MS = 1000;     // no sample this long -> report the bay once
+static const long HX_RAW_MAX = 8388607;      // 24-bit two's complement rails: a pinned output is a fault
+static const long HX_RAW_MIN = -8388608;
+static const float MIN_CAL_COUNTS = 1000.0f; // known mass must move the reading by at least this many counts
+static const float MAX_KNOWN_G = 100000.0f;
+
 static HX711 scales[BAY_COUNT];
 static Preferences prefs;
 
@@ -56,10 +66,15 @@ struct BayState {
   int head;
   bool loaded;
   float toteMassG;
+  unsigned long lastSampleMs;
+  bool deadReported;
+  bool saturated;
 };
 
 static BayState bays[BAY_COUNT];
 static String lineBuf;
+static bool lineOverflow = false;
+static bool calibrated[BAY_COUNT] = {false, false};
 
 static void emitRaw(const char *line) {
   Serial.print(line);
@@ -69,12 +84,53 @@ static void emitRaw(const char *line) {
 }
 
 static void emitHello() {
-  Serial.printf("{\"t\":\"hello\",\"fw\":\"%s\"}\n", FW_VERSION);
+  Serial.printf("{\"t\":\"hello\",\"fw\":\"%s\",\"calibrated\":[%s,%s]}\n", FW_VERSION,
+                calibrated[0] ? "true" : "false", calibrated[1] ? "true" : "false");
 }
 
 static void emitError(const char *msg) {
   Serial.printf("{\"t\":\"error\",\"msg\":\"%s\"}\n", msg);
 }
+
+static void emitBayError(int bay, const char *what) {
+  Serial.printf("{\"t\":\"error\",\"msg\":\"bay %d %s\",\"bay\":%d}\n", bay, what, bay);
+}
+
+// Bounded HX711 reads. bogde/HX711 read() waits forever for a dead or
+// unplugged amplifier, which froze the whole cradle (tare, calibrate and
+// zero_report never returned). These never block longer than the timeout and
+// treat a rail-pinned 24-bit value as a fault, not a weight.
+class ScaleIO {
+ public:
+  static bool isRail(long raw) { return raw >= HX_RAW_MAX || raw <= HX_RAW_MIN; }
+
+  // Average `times` raw samples. Returns false (and *why) if any sample is
+  // missing or pinned at a rail.
+  static bool readRawAverage(HX711 &hx, int times, double *out, const char **why) {
+    double sum = 0;
+    for (int k = 0; k < times; k++) {
+      if (!hx.wait_ready_timeout(HX_SAMPLE_TIMEOUT_MS, 1)) {
+        *why = "HX711 not ready (check DOUT/SCK/power)";
+        return false;
+      }
+      long raw = hx.read();
+      if (isRail(raw)) {
+        *why = "HX711 saturated (check load cell wiring or overload)";
+        return false;
+      }
+      sum += raw;
+    }
+    *out = sum / times;
+    return true;
+  }
+
+  static bool readUnits(HX711 &hx, int times, float *grams, const char **why) {
+    double raw;
+    if (!readRawAverage(hx, times, &raw, why)) return false;
+    *grams = (float)((raw - hx.get_offset()) / hx.get_scale());
+    return isfinite(*grams);
+  }
+};
 
 static int slotIndex(const String &name) {
   for (int i = 0; i < LED_COUNT; i++) {
@@ -149,9 +205,10 @@ static void loadCalibration() {
     int bay = i + 1;
     float scale = prefs.getFloat(scaleKey(bay), 1.0f);
     long offset = prefs.getLong(offsetKey(bay), 0);
-    if (scale == 0) scale = 1.0f;
+    if (scale == 0 || !isfinite(scale)) scale = 1.0f;
     scales[i].set_scale(scale);
     scales[i].set_offset(offset);
+    calibrated[i] = prefs.getBool(calKey(bay), false);
   }
   prefs.end();
 }
@@ -163,6 +220,7 @@ static void saveCalibration(int bay) {
   prefs.putLong(offsetKey(bay), scales[i].get_offset());
   prefs.putBool(calKey(bay), true);
   prefs.end();
+  calibrated[i] = true;
 }
 
 static int skipSpaces(const String &s, int i) {
@@ -268,6 +326,11 @@ static void handleLine(const String &raw) {
     return;
   }
 
+  if (cmd == "hello") {
+    emitHello();  // re-announce without a reset (host opened the port late)
+    return;
+  }
+
   if (cmd == "leds_off") {
     ledsOff();
     Serial.println("{\"t\":\"ack\",\"cmd\":\"leds_off\"}");
@@ -286,12 +349,19 @@ static void handleLine(const String &raw) {
       return;
     }
     int i = bay - 1;
-    scales[i].tare(10);
+    double raw;
+    const char *why = "";
+    if (!ScaleIO::readRawAverage(scales[i], 10, &raw, &why)) {
+      emitBayError(bay, why);  // offset and NVS unchanged
+      return;
+    }
+    scales[i].set_offset((long)raw);
     saveCalibration(bay);
     bayResetWindow(bays[i]);
     bays[i].loaded = false;
     bays[i].toteMassG = 0;
-    float g = scales[i].get_units(1);
+    float g = 0;
+    ScaleIO::readUnits(scales[i], 1, &g, &why);
     Serial.printf("{\"t\":\"ack\",\"cmd\":\"tare\",\"bay\":%d,\"g\":%.1f}\n", bay, g);
     return;
   }
@@ -307,21 +377,35 @@ static void handleLine(const String &raw) {
       emitError("bay must be 1 or 2");
       return;
     }
-    if (!(known > 0)) {
-      emitError("known_g must be > 0");
+    if (!(known > 0) || !isfinite(known) || known > MAX_KNOWN_G) {
+      emitError("known_g must be > 0 and <= 100000");
       return;
     }
     int i = bay - 1;
-    scales[i].set_scale(1.0f);
-    float raw = scales[i].get_units(10);
-    if (raw == 0) {
+    double rawAvg;
+    const char *why = "";
+    if (!ScaleIO::readRawAverage(scales[i], 10, &rawAvg, &why)) {
+      emitBayError(bay, why);  // scale and NVS unchanged
+      return;
+    }
+    // Counts above the tare offset. The live scale is never touched until the
+    // new value is known to be good, so a failed calibrate leaves it as it was.
+    float counts = (float)(rawAvg - scales[i].get_offset());
+    if (counts == 0) {
       emitError("calibrate failed: zero reading");
       return;
     }
-    scales[i].set_scale(raw / known);
+    if (fabsf(counts) < MIN_CAL_COUNTS) {
+      emitError("calibrate failed: reading too small; put the known mass on the bay");
+      return;
+    }
+    scales[i].set_scale(counts / known);
     saveCalibration(bay);
     bayResetWindow(bays[i]);
-    float g = scales[i].get_units(1);
+    bays[i].loaded = false;  // tote_g was in the old units
+    bays[i].toteMassG = 0;
+    float g = 0;
+    ScaleIO::readUnits(scales[i], 1, &g, &why);
     Serial.printf("{\"t\":\"ack\",\"cmd\":\"calibrate\",\"bay\":%d,\"known_g\":%.1f,\"g\":%.1f}\n",
                   bay, known, g);
     return;
@@ -329,7 +413,12 @@ static void handleLine(const String &raw) {
 
   if (cmd == "zero_report") {
     for (int i = 0; i < BAY_COUNT; i++) {
-      float g = scales[i].get_units(5);
+      float g = 0;
+      const char *why = "";
+      if (!ScaleIO::readUnits(scales[i], 5, &g, &why)) {
+        Serial.printf("{\"t\":\"error\",\"msg\":\"zero_report bay %d: %s\",\"bay\":%d}\n", i + 1, why, i + 1);
+        continue;
+      }
       bool ok = (g <= ZERO_LIMIT_G && g >= -ZERO_LIMIT_G);
       Serial.printf("{\"t\":\"zero_report\",\"bay\":%d,\"g\":%.1f,\"limit_g\":%.1f,\"ok\":%s}\n",
                     i + 1, g, ZERO_LIMIT_G, ok ? "true" : "false");
@@ -344,10 +433,16 @@ static void pollSerial() {
   while (Serial.available() > 0) {
     char c = (char)Serial.read();
     if (c == '\n') {
-      handleLine(lineBuf);
+      if (lineOverflow) emitError("line too long");
+      else handleLine(lineBuf);
       lineBuf = "";
+      lineOverflow = false;
+      // Time spent inside a blocking tare/calibrate/zero_report read is not
+      // HX711 silence; restart the dead-channel timers.
+      for (int b = 0; b < BAY_COUNT; b++) bays[b].lastSampleMs = millis();
     } else if (c != '\r') {
-      if (lineBuf.length() < 240) lineBuf += c;
+      if ((int)lineBuf.length() < MAX_LINE) lineBuf += c;
+      else lineOverflow = true;
     }
   }
 }
@@ -376,7 +471,9 @@ static void detectAndEmit(int bay, bool stable, float mean) {
 }
 
 void setup() {
+  Serial.setRxBufferSize(RX_BUFFER_BYTES);  // must precede begin()
   Serial.begin(BAUD);
+  lineBuf.reserve(MAX_LINE);
   delay(50);
 
   WiFi.persistent(false);
@@ -396,6 +493,9 @@ void setup() {
     bayResetWindow(bays[i]);
     bays[i].loaded = false;
     bays[i].toteMassG = 0;
+    bays[i].lastSampleMs = millis();
+    bays[i].deadReported = false;
+    bays[i].saturated = false;
   }
   loadCalibration();
   emitHello();
@@ -404,8 +504,29 @@ void setup() {
 void loop() {
   pollSerial();
   for (int i = 0; i < BAY_COUNT; i++) {
-    if (!scales[i].is_ready()) continue;
-    float g = scales[i].get_units(1);
+    BayState &st = bays[i];
+    if (!scales[i].is_ready()) {
+      if (!st.deadReported && millis() - st.lastSampleMs > HX_DEAD_AFTER_MS) {
+        st.deadReported = true;
+        bayResetWindow(st);
+        emitBayError(i + 1, "HX711 not ready (check DOUT/SCK/power)");
+      }
+      continue;
+    }
+    long raw = scales[i].read();  // ready, so this does not wait
+    st.lastSampleMs = millis();
+    st.deadReported = false;
+    if (ScaleIO::isRail(raw)) {
+      if (!st.saturated) {
+        st.saturated = true;
+        bayResetWindow(st);  // a pinned value must never look like a stable tote
+        emitBayError(i + 1, "HX711 saturated (check load cell wiring or overload)");
+      }
+      continue;
+    }
+    st.saturated = false;
+    float g = (float)((raw - scales[i].get_offset()) / (double)scales[i].get_scale());
+    if (!isfinite(g)) continue;
     bayPush(bays[i], g);
     float mean = 0;
     bool stable = bayStable(bays[i], &mean);

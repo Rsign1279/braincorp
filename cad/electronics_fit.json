@@ -24,7 +24,9 @@
   "TAL220B_PAGE": "https://www.sparkfun.com/load-cell-5kg-straight-bar-tal220b.html",
   "WIRING": "firmware/WIRING.md (this repo)",
   "SPEC": "SPEC.md (this repo)",
-  "ISO273": "ISO 273 clearance holes, medium series (M4 4.5, M5 5.5) -- as already used in cad/params.py"
+  "ISO273": "ISO 273 clearance holes, medium series (M4 4.5, M5 5.5) -- as already used in cad/params.py",
+  "USBIF_TYPEC": "https://usb.org/sites/default/files/USB_Type-C_Compliance_Document_rev_1_2.pdf (Fig B-1/B-2, Type-C plug overmold maximum 12.35 x 6.5)",
+  "USBIF_MICROB": "USB-IF Micro-USB Cable and Connector Specification rev 1.01 Fig 4-5 (Micro-B plug overmold maximum 10.6 x 8.5)"
  },
  "parts": {
   "rpi5": {
@@ -72,9 +74,8 @@
     },
     "screw": {
      "v": "M2.5",
-     "st": "SOURCED",
-     "s": "PI5_DRAW",
-     "n": "2.7 mm holes = M2.5 clearance"
+     "st": "DERIVED",
+     "n": "usual convention for a 2.7 mm clearance hole; the Pi 5 drawing only gives Ø2.7, it does not name M2.5"
     },
     "pad_keepout_d": {
      "v": 6.0,
@@ -130,9 +131,8 @@
      },
      "z_c": {
       "v": 1.6,
-      "st": "DERIVED",
-      "s": "PI5_DRAW",
-      "n": "half of 3.2 receptacle height"
+      "st": "ESTIMATE",
+      "n": "half of estimated 3.2 receptacle height"
      },
      "body_w": {
       "v": 9.0,
@@ -141,8 +141,9 @@
      },
      "body_h": {
       "v": 3.2,
-      "st": "SOURCED",
-      "s": "PI5_DRAW"
+      "st": "ESTIMATE",
+      "s": "PI5_DRAW",
+      "n": "unlabelled number on the PI5_DRAW side view (also 3.2 on PI4_DRAW USB-C Z); measure"
      },
      "protrude": {
       "v": 0.0,
@@ -151,13 +152,24 @@
      },
      "cutout_w": {
       "v": 13.0,
-      "st": "ESTIMATE",
-      "n": "sized for a USB-C plug OVERMOLD (~12 x 7) so the plug seats fully through a 3 mm recess -- measure your cable"
+      "st": "DESIGN",
+      "n": "sized for the USB-IF Type-C plug overmold maximum 12.35 x 6.5 plus fit clearance, so the plug seats fully through a 3 mm recess"
      },
      "cutout_h": {
       "v": 8.0,
-      "st": "ESTIMATE",
-      "n": "overmold height + margin"
+      "st": "DESIGN",
+      "n": "USB-IF Type-C overmold height 6.5 plus fit clearance and margin"
+     },
+     "plug_w": {
+      "v": 12.35,
+      "st": "SOURCED",
+      "s": "USBIF_TYPEC",
+      "n": "USB-IF Type-C overmold maximum, Fig B-1/B-2"
+     },
+     "plug_h": {
+      "v": 6.5,
+      "st": "SOURCED",
+      "s": "USBIF_TYPEC"
      },
      "external": true,
      "note": "5V/5A USB-C PD power (PI5_BRIEF). Keep >=40 mm straight clear outside the wall for plug + bend."
@@ -172,9 +184,8 @@
      },
      "z_c": {
       "v": 1.7,
-      "st": "DERIVED",
-      "s": "PI5_DRAW",
-      "n": "half of 3.4"
+      "st": "ESTIMATE",
+      "n": "half of estimated 3.4 receptacle height"
      },
      "body_w": {
       "v": 7.0,
@@ -183,8 +194,9 @@
      },
      "body_h": {
       "v": 3.4,
-      "st": "SOURCED",
-      "s": "PI5_DRAW"
+      "st": "ESTIMATE",
+      "s": "PI5_DRAW",
+      "n": "unlabelled number on the PI5_DRAW side view; measure"
      },
      "protrude": {
       "v": 0.0,
@@ -213,8 +225,8 @@
      },
      "z_c": {
       "v": 1.7,
-      "st": "DERIVED",
-      "s": "PI5_DRAW"
+      "st": "ESTIMATE",
+      "n": "half of estimated 3.4 receptacle height"
      },
      "body_w": {
       "v": 7.0,
@@ -222,8 +234,9 @@
      },
      "body_h": {
       "v": 3.4,
-      "st": "SOURCED",
-      "s": "PI5_DRAW"
+      "st": "ESTIMATE",
+      "s": "PI5_DRAW",
+      "n": "unlabelled number on the PI5_DRAW side view; measure"
      },
      "protrude": {
       "v": 0.0,
@@ -599,12 +612,24 @@
      },
      "cutout_w": {
       "v": 12.0,
-      "st": "ESTIMATE",
-      "n": "micro-B plug overmold ~11 x 7; measure your cable"
+      "st": "DESIGN",
+      "n": "sized for the USB-IF Micro-B plug overmold maximum 10.6 x 8.5 plus fit clearance"
      },
      "cutout_h": {
-      "v": 8.0,
-      "st": "ESTIMATE"
+      "v": 9.5,
+      "st": "DESIGN",
+      "n": "USB-IF Micro-B overmold height 8.5 plus fit clearance and margin; 9.5 leaves a lid web in a 31 mm bay"
+     },
+     "plug_w": {
+      "v": 10.6,
+      "st": "SOURCED",
+      "s": "USBIF_MICROB",
+      "n": "USB-IF Micro-USB spec rev 1.01 Fig 4-5, Micro-B overmold maximum"
+     },
+     "plug_h": {
+      "v": 8.5,
+      "st": "SOURCED",
+      "s": "USBIF_MICROB"
      },
      "external": true,
      "note": "power + serial (DKC_GUIDE). Short micro-B to USB-A jumper runs OUTSIDE the right wall to a Pi USB-A port; also used to reflash (firmware/dist/flash-pi.sh)."
@@ -816,13 +841,17 @@
      "s": "TAL220_DS"
     },
     "lead_len": {
-     "v": [
-      220.0,
-      250.0
-     ],
-     "st": "SOURCED",
-     "s": "TAL220_DS",
-     "n": "datasheet 220; SparkFun page (TAL220_PAGE) 250"
+     "datasheet": {
+      "v": 220.0,
+      "st": "SOURCED",
+      "s": "TAL220_DS"
+     },
+     "sparkfun_page": {
+      "v": 250.0,
+      "st": "SOURCED",
+      "s": "TAL220_PAGE"
+     },
+     "n": "route for the datasheet length 220"
     },
     "safe_overload_pct": {
      "v": 120,
@@ -979,8 +1008,9 @@
     "st": "DESIGN"
    },
    "H": {
-    "v": 30.0,
-    "st": "DESIGN"
+    "v": 31.0,
+    "st": "DESIGN",
+    "n": "raised from 30 so the ESP32 micro-USB cutout of 9.5 keeps a 1.2 mm lid web"
    }
   },
   "placements": [

@@ -155,6 +155,11 @@ for b in placed:
         zc = b.z + v(b.part["pcb"]["T"]) + v(prt["z_c"])
         cw, ch = v(prt["cutout_w"]), v(prt["cutout_h"])
         check(cw >= v(prt["body_w"]) + 2 * lo - EPS and ch >= v(prt["body_h"]) + 2 * lo - EPS, f"{b.id}.{prt['id']} cutout >= jack + 2x fit clearance")
+        # If the jack face is recessed behind the outer wall, the plug body must pass through the cutout.
+        jack_recess = g + R["bay_wall"] - v(prt["protrude"])
+        if "plug_w" in prt and jack_recess > EPS:
+            check(cw >= v(prt["plug_w"]) + 2 * lo - EPS and ch >= v(prt["plug_h"]) + 2 * lo - EPS,
+                  f"{b.id}.{prt['id']} cutout >= plug overmold {v(prt['plug_w'])} x {v(prt['plug_h'])} + 2x fit clearance")
         key = (b.id, prt.get("merge_with") and "+".join(sorted([prt["id"], prt["merge_with"]])) or prt["id"])
         a0, a1, z0, z1 = along - cw / 2, along + cw / 2, zc - ch / 2, zc + ch / 2
         if key in groups:
@@ -198,6 +203,10 @@ for name, part in (("rpi5", P["rpi5"]), ("hx711", P["hx711_sparkfun"])):
         x, y = v(hxy); check(d / 2 < x < L - d / 2 and d / 2 < y < W - d / 2, f"{name} hole {x},{y} inside PCB")
 ph = [v(h) for h in P["rpi5"]["holes"]["xy"]]
 check(abs((ph[1][0] - ph[0][0]) - 58) < EPS and abs((ph[2][1] - ph[0][1]) - 49) < EPS, "Pi 5 hole pattern 58 x 49")
+hh = [v(h) for h in P["hx711_sparkfun"]["holes"]["xy"]]
+check(abs((hh[1][0] - hh[0][0]) - 25.40) < EPS and abs((hh[3][0] - hh[2][0]) - 25.40) < EPS
+      and abs((hh[2][1] - hh[0][1]) - 17.78) < EPS and abs((hh[3][1] - hh[1][1]) - 17.78) < EPS,
+      "HX711 hole pattern 25.40 x 17.78")
 check(v(P["rpi5"]["holes"]["pad_keepout_d"]) <= 6.0 + EPS, "Pi standoff OD <= 6 mm pad")
 esp = P["esp32_devkitc_v4"]["pin_rows"]
 check(abs(v(esp["pitch"]) * v(esp["pins_per_row"]) - v(P["esp32_devkitc_v4"]["pcb"]["W"])) < 0.01, "DevKitC 19 x 2.54 = 48.26 PCB length")
@@ -233,9 +242,9 @@ if pm:
     if hole < v(hx["holes"]["d"]) - 1.0:
         conflicts.append(f"standoff screw hole {hole} mm (M2.5 self-tap) vs SparkFun HX711 hole {v(hx['holes']['d'])} mm (M3) -- fine for M2.5 pilot only if the boss lines up")
     if abs(pm.CABLE_OD - v(LC["mounting"]["bundle_od"])) > 1.0:
-        conflicts.append(f"CABLE_OD {pm.CABLE_OD} (ESTIMATE) vs 4 x d0.8 wires ~{v(LC['mounting']['bundle_od'])} mm (datasheet): strain-relief clip squeeze {pm.CLIP_SQUEEZE} mm will not grip a bare 4-wire lead")
-    if pm.CONCEPT_EBOX_USB_D < math.hypot(11.0, 7.0):
-        conflicts.append(f"enclosure USB exit d{pm.CONCEPT_EBOX_USB_D} round hole: a micro-B plug overmold (~11 x 7, ESTIMATE) needs ~{math.hypot(11, 7):.1f} to pass; or route the cable before fitting the plug")
+        conflicts.append(f"CABLE_OD {pm.CABLE_OD} (ESTIMATE) vs 4 x d0.8 wires ~{v(LC['mounting']['bundle_od'])} mm (ESTIMATE): strain-relief clip squeeze {pm.CLIP_SQUEEZE} mm will not grip a bare 4-wire lead")
+    if pm.CONCEPT_EBOX_USB_D < math.hypot(10.6, 8.5):
+        conflicts.append(f"enclosure USB exit d{pm.CONCEPT_EBOX_USB_D} round hole: a micro-B plug overmold (USB-IF max 10.6 x 8.5) may not pass (diagonal ~{math.hypot(10.6, 8.5):.1f}); or route the cable before fitting the plug")
     iL = pm.CONCEPT_EBOX_L - 2 * pm.CONCEPT_EBOX_WALL; iW = pm.CONCEPT_EBOX_W - 2 * pm.CONCEPT_EBOX_WALL; iH = pm.CONCEPT_EBOX_H - pm.CONCEPT_EBOX_WALL
     if iL >= BL and iW >= BW and iH >= BH:
         WARN.append(f"Scout's enclosure interior {iL} x {iW} x {iH} can hold this bay's contents ({BL} x {BW} x {BH})")

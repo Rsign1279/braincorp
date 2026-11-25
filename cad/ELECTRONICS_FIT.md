@@ -17,16 +17,18 @@ Sources:
 [TAL220-DS](https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/TAL220M4M5Update.pdf) ·
 [TAL220-PAGE](https://www.sparkfun.com/load-cell-10kg-straight-bar-tal220.html) ·
 [TAL220B-DS](https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf) ·
+[USB-IF Type-C](https://usb.org/sites/default/files/USB_Type-C_Compliance_Document_rev_1_2.pdf) (Fig B-1/B-2, overmold max 12.35 x 6.5) ·
+USB-IF Micro-USB Cable and Connector Specification rev 1.01 Fig 4-5 (Micro-B overmold max 10.6 x 8.5) ·
 [WIRING](../firmware/WIRING.md) · [SPEC](../SPEC.md)
 
 ## 0. The one rule for the miniature
 
-**The electronics, load cells and cables are full size. Scaling the rig does not scale them.** The Pi 5 is 85 x 56, the DevKitC is 54.3 long, each HX711 is 30.5 x 22.9, and the load cell bars are 80 mm (TAL220) or 55 mm (TAL220B). However small the "card" gets, the electronics bay cannot shrink below:
+**The electronics, load cells and cables are full size. Scaling the rig does not scale them.** The Pi 5 is 85 x 56, the DevKitC is 54.30 long, each HX711 is 30.5 x 22.9, and the load cell bars are 80 mm (TAL220) or 55 mm (TAL220B). However small the "card" gets, layout A needs:
 
 | | L x W x H |
 |---|---|
-| **Minimum bay interior** (layout A below, passes `check_fit.py`) | **142 x 90 x 30** |
-| Bay exterior with 2.0 walls, 2.0 floor, 2.0 vented lid | **146 x 94 x 34** |
+| **Layout A bay interior** (passes `check_fit.py`) | **142 x 90 x 31** |
+| Bay exterior with 2.0 walls, 2.0 floor, 2.0 vented lid | **146 x 94 x 35** |
 | Plus keep clear outside the front and right walls (plugs + cable bends) | 40 (ESTIMATE) |
 
 It fits the 220 x 220 x 250 bed in `params.py`. For a miniature, prefer the **TAL220B (55 mm)** cell. A miniature tote must also weigh **more than 50 g empty** (firmware `MIN_LOAD_G`, WIRING); aim for at least 100 g (DESIGN), or the slot reads as empty and the R5 60 % lift-off drop never fires.
@@ -40,7 +42,7 @@ Origin: the PCB corner where the USB-C edge meets the short edge opposite the US
 | PCB | 85 x 56 | PI5-DRAW |
 | PCB thickness | 1.6 | ESTIMATE |
 | Corner radius | 3.0 | ESTIMATE (stated on PI4-DRAW, not dimensioned on Pi 5) |
-| Mounting holes | Ø2.7 for **M2.5**, at (3.5, 3.5), (61.5, 3.5), (3.5, 52.5), (61.5, 52.5), a 58 x 49 pattern | PI5-DRAW |
+| Mounting holes | Ø2.7 (the Pi 5 drawing only gives the hole). **M2.5** is the usual convention for that clearance. Centres (3.5, 3.5), (61.5, 3.5), (3.5, 52.5), (61.5, 52.5), a 58 x 49 pattern | PI5-DRAW |
 | Pad around each hole (max standoff OD) | Ø6 | PI4-DRAW (also labelled 6 on PI5-DRAW) |
 | Tallest part above PCB (USB-A stack) | 16.0 | ESTIMATE (PI4-DRAW USB Z=16.0; the Pi 5 drawing gives no heights) |
 | Ethernet height | 13.5 | ESTIMATE (PI4-DRAW) |
@@ -55,14 +57,14 @@ Ports (edge, centre position along that edge):
 
 | Port | Edge | Centre | Jack size (W x H) | Overhangs PCB | Cutout (W x H) | Wall |
 |---|---|---|---|---|---|---|
-| USB-C power | USB-C edge (-y) | x 11.2 | ~9 x 3.2 | 0 | **13 x 8**, sized for the plug overmold (ESTIMATE) | outer |
-| micro-HDMI 0 / 1 | -y | x 25.8 / 39.2 | ~7 x 3.4 | 0 | merged **25.4 x 8** slot (12-wide overmolds, ESTIMATE). Optional: only if the monitor plugs straight in | outer |
+| USB-C power | USB-C edge (-y) | x 11.2 | ~9 x 3.2 (height ESTIMATE) | 0 | **13 x 8**, sized for the USB-IF Type-C overmold max 12.35 x 6.5 | outer |
+| micro-HDMI 0 / 1 | -y | x 25.8 / 39.2 | ~7 x 3.4 (height ESTIMATE) | 0 | merged **25.4 x 8** slot (12-wide overmolds, ESTIMATE). Optional: only if the monitor plugs straight in | outer |
 | Ethernet | port edge (+x) | y 10.2 | 16.1 x 13.5 (width scaled off PI5-DRAW, height ESTIMATE) | **3.0** (PI5-DRAW) | 17.1 x 14.5 | outer |
 | USB-A stack A / B | +x | y 29.1 / 47.0 | 14.0 x 16.0 (ESTIMATE) | 3.0 | 15 x 17 each | outer: ESP32, scanner, webcam (SPEC) |
 | microSD | opposite short edge (-x), underside | ~y 28 (ESTIMATE) | — | card sticks out ~2.5 (ESTIMATE) | none: lid-off access, keep 5 mm clear | internal |
 | Power button | -x near the USB-C corner (interpreted from the 13.3/18.4 dims) | ESTIMATE | — | 0.45 | none (Pi boots when power is applied) | internal |
 
-The heights 3.2 (USB-C) and 3.4 (micro-HDMI) are read off the side view of PI5-DRAW. The overmold sizes are ESTIMATES, so measure the cables you will actually use. The USB-C and HDMI jacks don't overhang the PCB and sit about 3 mm behind the wall face, so their cutouts must pass the plug body, not just the jack.
+The heights 3.2 (USB-C) and 3.4 (micro-HDMI) are ESTIMATES read off unlabelled numbers on the side view of PI5-DRAW (3.2 matches the Pi 4 USB-C Z). The USB-C plug overmold maximum is 12.35 x 6.5 (USB-IF Type-C). The micro-HDMI overmold (12 wide) is an ESTIMATE, so measure the cables you will actually use. The USB-C and HDMI jacks don't overhang the PCB and sit about 3 mm behind the wall face, so their cutouts must pass the plug body, not just the jack.
 
 **Thermal:** fit the Active Cooler. It's a blower that draws air in from above. Leave at least 5 mm of air above it (DESIGN) under an open lid grille covering the whole Pi area except the ports (layout A: X 56–128, Y 1–57). Raspberry Pi's warnings say to use it only in a well-ventilated case that isn't covered (COOLER), and not to remove the cooler once it's fitted. The ESP32 and HX711s dissipate almost nothing.
 
@@ -79,7 +81,7 @@ WIRING.md's pin table (J2/J3, 19 pins per side, ESP32-WROOM-32E, Micro-USB) is t
 | Above the PCB | 3.3 | ESTIMATE |
 | Below the PCB with pins down and female Dupont jumpers | **20.5** (pin + ~14.5 housing + tight bend) | ESTIMATE, measure your jumpers |
 | **Mounting holes** | **None** on DKC-DIM. The pins run the full length of both long edges, so corner standoffs land on the pins. Support the board on a **central pedestal no wider than 18 mm** between the pin rows (22.86 is clear) and hold it with a strap or zip-tie over the module. | DKC-DIM |
-| Micro-USB | Centred on the USB short edge (x 13.97), ~8 x 3 jack, ~1.0 overhang (ESTIMATE). Cutout **12 x 8** for the overmold (ESTIMATE). It carries power and serial. | DKC-GUIDE |
+| Micro-USB | Centred on the USB short edge (x 13.97), ~8 x 3 jack, ~1.0 overhang (ESTIMATE). Cutout **12 x 9.5** for the USB-IF Micro-B overmold max 10.6 x 8.5. It carries power and serial. | DKC-GUIDE |
 
 **Variant flag:** the common 30-pin "DOIT ESP32 DEVKIT V1" has 15 pins per side, a different outline and a different pin map. I found no manufacturer drawing for it, so its size is **UNKNOWN**. If that's the board on the bench, measure it and redo WIRING.md's J2/J3 mapping.
 
@@ -123,7 +125,7 @@ Mounting is a Z-stack. A base spacer goes under the fixed (cable) end **only**, 
 
 ## 6. Proposed bay layout A (passes `check_fit.py`)
 
-The frame is the bay interior. The origin is the inner front-left floor corner, X points right, Y points back, Z points up. The bay is **142 x 90 x 30**.
+The frame is the bay interior. The origin is the inner front-left floor corner, X points right, Y points back, Z points up. The bay is **142 x 90 x 31**.
 
 ```
  Y=90 +----------------------------------------------------------------+ back (LED hole X30)
@@ -140,14 +142,14 @@ The frame is the bay interior. The origin is the inner front-left floor corner, 
 
 | Part | Rotation | X | Y | PCB bottom Z | Top Z |
 |---|---|---|---|---|---|
-| Pi 5 (on 5 mm M2.5 standoffs) | 0 | 56.00–141.00 | 1.00–57.00 | 5.0 | 22.6 (cooler 20.6 + 5 air) |
+| Pi 5 (on 5 mm M2.5 standoffs) | 0 | 56.00–141.00 | 1.00–57.00 | 5.0 | 22.6 (USB-A port top: 6.6 + 16); cooler top + air gap is 25.6 |
 | ESP32 DevKitC (21 mm central pedestal, USB facing +X) | 90 | 86.70–141.00 | 61.00–88.94 | 21.0 | 25.9 |
 | HX711 S1 (3 mm standoffs) | 0 | 10.00–40.48 | 4.00–26.86 | 3.0 | 27.6 |
 | HX711 S2 | 0 | 10.00–40.48 | 32.00–54.86 | 3.0 | 27.6 |
 
-Cutouts (wall: along-wall range, Z range): **front**: USB-C 60.70–73.70, Z 4.2–12.2; micro-HDMI slot 75.80–101.20, Z 4.3–12.3. **Right**: Ethernet 2.65–19.75, Z 6.1–20.6; USB-A A 22.60–37.60 and USB-A B 40.50–55.50, Z 6.1–23.1; ESP32 micro-USB 68.97–80.97, Z 20.1–28.1. **Left**: Ø6 lead holes. **Back**: Ø6 LED hole. **Lid**: vent X 56–128, Y 1–57. The microSD and power button sit inside, reachable with the lid off.
+Cutouts (wall: along-wall range, Z range): **front**: USB-C 60.70–73.70, Z 4.2–12.2; micro-HDMI slot 75.80–101.20, Z 4.3–12.3. **Right**: Ethernet 2.65–19.75, Z 6.1–20.6; USB-A A 22.60–37.60 and USB-A B 40.50–55.50, Z 6.1–23.1; ESP32 micro-USB 68.97–80.97, Z 19.35–28.85. **Left**: Ø6 lead holes. **Back**: Ø6 LED hole. **Lid**: vent X 56–128, Y 1–57. The microSD and power button sit inside, reachable with the lid off.
 
-What `check_fit.py` asserts (390 checks):
+What `check_fit.py` asserts (399 checks):
 
 - Every number is sourced or tagged.
 - Board-to-board gaps are ≥3. The boards are treated as floor-to-top blocks, so the check is conservative.
@@ -159,7 +161,8 @@ What `check_fit.py` asserts (390 checks):
 - Heights stay under the lid with 1 mm spare, and the cooler gets its air gap.
 - The lid vent is at least the fan area.
 - The bay fits the bed.
-- The Pi 5 holes are 58 x 49, DevKitC 19 x 2.54 = 48.26, and the TAL220 and TAL220B patterns add up.
+- The Pi 5 holes are 58 x 49, the HX711 holes are 25.40 x 17.78, DevKitC 19 x 2.54 = 48.26, and the TAL220 and TAL220B patterns add up.
+- Recessed-jack cutouts clear the plug overmold (USB-C 12.35 x 6.5, Micro-B 10.6 x 8.5), not just the socket.
 
 I also ran mutation tests: overlapping boards, a Pi pulled 6 mm off its wall, a USB connector left mid-bay, a 1.0 wall, an over-wide cutout, a lid lowered to 26, a bad source id and a grommet in a corner. Each one fails the check as it should.
 
@@ -175,12 +178,12 @@ I also ran mutation tests: overlapping boards, a Pi pulled 6 mm off its wall, a 
 
 `check_fit.py` reads `cad/params.py` and the enclosure STL and reports these:
 
-1. `CONCEPT_ESP32_BOARD` 54.4 x 27.9 counts the 6.04 antenna overhang as PCB. The PCB is 48.26 x 27.94.
+1. `CONCEPT_ESP32_BOARD` 54.4 x 27.9 counts the 6.04 antenna overhang as PCB. The PCB is 48.26 x 27.94; overall length including the antenna is 54.30.
 2. `concept.py` puts 6 mm ESP32 corner standoffs 2.5 in from the long edges. They land on the full-length pin rows (pins are 1.27 in). Use a central pedestal instead.
 3. The ESP32 standoff height of 6 is less than the ~20.5 needed for pins-down Dupont jumpers (ESTIMATE).
 4. `CONCEPT_HX711_BOARD` is 34 x 21 (a generic module) with posts at ±(14.5, 8.0), but WIRING.md's SparkFun SEN-13879 is 30.48 x 22.86 with Ø3.3 holes at ±(12.7, 8.89). The holes won't line up.
 5. `CABLE_OD` 5.0 (ESTIMATE) vs a bare 4 x Ø0.8 lead of about 2.0: the strain clip (0.5 squeeze) won't grip it.
-6. The enclosure's Ø12 round USB exit is smaller than a micro-B overmold (~11 x 7, diagonal ~13, ESTIMATE). Thread the cable before the plug, or use a slot.
+6. The enclosure's Ø12 round USB exit may not pass a micro-B overmold (USB-IF maximum 10.6 x 8.5, diagonal ~13.6). Thread the cable before the plug, or use a slot.
 7. The concept rig has the Pi 5 only as a loose PROP. The enclosure (STL bbox 320 x 152 x 75) has no Pi bay, no Pi port cutouts, no vents and no microSD access. Its interior (314 x 114 x 72) is big enough to hold layout A's contents.
 
 Consistent with Scout's files: TAL220 and TAL220B bar sizes and bolt patterns, M4/M5 clearance holes, and `FLEX_GAP` 10 ≥ 2. Note that the TAL220 lead in params.py is 250 (SparkFun page) while the datasheet says 220, so route for 220.

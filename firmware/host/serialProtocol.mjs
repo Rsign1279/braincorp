@@ -15,7 +15,7 @@ export class SerialProtocol {
   static CRADLE_SLOTS = Object.freeze(["S1", "S2"]);
   static SHELF_SLOTS = Object.freeze(["A1", "A2", "A3", "B1", "B2", "B3"]);
   static BAYS = Object.freeze([1, 2]);
-  static COMMANDS = Object.freeze(["led", "leds_off", "tare", "calibrate", "zero_report"]);
+  static COMMANDS = Object.freeze(["led", "leds_off", "tare", "calibrate", "zero_report", "hello"]);
   static EVENT_TYPES = Object.freeze([
     "hello",
     "weight",
@@ -40,6 +40,8 @@ export class SerialProtocol {
    * Not specified in SPEC; firmware default, well above the 15 g zero band.
    */
   static MIN_LOAD_G = 50;
+  /** Largest calibrate known_g the firmware accepts (grams). Cells are 5 kg / 10 kg. */
+  static MAX_KNOWN_G = 100000;
 
   static slotForBay(bay) {
     if (bay === 1) return "S1";
@@ -166,6 +168,7 @@ export class SerialProtocol {
       }
       case "leds_off":
       case "zero_report":
+      case "hello":
         return { ok: true };
       case "tare":
         if (!SerialProtocol.isBay(obj.bay)) {
@@ -178,6 +181,9 @@ export class SerialProtocol {
         }
         if (!SerialProtocol.isFiniteNumber(obj.known_g) || obj.known_g <= 0) {
           return { ok: false, error: "calibrate requires known_g > 0" };
+        }
+        if (obj.known_g > SerialProtocol.MAX_KNOWN_G) {
+          return { ok: false, error: `calibrate requires known_g <= ${SerialProtocol.MAX_KNOWN_G}` };
         }
         return { ok: true };
       default:
@@ -267,6 +273,9 @@ export class SerialProtocol {
     if (cmd === "zero_report") {
       return { cmd: "zero_report" };
     }
+    if (cmd === "hello") {
+      return { cmd: "hello" };
+    }
     return { cmd, ...fields };
   }
 }
@@ -352,6 +361,10 @@ export class CradleSimulator {
       case "tare":
         this.bays[obj.bay].offset = this.bays[obj.bay].physicalG;
         this.bays[obj.bay].samples = [];
+        // Firmware parity: a tare forgets the loaded tote (otherwise the new
+        // zero looks like a 100 % drop and fires a false unload / wrong_slot).
+        this.bays[obj.bay].loaded = false;
+        this.bays[obj.bay].toteMassG = 0;
         return [
           {
             t: "ack",
@@ -368,6 +381,10 @@ export class CradleSimulator {
         }
         state.scale = obj.known_g / delta;
         state.calibrated = true;
+        // Firmware parity: tote_g was in the old units.
+        state.samples = [];
+        state.loaded = false;
+        state.toteMassG = 0;
         return [
           {
             t: "ack",
@@ -380,6 +397,8 @@ export class CradleSimulator {
       }
       case "zero_report":
         return SerialProtocol.BAYS.map((bay) => this.#zeroReport(bay));
+      case "hello":
+        return [{ t: "hello", fw: SerialProtocol.FW_VERSION, calibrated: [this.bays[1].calibrated, this.bays[2].calibrated] }];
       default:
         return [{ t: "error", msg: `unknown cmd: ${obj.cmd}` }];
     }

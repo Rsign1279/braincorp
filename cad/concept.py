@@ -191,28 +191,36 @@ def enclosure(z_top):
         for sy in (-1, 1):  # screw ears on the long sides, flush with the top
             x = sx * (L / 2 - 30); y0, y1 = sorted((sy * W / 2 - sy * E, sy * (W / 2 + 16)))
             tabs.append(box(x - 10, x + 10, y0, y1, z_top - 4, z_top))
-    od, hole, sh = p.CONCEPT_STANDOFF
+    pw, _, sh = p.CONCEPT_STANDOFF          # ESP32: central pedestal between the pin rows (no holes on DevKitC)
+    hod, hhole, hsh = p.CONCEPT_HX711_STANDOFF
     posts, post_holes = [], []
-    for _, cx, cy, (bl, bw) in board_layout():
+    for name, cx, cy, (bl, bw) in board_layout():
+        if name == "ESP32":
+            posts.append(box(cx - bl / 2 + 8, cx + bl / 2 - 8, cy - pw / 2, cy + pw / 2, z0 + w - E, z0 + w + sh))
+            continue
         for sx in (-1, 1):
-            for sy in (-1, 1):
-                x, y = cx + sx * (bl / 2 - 2.5), cy + sy * (bw / 2 - 2.5)
-                posts.append(cyl_z(od, z0 + w - E, z0 + w + sh, x, y))
-                post_holes.append(cyl_z(hole, z0 + w, z0 + w + sh + 1, x, y))
+            for sy in (-1, 1):   # SparkFun holes at +/-(12.7, 8.89) from the board centre
+                x, y = cx + sx * (bl / 2 - 2.54), cy + sy * (bw / 2 - 2.54)
+                posts.append(cyl_z(hod, z0 + w - E, z0 + w + hsh, x, y))
+                post_holes.append(cyl_z(hhole, z0 + w, z0 + w + hsh + 1, x, y))
     m = U(body, *tabs, *posts)
-    cuts = post_holes + [cyl_axis(p.CONCEPT_EBOX_USB_D, -L / 2 - 1, -L / 2 + w + 1, "x", (0, 0, z0 + w + sh + 8))]
+    cuts = post_holes + [cyl_axis(p.CONCEPT_EBOX_USB_D, -L / 2 - 1, -L / 2 + w + 1, "x", (0, 0, z0 + w + sh + 4))]
     for sx in (-1, 1):
         for sy in (-1, 1):
             cuts.append(cyl_z(p.WOOD_SCREW_HOLE, z_top - 5, z_top + 1, sx * (L / 2 - 30), sy * (W / 2 + 9)))
-    return D(m, cuts), z0 + w + sh
+    return D(m, cuts), (z0 + w + sh, z0 + w + hsh)
 
 def boards(z_floor_top, z_board):
+    """z_board = (ESP32 PCB bottom on its pedestal, HX711 PCB bottom on its standoffs)."""
+    z_esp, z_hx = z_board
     out = []
     for name, cx, cy, (bl, bw) in board_layout():
-        out.append(box(cx - bl / 2, cx + bl / 2, cy - bw / 2, cy + bw / 2, z_board, z_board + 1.6))
-        if name == "ESP32":  # module can + micro-USB at the -x end
-            out.append(box(cx + bl / 2 - 25.5, cx + bl / 2 - 7.5, cy - 9, cy + 9, z_board + 1.6, z_board + 4.8))
-            out.append(box(cx - bl / 2 - 1, cx - bl / 2 + 5, cy - 4, cy + 4, z_board + 1.6, z_board + 4.6))
+        zb = z_esp if name == "ESP32" else z_hx
+        out.append(box(cx - bl / 2, cx + bl / 2, cy - bw / 2, cy + bw / 2, zb, zb + 1.6))
+        if name == "ESP32":  # module can (antenna overhangs the +x end by 6.04) + micro-USB at the -x end
+            ant = p.CONCEPT_ESP32_ANT
+            out.append(box(cx + bl / 2 - (25.5 - ant), cx + bl / 2 + ant, cy - 9, cy + 9, zb + 1.6, zb + 4.7))
+            out.append(box(cx - bl / 2 - 1, cx - bl / 2 + 5, cy - 4, cy + 4, zb + 1.6, zb + 4.6))
     return out
 
 def shelf_unit(x0):
@@ -323,7 +331,7 @@ def build_concept(comps, rep):
     parts["concept_rig_assembly_PLACEHOLDER.stl"] = (assembly, "concept rig, everything in position, mm, Z up (viewing only)")
     info = dict(deck_top_z=zt, plate_top_z=round(plate_top, 2), plaques=plaques,
                 bench_length_mm=round(float(max(frame.extents[0], deck_full.extents[0])), 1),
-                ebox_board_z=round(z_board, 2))
+                ebox_board_z=[round(z, 2) for z in z_board])
     return parts, bodies, info
 
 def checks(bodies, info):

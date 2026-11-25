@@ -114,7 +114,7 @@ Sizes, triangle counts, and printable/concept flags below are taken from `stl/ma
 | `stl/loadcell_base_spacer_TAL220B.stl` | 22.0 x 50.0 x 12.0 | 2544 | printable | yes | yes | TAL220B base spacer, cable end, M5 bolts |
 | `stl/loadcell_platform_spacer_TAL220B.stl` | 22.0 x 50.0 x 12.0 | 2544 | printable | yes | yes | TAL220B platform spacer, free end, M5 bolts |
 | `stl/tote_corner_lip.stl` | 45.0 x 45.0 x 20.0 | 1098 | printable | yes | yes | anti-slide corner lip, 4 per platform |
-| `stl/cable_strain_relief_clip_PLACEHOLDER_cable5mm.stl` | 30.0 x 12.0 x 7.0 | 1168 | printable | yes | yes | cable clip (print-ready, flat top down) |
+| `stl/cable_strain_relief_clip_PLACEHOLDER_cable2mm.stl` | 27.0 x 12.0 x 4.0 | 1168 | printable | yes | yes | cable clip (print-ready, flat top down) |
 | `stl/electronics_box_mount_PLACEHOLDER_box200x120x75mm.stl` | 173.0 x 84.0 x 25.0 | 606 | printable | yes | yes | hanger strap for project box, 2 per box (print-ready, on its side) |
 | `stl/platform_plate_S1_PLACEHOLDER_394x294x12mm.stl` | 394.0 x 294.0 x 12.0 | 3132 | cut, not printed | yes | n/a | CUT FROM 12 mm PLYWOOD, NOT PRINTED (holes = pilot marks) |
 | `stl/cradle_assembly_PLACEHOLDER.stl` | 1000.0 x 555.99 x 297.7 | 31844 | viewing only | yes | n/a | viewing only: cradle on simplified cart deck |
@@ -183,7 +183,7 @@ Bolt length is the length that suits the default 12 mm spacer. If you change `SP
 | `TOTE_MASS_EMPTY_G` | 1000 | empty tote mass; WEIGH |
 | `TOTE_MASS_LOADED_G` | 3000 | tote + demo product mass; WEIGH (must stay < cell capacity, see README) |
 | `TOTE_WALL` | 3 | tote wall thickness, assembly view only |
-| `CABLE_OD` | 5 | load-cell lead / HX711 bundle outer diameter; MEASURE |
+| `CABLE_OD` | 2 | load-cell lead bundle OD: 4 loose 0.8 mm wires ~2.0 (cad/ELECTRONICS_FIT.md, ESTIMATE); MEASURE |
 | `EBOX_L` | 200 | project box length (photo); MEASURE |
 | `EBOX_W` | 120 | project box width (photo); MEASURE |
 | `EBOX_H` | 75 | project box height (photo); MEASURE |
@@ -241,8 +241,8 @@ Recreates Rahul's Nov 18 **concept image** (`reference/concept_image_nov18.png`)
 | `CONCEPT_EBOX_L` | 320 | enclosure length (x); long enough that both 20 mm deck lead holes drop straight in |
 | `CONCEPT_EBOX_W` | 120 | enclosure depth (y) |
 | `CONCEPT_EBOX_H` | 75 | enclosure height (z) |
-| `CONCEPT_ESP32_BOARD` | 54.4 x 27.9 | ESP32-DevKitC footprint; DevKitC has no mounting holes, so standoffs are corner rests; MEASURE yours |
-| `CONCEPT_HX711_BOARD` | 34 x 21 | HX711 module footprint (generic green board); MEASURE yours |
+| `CONCEPT_ESP32_BOARD` | 48.26 x 27.94 | ESP32-DevKitC V4 PCB (Espressif drawing); +6.04 antenna overhang = 54.30 overall (`CONCEPT_ESP32_ANT`); no mounting holes, so it sits on a 21 mm central pedestal (`CONCEPT_STANDOFF`) between the pin rows |
+| `CONCEPT_HX711_BOARD` | 30.48 x 22.86 | SparkFun HX711 SEN-13879, holes +/-(12.7, 8.89) from centre on 3 mm standoffs (`CONCEPT_HX711_STANDOFF`); a generic board differs: MEASURE |
 | `CONCEPT_SHELF_GAP` | 150 | gap between bench and shelf unit (image) |
 | `CONCEPT_SHELF_L` | 480 | shelf unit width (x) |
 | `CONCEPT_SHELF_D` | 300 | shelf unit depth (y) |

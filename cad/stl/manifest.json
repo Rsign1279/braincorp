@@ -82,16 +82,16 @@
       "degenerate_faces": 0
     },
     {
-      "file": "cable_strain_relief_clip_PLACEHOLDER_cable5mm.stl",
+      "file": "cable_strain_relief_clip_PLACEHOLDER_cable2mm.stl",
       "desc": "cable clip (print-ready, flat top down)",
       "printable": true,
       "watertight": true,
       "winding_consistent": true,
-      "volume_cm3": 1.22,
+      "volume_cm3": 0.92,
       "bbox_mm": [
-        30.0,
+        27.0,
         12.0,
-        7.0
+        4.0
       ],
       "fits_bed": true,
       "faces": 1168,
@@ -135,7 +135,7 @@
       "printable": false,
       "watertight": true,
       "winding_consistent": true,
-      "volume_cm3": 17053.54,
+      "volume_cm3": 17052.94,
       "bbox_mm": [
         1000.0,
         555.99,
@@ -183,7 +183,7 @@
       "printable": false,
       "watertight": true,
       "winding_consistent": true,
-      "volume_cm3": 2948.0,
+      "volume_cm3": 2947.41,
       "bbox_mm": [
         828.0,
         294.0,
@@ -231,14 +231,14 @@
       "printable": false,
       "watertight": true,
       "winding_consistent": true,
-      "volume_cm3": 308.93,
+      "volume_cm3": 318.41,
       "bbox_mm": [
         320.0,
         152.0,
         75.0
       ],
       "fits_bed": null,
-      "faces": 7560,
+      "faces": 5520,
       "degenerate_faces": 0
     },
     {
@@ -279,14 +279,14 @@
       "printable": false,
       "watertight": true,
       "winding_consistent": true,
-      "volume_cm3": 33003.27,
+      "volume_cm3": 33012.21,
       "bbox_mm": [
         2185.0,
         607.24,
         604.7
       ],
       "fits_bed": null,
-      "faces": 46366,
+      "faces": 44300,
       "degenerate_faces": 0
     }
   ],
@@ -301,7 +301,7 @@
     "bar_top_to_plate_underside": 10.000000000000004,
     "base_spacer_top_to_plate_underside": 20.700000000000003,
     "slot_to_slot_gap": 40.0,
-    "clip_top_to_plate_underside": 25.700000000000003
+    "clip_top_to_plate_underside": 28.700000000000003
   },
   "interference_mm3": {
     "S1 platform/plate/lips vs base spacer": 0.0,
@@ -361,8 +361,6 @@
     "CONCEPT_EBOX_L",
     "CONCEPT_EBOX_W",
     "CONCEPT_EBOX_H",
-    "CONCEPT_ESP32_BOARD",
-    "CONCEPT_HX711_BOARD",
     "CONCEPT_SHELF_GAP",
     "CONCEPT_SHELF_L",
     "CONCEPT_SHELF_D",
@@ -410,7 +408,10 @@
       }
     ],
     "bench_length_mm": 1100.0,
-    "ebox_board_z": 255.0,
+    "ebox_board_z": [
+      270.0,
+      252.0
+    ],
     "interference_mm3": {
       "T01 vs T02": 0.0,
       "enclosure vs bench frame": 0.0,

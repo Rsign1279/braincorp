@@ -340,7 +340,11 @@ async function onClick(ev) {
     const r = await api(act === "bar" ? "/api/milestone-bar" : "/api/milestone", { method: "POST", body: "{}" });
     if (r?.error) setCartStatus(r.error);
   }
-  if (act === "card") await api(`/api/cards/${btn.dataset.card}/run`, { method: "POST", body: "{}" });
+  if (act === "card") {
+    const r = await api(`/api/cards/${btn.dataset.card}/run`, { method: "POST", body: "{}" });
+    // 409 while a cart is connected: same message as the milestone and the bar.
+    if (typeof r?.error === "string" && r.error.startsWith("Scripted runs are SIMULATED")) setCartStatus(r.error);
+  }
   if (act === "pick") await api("/api/pick", { method: "POST", body: JSON.stringify({ outcome: btn.dataset.outcome }) });
   await refresh();
 }

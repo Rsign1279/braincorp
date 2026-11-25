@@ -58,6 +58,11 @@ function liveCart(engine) {
   return hw?.live === true || hw?.mode === "LIVE" || hw?.mode === "HARDWARE LOST";
 }
 
+export const MALFORMED_EVENTS = "Malformed serial events: each event must be an object with a string `t`. Nothing was applied.";
+function isWellFormedEvent(ev) {
+  return ev != null && typeof ev === "object" && !Array.isArray(ev) && typeof ev.t === "string" && ev.t.length > 0;
+}
+
 export async function handleApi(req, res, session) {
   const url = new URL(req.url, "http://127.0.0.1");
   const { pathname } = url;
@@ -152,7 +157,15 @@ export async function handleApi(req, res, session) {
     }
     if (pathname === "/api/hardware/events" && method === "POST") {
       const body = await readBody(req);
-      const evs = body.events ?? (body.event ? [body.event] : []);
+      const evs = body.events !== undefined ? body.events : (body.event !== undefined ? [body.event] : []);
+      // Sentinel stress B4: malformed events (null, non-objects, missing `t`)
+      // are a 400 with a clear error. The engine logs each one and applies none
+      // of the batch, so a half-valid batch cannot move the task.
+      const bad = !Array.isArray(evs) ? [evs] : evs.filter((ev) => !isWellFormedEvent(ev));
+      if (bad.length) {
+        engine.ingestSerialEvents(bad);
+        return json(res, 400, { ...engine.getState(), error: MALFORMED_EVENTS, pendingCommands: [] });
+      }
       const state = engine.ingestSerialEvents(evs);
       return json(res, 200, { ...state, pendingCommands: engine.takeSerialOutbound() });
     }
@@ -167,6 +180,9 @@ export async function handleApi(req, res, session) {
     if (pathname.startsWith("/api/cards/") && pathname.endsWith("/run") && method === "POST") {
       const id = decodeURIComponent(pathname.slice("/api/cards/".length, -"/run".length));
       const body = await readBody(req);
+      // Sentinel stress B5: cards are scripted SIMULATED runs too; with a live
+      // (or lost) cart they would reset the LIVE run, so refuse like the milestone.
+      if (liveCart(engine)) return json(res, 409, { error: SCRIPTED_NEEDS_SIM, state: engine.getState(), row: null });
       try {
         const result = runCard(engine, id, body);
         return json(res, 200, result);

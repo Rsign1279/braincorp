@@ -30,6 +30,14 @@ function loadJson(rel) {
   return JSON.parse(readFileSync(join(root, rel), "utf8"));
 }
 
+// Sentinel stress fixes (B2–B7, C1) user-facing / log wording.
+export const TARE_BOTH_REQUIRED = "HARDWARE LOST — reconnect, then an empty-slot tare check on S1 and S2 (±15 g)";
+export const NO_CART_TO_DISCONNECT = "No cart connected; SIMULATED run unchanged";
+export const SERIAL_IGNORED_NO_CART = "Serial events ignored: no cart connected (SIMULATED)";
+export const SERIAL_IGNORED_LOST = "Serial events ignored: cart disconnected (HARDWARE LOST)";
+const UNKNOWN_CODE = "unknown";
+export const MALFORMED_SERIAL_EVENT = "Malformed serial event ignored";
+
 const STATUSES = ["OPEN", "CLAIMED", "LOADED", "AT_BAY", "PLACED", "PARTIAL", "VERIFIED"];
 
 function deepClone(v) {
@@ -63,6 +71,18 @@ export function createEngine(options = {}) {
   let hardwareLost = false;
   let endOfRunZeroRequired = false;
   let endOfRunZeroPassed = false;
+  // Sentinel stress B2: the reconnect tare check reads EVERY slot the cart
+  // reports (S1 and S2). zeroSlots holds the latest hello-backed reading per
+  // slot since the last connect / disconnect / cancel. Any slot out of ±15 g
+  // fails the check. zeroWindowOpen keeps late zero_report lines (the cart
+  // answers per bay, possibly one line per POST) counting after an early pass.
+  let zeroSlots = {};
+  let zeroWindowOpen = false;
+  // SPEC §1 (e9971df, Sentinel C1): cancel during HARDWARE LOST keeps the
+  // mode; the task cannot go past CLAIMED until reconnect + hello + a passing
+  // empty-slot tare on BOTH S1 and S2.
+  let zeroBothRequired = false;
+  let liveTaskCancelled = false;
 
   let state;
   const events = [];
@@ -100,6 +120,7 @@ export function createEngine(options = {}) {
     const prev = task.status;
     if (prev === next) return prev;
     task.status = next;
+    zeroWindowOpen = false;
     options.onTaskStateChange?.(next, prev);
     return next;
   }
@@ -190,6 +211,10 @@ export function createEngine(options = {}) {
     hardwareLost = false;
     endOfRunZeroRequired = false;
     endOfRunZeroPassed = false;
+    zeroSlots = {};
+    zeroWindowOpen = false;
+    zeroBothRequired = false;
+    liveTaskCancelled = false;
     if (typeof hardware.reset === "function") hardware.reset();
     usedLiveHardware = hardware.live === true || hardware.mode === "LIVE";
     setLedsAllOff();
@@ -353,12 +378,28 @@ export function createEngine(options = {}) {
     if (slot && state.cradle[slot]?.occupancy === task.toteId) state.cradle[slot].occupancy = null;
     turnOffShelfGuide();
     setLedsAllOff();
-    hardwareLost = false;
-    if (hardware.lost || hardware.mode === "HARDWARE LOST") hardware.goSim?.();
+    const wasLost = hardwareLost;
+    if (wasLost) {
+      // SPEC §1 (e9971df, Sentinel C1): cancel returns the task to OPEN but does
+      // NOT change the mode. The run stays LIVE (HARDWARE LOST until reconnect),
+      // simulated weights stay rejected, and the task cannot go past CLAIMED
+      // until reconnect + hello + a passing empty-slot tare on BOTH S1 and S2.
+      // Readings taken before cancel (tote maybe still on a slot) do not count.
+      liveTaskCancelled = true;
+      zeroBothRequired = true;
+      zeroSlots = {};
+      usedLiveHardware = true;
+      if (hardwareIsLive()) {
+        zeroWindowOpen = true;
+        hardware.command?.("zero_report");
+      }
+    } else {
+      usedLiveHardware = usedLiveHardware || hardwareIsLive();
+    }
     syncLedsFromHardware();
-    usedLiveHardware = hardware.live === true || hardware.mode === "LIVE";
-    setMessage("");
     log({ type: "task_cancelled", accepted: true, message: "task_cancelled", state: left });
+    if (wasLost) setMessage(TARE_BOTH_REQUIRED, true);
+    else setMessage("");
     return getState();
   }
 
@@ -485,6 +526,15 @@ export function createEngine(options = {}) {
     });
   }
 
+  /** True for codes whose id exists in the seed (foreign codes are handled separately). */
+  function isSeededCode(parsed) {
+    if (parsed.kind === "tote") return state.totes.some((t) => t.toteId === parsed.toteId);
+    if (parsed.kind === "sku") return state.skus.some((k) => k.sku === parsed.sku);
+    if (parsed.kind === "bay") return state.fixtures.some((f) => f.bayId === parsed.bayId);
+    if (parsed.kind === "loc") return state.fixtures.some((f) => f.bayId === parsed.locId || f.payload === parsed.raw);
+    return true;
+  }
+
   function scan(payload, meta = {}) {
     return withInputSource(meta.source ?? "sim", () => scanInner(payload, meta));
   }
@@ -493,6 +543,14 @@ export function createEngine(options = {}) {
     const parsed = parseQr(payload);
     const task = restock();
     const prev = task.status;
+    if (!isSeededCode(parsed)) {
+      // Sentinel stress B3 (SPEC §5): an ST: code that is not in the seed data
+      // (e.g. ST:TOTE:T99, ST:BAY:Z9) is `unknown`: accepted:false, changes
+      // nothing, and like `duplicate` does NOT clear the guide.
+      setMessage(UNKNOWN_CODE);
+      log({ type: "scan", accepted: false, message: UNKNOWN_CODE, payload, state: prev });
+      return getState();
+    }
     if (taskIsHeld()) {
       setMessage(HARDWARE_LOST, true);
       log({ type: "scan", accepted: false, message: HARDWARE_LOST, payload, state: prev });
@@ -733,15 +791,36 @@ export function createEngine(options = {}) {
 
   function applyEndOfRunZero(zeroCheck, { hello } = {}) {
     if (!endOfRunZeroRequired) return;
-    if (runMeta.runValid === true || runMeta.runValid === false) return;
-    if (hello && zeroCheck?.accepted === true) {
+    if (!hello || !zeroCheck) return;
+    if (zeroCheck.accepted === true) {
+      if (runMeta.runValid !== VALIDITY_PENDING) return;
       endOfRunZeroPassed = true;
       runMeta.runValid = true;
       log({ type: "tare", rule: "SCALE", accepted: true, message: "end-of-run tare check passed", source: "serial" });
-    } else if (hello && zeroCheck) {
-      endOfRunZeroPassed = false;
-      runMeta.runValid = false;
+      return;
     }
+    // Sentinel stress B2: any slot out of ±15 g fails the end-of-run check,
+    // even when another slot already passed (SPEC §4 scale health).
+    const was = runMeta.runValid;
+    endOfRunZeroPassed = false;
+    runMeta.runValid = false;
+    if (was !== false) {
+      log({ type: "tare", rule: "SCALE", accepted: false, message: "end-of-run tare check failed", source: "serial", state: restock()?.status });
+    }
+  }
+
+  function hardwareIsLive() {
+    return hardware.live === true || hardware.mode === "LIVE";
+  }
+
+  /** Combined tare result over the slots read since the last connect / cancel. */
+  function aggregateZero() {
+    const read = ["S1", "S2"].filter((s) => zeroSlots[s] != null);
+    if (!read.length) return null;
+    const bad = read.filter((s) => zeroSlots[s].accepted !== true);
+    if (bad.length) return { accepted: false, message: MESSAGES.recalibrate, slots: bad };
+    if (zeroBothRequired && read.length < 2) return null;
+    return { accepted: true, slots: read };
   }
 
   function endRun() {
@@ -804,12 +883,18 @@ export function createEngine(options = {}) {
     usedLiveHardware = true;
     resyncCartLedsAfterHello(intended);
     log({ type: "serial", message: fw ? `cart connected (fw ${fw})` : "cart connected", accepted: true, source: "serial" });
-    if (hardwareLost || endOfRunZeroRequired) {
+    const endOfRunDecided = endOfRunZeroRequired && !hardwareLost && runMeta.runValid !== VALIDITY_PENDING;
+    if (endOfRunDecided) zeroWindowOpen = false; // a new connection is a new check; the decision stays final
+    if ((hardwareLost || endOfRunZeroRequired) && !endOfRunDecided) {
+      zeroSlots = {};
+      zeroWindowOpen = true;
       hardware.command?.("zero_report");
       const decision = evaluateResumeAfterReconnect(resumeArgs({ hello: true, zeroCheck: null }));
       if (decision.endOfRunZero) {
         hardwareLost = false;
         setMessage("");
+      } else if (zeroBothRequired && !decision.cancelOnly) {
+        setMessage(TARE_BOTH_REQUIRED, true);
       } else {
         setMessage(hardwareLostMessage(decision), true);
       }
@@ -818,9 +903,11 @@ export function createEngine(options = {}) {
   }
 
   function disconnectSerial({ reason } = {}) {
-    if (usedLiveHardware && runInProgress()) {
+    if (usedLiveHardware && (runInProgress() || liveTaskCancelled)) {
       hardware.goLost?.();
       hardwareLost = true;
+      zeroSlots = {};
+      zeroWindowOpen = false;
       const decision = evaluateResumeAfterReconnect(resumeArgs({ hello: false }));
       if (decision.endOfRunZero) {
         endOfRunZeroRequired = true;
@@ -836,28 +923,64 @@ export function createEngine(options = {}) {
       }
       return getState();
     }
+    if (!hardwareIsLive() && !hardwareLost) {
+      // Sentinel stress B6: no cart is connected, so there is nothing to
+      // disconnect. Leave the SIMULATED run (simulator, LEDs, loaded tote)
+      // untouched and log the refusal (SPEC §1: SIMULATED is chosen per run).
+      log({ type: "serial", message: NO_CART_TO_DISCONNECT, accepted: false, source: "serial", payload: reason ?? "", state: restock()?.status });
+      return getState();
+    }
     hardware.goSim?.();
     hardwareLost = false;
     usedLiveHardware = false;
+    zeroSlots = {};
+    zeroWindowOpen = false;
     log({ type: "serial", message: "cart disconnected", accepted: true, source: "serial", payload: reason ?? "" });
     return getState();
   }
 
   function resumeZeroCheck({ grams, slot = "S1" } = {}) {
-    const hello = hardware.live === true || hardware.mode === "LIVE";
+    if (slot !== "S1" && slot !== "S2") {
+      const message = "Unknown slot";
+      setMessage(message, true);
+      log({ type: "tare", rule: "SCALE", accepted: false, message, payload: String(slot), source: "serial" });
+      return getState();
+    }
+    const hello = hardwareIsLive();
     const tareG = state.cradle[slot]?.tareG ?? 0;
-    const zeroCheck = grams == null ? null : evaluateScaleHealth(Number(grams), tareG, rules);
-    if (zeroCheck) {
+    const g = grams == null || grams === "" ? NaN : Number(grams);
+    const reading = Number.isFinite(g) ? evaluateScaleHealth(g, tareG, rules) : null;
+    if (reading) {
+      // Sentinel stress B2: every slot reading is logged, with its slot.
       log({
         type: "tare",
         rule: "SCALE",
-        accepted: zeroCheck.accepted,
-        message: zeroCheck.accepted ? "zero check ok" : (zeroCheck.message || MESSAGES.recalibrate),
-        payload: String(grams),
+        accepted: reading.accepted,
+        message: reading.accepted ? `zero check ok ${slot}` : (reading.message || MESSAGES.recalibrate),
+        payload: `${slot} ${g} g`,
         source: "serial",
       });
     }
-    const decision = evaluateResumeAfterReconnect(resumeArgs({ hello, zeroCheck }));
+    const active = hardwareLost || endOfRunZeroRequired || zeroWindowOpen;
+    if (!active) return getState();
+    if (endOfRunZeroRequired && !hardwareLost && runMeta.runValid !== VALIDITY_PENDING
+        && (!zeroWindowOpen || zeroSlots[slot] != null)) {
+      // Scout ruling (c56370a): the end-of-run decision is final. The only
+      // reading that still counts is the other slot's line of the SAME check
+      // (one zero_report answer covers S1 and S2), never a later re-check.
+      return getState();
+    }
+    if (reading && hello) zeroSlots[slot] = reading;
+    const zeroCheck = hello ? aggregateZero() : null;
+    const status = restock()?.status;
+    // After a cancel during HARDWARE LOST the task is OPEN; the reconnect
+    // check is the same as for CLAIMED (no tote on a slot).
+    const decision = evaluateResumeAfterReconnect(resumeArgs({
+      hello,
+      zeroCheck,
+      status: status === "OPEN" ? "CLAIMED" : status,
+    }));
+    if (zeroSlots.S1 != null && zeroSlots.S2 != null) zeroWindowOpen = false;
     if (decision.endOfRunZero) {
       applyEndOfRunZero(zeroCheck, { hello });
       if (hello) hardwareLost = false;
@@ -866,24 +989,75 @@ export function createEngine(options = {}) {
       return getState();
     }
     if (decision.resume) {
-      hardwareLost = false;
+      if (hardwareLost) {
+        hardwareLost = false;
+        zeroBothRequired = false;
+        log({ type: "serial", message: "resumed", accepted: true, source: "serial", rule: "SCALE" });
+      }
       setMessage("");
-      log({ type: "serial", message: "resumed", accepted: true, source: "serial", rule: "SCALE" });
-    } else {
-      setMessage(hardwareLostMessage(decision), true);
+      return getState();
     }
+    if (!hardwareLost && hello && zeroCheck?.accepted === false) {
+      // A late slot (e.g. S2's zero_report line after S1 passed) failed: hold
+      // the task again until a passing tare on every slot.
+      hardwareLost = true;
+      log({ type: "serial", message: `${HARDWARE_LOST} — tare check failed on ${zeroCheck.slots.join(", ")}`, accepted: false, source: "serial", rule: "SCALE" });
+    }
+    if (zeroBothRequired && !decision.cancelOnly && hello && zeroCheck == null) setMessage(TARE_BOTH_REQUIRED, true);
+    else setMessage(hardwareLostMessage(decision), true);
     return getState();
   }
 
-  function ingestSerialEvents(evs) {
-    const list = Array.isArray(evs) ? evs : evs ? [evs] : [];
-    const hello = hardware.live === true || hardware.mode === "LIVE";
-    const reading = list.find((ev) => (ev.t === "weight" || ev.t === "zero_report") && ev.g != null);
-    if (hello && reading && (hardwareLost || (endOfRunZeroRequired && !endOfRunZeroPassed))) {
-      const slot = reading.bay === 1 ? "S1" : reading.bay === 2 ? "S2" : "S1";
-      resumeZeroCheck({ grams: reading.g, slot });
-      if (taskIsHeld() || (endOfRunZeroRequired && !taskIsHeld())) return getState();
+  function isSerialEvent(ev) {
+    return ev != null && typeof ev === "object" && !Array.isArray(ev) && typeof ev.t === "string" && ev.t.length > 0;
+  }
+
+  function describeEvent(ev) {
+    try {
+      const s = JSON.stringify(ev);
+      return s === undefined ? String(ev) : s.slice(0, 120);
+    } catch {
+      return String(ev).slice(0, 120);
     }
+  }
+
+  function ingestSerialEvents(evs) {
+    const raw = Array.isArray(evs) ? evs : evs != null ? [evs] : [];
+    const list = [];
+    for (const ev of raw) {
+      if (isSerialEvent(ev)) list.push(ev);
+      else {
+        // Sentinel stress B4: a malformed event is a logged rejection, never a crash.
+        log({ type: "serial", accepted: false, message: MALFORMED_SERIAL_EVENT, payload: describeEvent(ev), source: "serial", state: restock()?.status });
+      }
+    }
+    if (!list.length) return getState();
+    const hello = hardwareIsLive();
+    if (!hello) {
+      // Sentinel stress B7: with no cart connected (SIMULATED) or the cable
+      // pulled (HARDWARE LOST) a serial event cannot be real. Log and ignore.
+      log({
+        type: "serial",
+        accepted: false,
+        message: hardwareLost ? SERIAL_IGNORED_LOST : SERIAL_IGNORED_NO_CART,
+        payload: list.map((ev) => ev.t).join(","),
+        source: "serial",
+        state: restock()?.status,
+      });
+      return getState();
+    }
+    const pendingAtStart = hardwareLost || (endOfRunZeroRequired && !endOfRunZeroPassed);
+    const readings = list.filter((ev) => (ev.t === "weight" || ev.t === "zero_report") && ev.g != null
+      && (ev.bay == null || ev.bay === 1 || ev.bay === 2));
+    let checked = false;
+    for (const ev of readings) {
+      // Sentinel stress B2: check every slot in the batch, not just the first.
+      // After an early pass, late zero_report lines still count.
+      if (!pendingAtStart && !(zeroWindowOpen && ev.t === "zero_report")) continue;
+      resumeZeroCheck({ grams: ev.g, slot: ev.bay === 2 ? "S2" : "S1" });
+      checked = true;
+    }
+    if (checked) return getState();
     if (taskIsHeld()) return getState();
     return applyCradleEvents(list, undefined, { source: "serial" });
   }

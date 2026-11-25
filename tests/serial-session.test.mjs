@@ -340,7 +340,7 @@ test("pull at CLAIMED: reconnect + hello + passing zero resumes (run stays inval
   assert.equal(e.getState().restockTask.status, "CLAIMED");
 });
 
-test("cancel during HARDWARE LOST works per F3", () => {
+test("cancel during HARDWARE LOST keeps the mode; sim weights stay rejected (SPEC §1 e9971df, Sentinel C1)", () => {
   const hw = new SwitchableCradle();
   const e = engine(hw);
   liveTo(e, "AT_BAY");
@@ -349,10 +349,18 @@ test("cancel during HARDWARE LOST works per F3", () => {
   assert.equal(cancelled.restockTask.status, "OPEN");
   assert.equal(lastOf(e, "task_cancelled").accepted, true);
   assert.equal(lastOf(e, "task_cancelled").state, "AT_BAY");
-  assert.equal(cancelled.hardware.mode, "SIMULATED");
+  assert.notEqual(cancelled.hardware.mode, "SIMULATED", "cancel must not change the mode");
+  assert.equal(cancelled.hardware.mode, "HARDWARE LOST");
   e.claim();
   assert.equal(e.getState().restockTask.status, "CLAIMED");
   assert.equal(e.getRunMeta().runValid, false);
+  const removed = e.simulateRemoval("S1", { dropFraction: 1 });
+  assert.equal(removed.restockTask.status, "CLAIMED", "a simulated removal on this task is rejected");
+  assert.equal(lastOf(e, "removed").accepted, false);
+  assert.equal(lastOf(e, "removed").message, SIM_WEIGHT_REJECTED);
+  const placed = e.placeTote("S1", "T01");
+  assert.equal(placed.restockTask.status, "CLAIMED");
+  assert.equal(e.getState().events.some((ev) => ev.type === "removed" && ev.accepted === true && ev.source === "sim"), false);
 });
 
 test("R6-4: cancel during HARDWARE LOST at AT_BAY turns engine cart LEDs off to match the leds_off log", () => {

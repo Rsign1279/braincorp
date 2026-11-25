@@ -678,7 +678,12 @@ export async function runSerialCards(ctx) {
           && guideOff
           && (ledWasOn ? Boolean(ledOff) : true));
       if (typeof e3.connectSerial === "function") e3.connectSerial({ fw: "0.1.0" });
-      if (typeof e3.resumeZeroCheck === "function") e3.resumeZeroCheck({ grams: 0 });
+      if (typeof e3.resumeZeroCheck === "function") {
+        e3.resumeZeroCheck({ grams: 0 });
+        // SPEC §1 e9971df (Sentinel C1, Scout-confirmed card fix on e2d6a1a): after a cancel during
+        // HARDWARE LOST the empty-slot tare must pass on BOTH S1 and S2 before the task can go past CLAIMED.
+        e3.resumeZeroCheck({ grams: 0, slot: "S2" });
+      }
       else e3.recordTare?.("after", 0);
       e3.claim();
       e3.scan("ST:TOTE:T01");

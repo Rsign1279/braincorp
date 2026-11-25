@@ -1,0 +1,90 @@
+{
+ "desk": {
+  "total": 6099,
+  "shots": 7,
+  "info": {
+   "imgs": [
+    "VIDEO:webcam hidden"
+   ],
+   "hasWalmart": true,
+   "wm": [
+    "NOT LIVE WALMART OR BRAINOS DATA",
+    "SIMULATED — aisle, SKUs, totes, observations, and BrainOS/Walmart data are simulated. Not live store data."
+   ],
+   "bc": [
+    "LAPTOP-ONLY DEMO · IGNITE BRAIN CORP PITCH"
+   ],
+   "sim": 11,
+   "proposed": 1,
+   "cad": false,
+   "notlive": false,
+   "canvas": {
+    "w": 1440,
+    "h": 900,
+    "disp": "block"
+   },
+   "gl": true,
+   "overflowX": false,
+   "sw": 1430
+  },
+  "errs": []
+ },
+ "phone": {
+  "total": 6620,
+  "shots": 8,
+  "info": {
+   "imgs": [
+    "VIDEO:webcam hidden"
+   ],
+   "hasWalmart": true,
+   "wm": [
+    "NOT LIVE WALMART OR BRAINOS DATA",
+    "SIMULATED — aisle, SKUs, totes, observations, and BrainOS/Walmart data are simulated. Not live store data."
+   ],
+   "bc": [],
+   "sim": 10,
+   "proposed": 1,
+   "cad": false,
+   "notlive": false,
+   "canvas": {
+    "w": 390,
+    "h": 844,
+    "disp": "block"
+   },
+   "gl": true,
+   "overflowX": false,
+   "sw": 390
+  },
+  "errs": []
+ },
+ "desk-reduced": {
+  "total": 6099,
+  "shots": 7,
+  "info": {
+   "imgs": [
+    "VIDEO:webcam hidden"
+   ],
+   "hasWalmart": true,
+   "wm": [
+    "NOT LIVE WALMART OR BRAINOS DATA",
+    "SIMULATED — aisle, SKUs, totes, observations, and BrainOS/Walmart data are simulated. Not live store data."
+   ],
+   "bc": [
+    "LAPTOP-ONLY DEMO · IGNITE BRAIN CORP PITCH"
+   ],
+   "sim": 11,
+   "proposed": 1,
+   "cad": false,
+   "notlive": false,
+   "canvas": {
+    "w": 1440,
+    "h": 900,
+    "disp": "block"
+   },
+   "gl": true,
+   "overflowX": false,
+   "sw": 1430
+  },
+  "errs": []
+ }
+}

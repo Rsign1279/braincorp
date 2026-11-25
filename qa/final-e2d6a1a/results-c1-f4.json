@@ -1,0 +1,384 @@
+{
+  "total": 54,
+  "failed": 0,
+  "cases": [
+    {
+      "id": "C1-CLAIMED-lost",
+      "desc": "CLAIMED: disconnect+cancel → OPEN, mode never SIMULATED, sim weights rejected, task stuck at CLAIMED while lost",
+      "pass": true,
+      "actual": "{\"modes\":[\"HARDWARE LOST\",\"HARDWARE LOST\",\"HARDWARE LOST\"],\"st\":\"CLAIMED\",\"simAccepted\":false,\"scannedTote\":null,\"msg\":\"HARDWARE LOST\"}",
+      "spec": "SPEC §1 l.23"
+    },
+    {
+      "id": "C1-CLAIMED-reconnect-S1-only",
+      "desc": "CLAIMED: lost+cancel+claim, reconnect, S1-only → resume=false",
+      "pass": true,
+      "actual": "{\"held\":true,\"progressed\":false,\"fin\":\"CLAIMED\",\"mode\":\"HARDWARE LOST\",\"runValid\":false,\"msg\":\"HARDWARE LOST\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-CLAIMED-reconnect-S1ok-S2=16",
+      "desc": "CLAIMED: lost+cancel+claim, reconnect, S1ok-S2=16 → resume=false",
+      "pass": true,
+      "actual": "{\"held\":true,\"progressed\":false,\"fin\":\"CLAIMED\",\"mode\":\"HARDWARE LOST\",\"runValid\":false,\"msg\":\"HARDWARE LOST\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-CLAIMED-reconnect-S1ok-S2=-16",
+      "desc": "CLAIMED: lost+cancel+claim, reconnect, S1ok-S2=-16 → resume=false",
+      "pass": true,
+      "actual": "{\"held\":true,\"progressed\":false,\"fin\":\"CLAIMED\",\"mode\":\"HARDWARE LOST\",\"runValid\":false,\"msg\":\"HARDWARE LOST\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-CLAIMED-reconnect-S1=16-S2ok",
+      "desc": "CLAIMED: lost+cancel+claim, reconnect, S1=16-S2ok → resume=false",
+      "pass": true,
+      "actual": "{\"held\":true,\"progressed\":false,\"fin\":\"CLAIMED\",\"mode\":\"HARDWARE LOST\",\"runValid\":false,\"msg\":\"HARDWARE LOST\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-CLAIMED-reconnect-S1=15-S2=-15",
+      "desc": "CLAIMED: lost+cancel+claim, reconnect, S1=15-S2=-15 → resume=true",
+      "pass": true,
+      "actual": "{\"held\":false,\"progressed\":true,\"fin\":\"VERIFIED\",\"mode\":\"LIVE\",\"runValid\":false,\"msg\":\"\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-CLAIMED-reconnect-S2-first-S1ok",
+      "desc": "CLAIMED: lost+cancel+claim, reconnect, S2-first-S1ok → resume=true",
+      "pass": true,
+      "actual": "{\"held\":false,\"progressed\":true,\"fin\":\"VERIFIED\",\"mode\":\"LIVE\",\"runValid\":false,\"msg\":\"\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-CLAIMED-reconnect-batch S1+S2 ok",
+      "desc": "CLAIMED: lost+cancel+claim, reconnect, batch S1+S2 ok → resume=true",
+      "pass": true,
+      "actual": "{\"held\":false,\"progressed\":true,\"fin\":\"VERIFIED\",\"mode\":\"LIVE\",\"runValid\":false,\"msg\":\"\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-CLAIMED-reconnect-resumeZeroCheck S1 only",
+      "desc": "CLAIMED: lost+cancel+claim, reconnect, resumeZeroCheck S1 only → resume=false",
+      "pass": true,
+      "actual": "{\"held\":true,\"progressed\":false,\"fin\":\"CLAIMED\",\"mode\":\"HARDWARE LOST\",\"runValid\":false,\"msg\":\"HARDWARE LOST\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-CLAIMED-no-hello",
+      "desc": "CLAIMED: both slots read 0 g with NO reconnect → still held",
+      "pass": true,
+      "actual": "{\"held\":true,\"mode\":\"HARDWARE LOST\"}",
+      "spec": "SPEC §1: reconnect + hello"
+    },
+    {
+      "id": "C1-CLAIMED-recheck",
+      "desc": "CLAIMED: S2 fails (40 g); later re-check on same connection; then a new reconnect + good pair (observation)",
+      "pass": true,
+      "actual": "{\"afterFail\":true,\"sameConnRecheck\":false,\"afterNewReconnect\":false,\"st\":\"CLAIMED\",\"mode\":\"LIVE\"}",
+      "spec": "SPEC §1"
+    },
+    {
+      "id": "C1-LOADED-lost",
+      "desc": "LOADED: disconnect+cancel → OPEN, mode never SIMULATED, sim weights rejected, task stuck at CLAIMED while lost",
+      "pass": true,
+      "actual": "{\"modes\":[\"HARDWARE LOST\",\"HARDWARE LOST\",\"HARDWARE LOST\"],\"st\":\"CLAIMED\",\"simAccepted\":false,\"scannedTote\":null,\"msg\":\"HARDWARE LOST\"}",
+      "spec": "SPEC §1 l.23"
+    },
+    {
+      "id": "C1-LOADED-reconnect-S1-only",
+      "desc": "LOADED: lost+cancel+claim, reconnect, S1-only → resume=false",
+      "pass": true,
+      "actual": "{\"held\":true,\"progressed\":false,\"fin\":\"CLAIMED\",\"mode\":\"HARDWARE LOST\",\"runValid\":false,\"msg\":\"HARDWARE LOST\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-LOADED-reconnect-S1ok-S2=16",
+      "desc": "LOADED: lost+cancel+claim, reconnect, S1ok-S2=16 → resume=false",
+      "pass": true,
+      "actual": "{\"held\":true,\"progressed\":false,\"fin\":\"CLAIMED\",\"mode\":\"HARDWARE LOST\",\"runValid\":false,\"msg\":\"HARDWARE LOST\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-LOADED-reconnect-S1ok-S2=-16",
+      "desc": "LOADED: lost+cancel+claim, reconnect, S1ok-S2=-16 → resume=false",
+      "pass": true,
+      "actual": "{\"held\":true,\"progressed\":false,\"fin\":\"CLAIMED\",\"mode\":\"HARDWARE LOST\",\"runValid\":false,\"msg\":\"HARDWARE LOST\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-LOADED-reconnect-S1=16-S2ok",
+      "desc": "LOADED: lost+cancel+claim, reconnect, S1=16-S2ok → resume=false",
+      "pass": true,
+      "actual": "{\"held\":true,\"progressed\":false,\"fin\":\"CLAIMED\",\"mode\":\"HARDWARE LOST\",\"runValid\":false,\"msg\":\"HARDWARE LOST\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-LOADED-reconnect-S1=15-S2=-15",
+      "desc": "LOADED: lost+cancel+claim, reconnect, S1=15-S2=-15 → resume=true",
+      "pass": true,
+      "actual": "{\"held\":false,\"progressed\":true,\"fin\":\"VERIFIED\",\"mode\":\"LIVE\",\"runValid\":false,\"msg\":\"\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-LOADED-reconnect-S2-first-S1ok",
+      "desc": "LOADED: lost+cancel+claim, reconnect, S2-first-S1ok → resume=true",
+      "pass": true,
+      "actual": "{\"held\":false,\"progressed\":true,\"fin\":\"VERIFIED\",\"mode\":\"LIVE\",\"runValid\":false,\"msg\":\"\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-LOADED-reconnect-batch S1+S2 ok",
+      "desc": "LOADED: lost+cancel+claim, reconnect, batch S1+S2 ok → resume=true",
+      "pass": true,
+      "actual": "{\"held\":false,\"progressed\":true,\"fin\":\"VERIFIED\",\"mode\":\"LIVE\",\"runValid\":false,\"msg\":\"\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-LOADED-reconnect-resumeZeroCheck S1 only",
+      "desc": "LOADED: lost+cancel+claim, reconnect, resumeZeroCheck S1 only → resume=false",
+      "pass": true,
+      "actual": "{\"held\":true,\"progressed\":false,\"fin\":\"CLAIMED\",\"mode\":\"HARDWARE LOST\",\"runValid\":false,\"msg\":\"HARDWARE LOST\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-LOADED-no-hello",
+      "desc": "LOADED: both slots read 0 g with NO reconnect → still held",
+      "pass": true,
+      "actual": "{\"held\":true,\"mode\":\"HARDWARE LOST\"}",
+      "spec": "SPEC §1: reconnect + hello"
+    },
+    {
+      "id": "C1-LOADED-recheck",
+      "desc": "LOADED: S2 fails (40 g); later re-check on same connection; then a new reconnect + good pair (observation)",
+      "pass": true,
+      "actual": "{\"afterFail\":true,\"sameConnRecheck\":false,\"afterNewReconnect\":false,\"st\":\"CLAIMED\",\"mode\":\"LIVE\"}",
+      "spec": "SPEC §1"
+    },
+    {
+      "id": "C1-AT_BAY-lost",
+      "desc": "AT_BAY: disconnect+cancel → OPEN, mode never SIMULATED, sim weights rejected, task stuck at CLAIMED while lost",
+      "pass": true,
+      "actual": "{\"modes\":[\"HARDWARE LOST\",\"HARDWARE LOST\",\"HARDWARE LOST\"],\"st\":\"CLAIMED\",\"simAccepted\":false,\"scannedTote\":null,\"msg\":\"HARDWARE LOST\"}",
+      "spec": "SPEC §1 l.23"
+    },
+    {
+      "id": "C1-AT_BAY-reconnect-S1-only",
+      "desc": "AT_BAY: lost+cancel+claim, reconnect, S1-only → resume=false",
+      "pass": true,
+      "actual": "{\"held\":true,\"progressed\":false,\"fin\":\"CLAIMED\",\"mode\":\"HARDWARE LOST\",\"runValid\":false,\"msg\":\"HARDWARE LOST\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-AT_BAY-reconnect-S1ok-S2=16",
+      "desc": "AT_BAY: lost+cancel+claim, reconnect, S1ok-S2=16 → resume=false",
+      "pass": true,
+      "actual": "{\"held\":true,\"progressed\":false,\"fin\":\"CLAIMED\",\"mode\":\"HARDWARE LOST\",\"runValid\":false,\"msg\":\"HARDWARE LOST\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-AT_BAY-reconnect-S1ok-S2=-16",
+      "desc": "AT_BAY: lost+cancel+claim, reconnect, S1ok-S2=-16 → resume=false",
+      "pass": true,
+      "actual": "{\"held\":true,\"progressed\":false,\"fin\":\"CLAIMED\",\"mode\":\"HARDWARE LOST\",\"runValid\":false,\"msg\":\"HARDWARE LOST\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-AT_BAY-reconnect-S1=16-S2ok",
+      "desc": "AT_BAY: lost+cancel+claim, reconnect, S1=16-S2ok → resume=false",
+      "pass": true,
+      "actual": "{\"held\":true,\"progressed\":false,\"fin\":\"CLAIMED\",\"mode\":\"HARDWARE LOST\",\"runValid\":false,\"msg\":\"HARDWARE LOST\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-AT_BAY-reconnect-S1=15-S2=-15",
+      "desc": "AT_BAY: lost+cancel+claim, reconnect, S1=15-S2=-15 → resume=true",
+      "pass": true,
+      "actual": "{\"held\":false,\"progressed\":true,\"fin\":\"VERIFIED\",\"mode\":\"LIVE\",\"runValid\":false,\"msg\":\"\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-AT_BAY-reconnect-S2-first-S1ok",
+      "desc": "AT_BAY: lost+cancel+claim, reconnect, S2-first-S1ok → resume=true",
+      "pass": true,
+      "actual": "{\"held\":false,\"progressed\":true,\"fin\":\"VERIFIED\",\"mode\":\"LIVE\",\"runValid\":false,\"msg\":\"\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-AT_BAY-reconnect-batch S1+S2 ok",
+      "desc": "AT_BAY: lost+cancel+claim, reconnect, batch S1+S2 ok → resume=true",
+      "pass": true,
+      "actual": "{\"held\":false,\"progressed\":true,\"fin\":\"VERIFIED\",\"mode\":\"LIVE\",\"runValid\":false,\"msg\":\"\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-AT_BAY-reconnect-resumeZeroCheck S1 only",
+      "desc": "AT_BAY: lost+cancel+claim, reconnect, resumeZeroCheck S1 only → resume=false",
+      "pass": true,
+      "actual": "{\"held\":true,\"progressed\":false,\"fin\":\"CLAIMED\",\"mode\":\"HARDWARE LOST\",\"runValid\":false,\"msg\":\"HARDWARE LOST\"}",
+      "spec": "SPEC §1 l.23: reconnect + hello + passing empty-slot tare (±15 g) on both S1 and S2"
+    },
+    {
+      "id": "C1-AT_BAY-no-hello",
+      "desc": "AT_BAY: both slots read 0 g with NO reconnect → still held",
+      "pass": true,
+      "actual": "{\"held\":true,\"mode\":\"HARDWARE LOST\"}",
+      "spec": "SPEC §1: reconnect + hello"
+    },
+    {
+      "id": "C1-AT_BAY-recheck",
+      "desc": "AT_BAY: S2 fails (40 g); later re-check on same connection; then a new reconnect + good pair (observation)",
+      "pass": true,
+      "actual": "{\"afterFail\":true,\"sameConnRecheck\":false,\"afterNewReconnect\":false,\"st\":\"CLAIMED\",\"mode\":\"LIVE\"}",
+      "spec": "SPEC §1"
+    },
+    {
+      "id": "C1-cancel-after-reconnect",
+      "desc": "AT_BAY lost, reconnect (S1 read before cancel), cancel, claim, S1 only → held; + S2 → resume",
+      "pass": true,
+      "actual": "{\"h1\":true,\"p1\":null,\"h2\":false,\"mode\":\"LIVE\"}",
+      "spec": "SPEC §1: readings taken before cancel do not count; both slots"
+    },
+    {
+      "id": "CALL1-claimed-S1-only",
+      "desc": "no cancel: CLAIMED lost, reconnect, S1=0 only → resumes (Forge call 1)",
+      "pass": true,
+      "actual": "{\"held\":false}",
+      "spec": "SPEC §1 l.23 'a passing tare check (±15 g)'; Scout ruling (1)"
+    },
+    {
+      "id": "CALL1-claimed-late-bad-S2",
+      "desc": "then S2=40 g arrives (same zero_report answer) → held again",
+      "pass": true,
+      "actual": "{\"held\":true,\"msg\":\"Recalibrate\"}",
+      "spec": "Scout ruling (1): any bad slot fails"
+    },
+    {
+      "id": "CALL1-endrun-S1-only",
+      "desc": "end-of-run: one good S1 reading only → valid (Forge call 1)",
+      "pass": true,
+      "actual": "{\"v1\":true}",
+      "spec": "Scout ruling (1)"
+    },
+    {
+      "id": "CALL2-endrun-S2-same-check-overturns",
+      "desc": "S2=40 in the same check overturns the S1 pass",
+      "pass": true,
+      "actual": "{\"v2\":false}",
+      "spec": "Scout ruling (2)"
+    },
+    {
+      "id": "CALL2-endrun-later-recheck-final",
+      "desc": "a later reconnect + good pair never flips the failed decision",
+      "pass": true,
+      "actual": "{\"v3\":false}",
+      "spec": "Scout ruling (2) / c56370a"
+    },
+    {
+      "id": "CALL2-endrun-pass-then-same connection, S2=99 later",
+      "desc": "end-of-run passed, then same connection, S2=99 later",
+      "pass": true,
+      "actual": "{\"v0\":true,\"v\":true}",
+      "spec": "Scout ruling (2): a later re-check never flips a decision"
+    },
+    {
+      "id": "CALL2-endrun-pass-then-same connection, S1=99 + S2=99 later",
+      "desc": "end-of-run passed, then same connection, S1=99 + S2=99 later",
+      "pass": true,
+      "actual": "{\"v0\":true,\"v\":true}",
+      "spec": "Scout ruling (2): a later re-check never flips a decision"
+    },
+    {
+      "id": "CALL2-endrun-pass-then-new hello (no disconnect), S1=0 + S2=99",
+      "desc": "end-of-run passed, then new hello (no disconnect), S1=0 + S2=99",
+      "pass": true,
+      "actual": "{\"v0\":true,\"v\":true}",
+      "spec": "Scout ruling (2): a later re-check never flips a decision"
+    },
+    {
+      "id": "CALL2-endrun-pass-then-SECOND disconnect after the pass, never reconnect, endRun",
+      "desc": "end-of-run passed, then SECOND disconnect after the pass, never reconnect, endRun (observation: a NEW disconnect reopens validity, conservative)",
+      "pass": true,
+      "actual": "{\"v0\":true,\"v\":false}",
+      "spec": "Scout ruling (2): a later re-check never flips a decision"
+    },
+    {
+      "id": "F4-live-unlit S2",
+      "desc": "LIVE unload unlit S2 → AT_BAY",
+      "pass": true,
+      "actual": "{\"st\":\"AT_BAY\",\"msg\":\"Wrong slot\"}",
+      "spec": "R5"
+    },
+    {
+      "id": "F4-live-59%",
+      "desc": "LIVE unload 59% → AT_BAY",
+      "pass": true,
+      "actual": "{\"st\":\"AT_BAY\",\"msg\":\"Weight drop below 60%\"}",
+      "spec": "R5"
+    },
+    {
+      "id": "F4-live-60%",
+      "desc": "LIVE unload 60% → PLACED",
+      "pass": true,
+      "actual": "{\"st\":\"PLACED\",\"msg\":\"\"}",
+      "spec": "R5"
+    },
+    {
+      "id": "F4-live-61%",
+      "desc": "LIVE unload 61% → PLACED",
+      "pass": true,
+      "actual": "{\"st\":\"PLACED\",\"msg\":\"\"}",
+      "spec": "R5"
+    },
+    {
+      "id": "F4-live-no grams fields",
+      "desc": "LIVE unload no grams fields → PLACED",
+      "pass": true,
+      "actual": "{\"st\":\"PLACED\",\"msg\":\"\"}",
+      "spec": "R5"
+    },
+    {
+      "id": "F4-sim-59%",
+      "desc": "SIM lift 59% → AT_BAY",
+      "pass": true,
+      "actual": "AT_BAY",
+      "spec": "R5"
+    },
+    {
+      "id": "F4-sim-60%",
+      "desc": "SIM lift 60% → PLACED",
+      "pass": true,
+      "actual": "PLACED",
+      "spec": "R5"
+    },
+    {
+      "id": "F4-sim-61%",
+      "desc": "SIM lift 61% → PLACED",
+      "pass": true,
+      "actual": "PLACED",
+      "spec": "R5"
+    },
+    {
+      "id": "F4-stable-spread 20 g",
+      "desc": "post-lift stability spread 20 g",
+      "pass": true,
+      "actual": "PLACED",
+      "spec": "R5 '10 samples within ±20 g' (ambiguity 1)"
+    },
+    {
+      "id": "F4-stable-spread 21 g",
+      "desc": "post-lift stability spread 21 g",
+      "pass": true,
+      "actual": "AT_BAY",
+      "spec": "R5 '10 samples within ±20 g' (ambiguity 1)"
+    },
+    {
+      "id": "F4-stable-±20 around mean (40 spread)",
+      "desc": "post-lift stability ±20 around mean (40 spread)",
+      "pass": true,
+      "actual": "AT_BAY",
+      "spec": "R5 '10 samples within ±20 g' (ambiguity 1)"
+    }
+  ]
+}

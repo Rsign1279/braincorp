@@ -1,0 +1,256 @@
+{
+  "run1": {
+    "base1cc": {
+      "total": 285,
+      "pass": 269,
+      "fail": 16
+    },
+    "e2dBefore": {
+      "total": 285,
+      "pass": 269,
+      "fail": 16
+    },
+    "e2dAfter": {
+      "total": 285,
+      "pass": 269,
+      "fail": 16
+    },
+    "newVsBase": [],
+    "fixedVsBase": [],
+    "remaining": [
+      "ST-M1 :: shelf-light and guide invariants, every action",
+      "ST-R3-WRONG-CASE :: DEMO-LOOKALIKE case scan",
+      "ST-R3-WRONG-CASE :: DEMO-LOOKALIKE in fresh check",
+      "BAR-1 :: shelf-light and guide invariants, every action",
+      "BAR-2 :: shelf-light and guide invariants, every action",
+      "BAR-3 :: 2x lookalike case",
+      "BAR-3 :: shelf-light and guide invariants, every action",
+      "BAR-4 :: shelf-light and guide invariants, every action",
+      "BAR-5 :: shelf-light and guide invariants, every action",
+      "BAR-6 :: 2x lookalike case",
+      "BAR-6 :: shelf-light and guide invariants, every action",
+      "BAR-7 :: shelf-light and guide invariants, every action",
+      "BAR-8 :: shelf-light and guide invariants, every action",
+      "BAR-9 :: 2x lookalike case",
+      "BAR-9 :: shelf-light and guide invariants, every action",
+      "BAR-10 :: shelf-light and guide invariants, every action"
+    ]
+  },
+  "run2": {
+    "base1cc": {
+      "total": 358,
+      "pass": 337,
+      "fail": 21
+    },
+    "e2dBefore": {
+      "total": 358,
+      "pass": 337,
+      "fail": 21
+    },
+    "e2dAfter": {
+      "total": 358,
+      "pass": 337,
+      "fail": 21
+    },
+    "newVsBase": [],
+    "fixedVsBase": [],
+    "remaining": [
+      "ST-M1 :: shelf-light and guide invariants, every action",
+      "ST-R3-WRONG-CASE :: DEMO-LOOKALIKE case scan",
+      "ST-R3-WRONG-CASE :: DEMO-LOOKALIKE in fresh check",
+      "F1-GUIDE-CLEAR :: ST:TOTE:T01 at LOADED",
+      "F1-GUIDE-CLEAR :: ST:SKU:DEMO-CEREAL at LOADED",
+      "F1-GUIDE-CLEAR :: ST:TOTE:T01 at AT_BAY",
+      "F1-GUIDE-CLEAR :: ST:SKU:DEMO-CEREAL at AT_BAY",
+      "F1-GUIDE-CLEAR :: ST:BAY:B3 at AT_BAY",
+      "BAR-1 :: shelf-light and guide invariants, every action",
+      "BAR-2 :: shelf-light and guide invariants, every action",
+      "BAR-3 :: 2x lookalike case",
+      "BAR-3 :: shelf-light and guide invariants, every action",
+      "BAR-4 :: shelf-light and guide invariants, every action",
+      "BAR-5 :: shelf-light and guide invariants, every action",
+      "BAR-6 :: 2x lookalike case",
+      "BAR-6 :: shelf-light and guide invariants, every action",
+      "BAR-7 :: shelf-light and guide invariants, every action",
+      "BAR-8 :: shelf-light and guide invariants, every action",
+      "BAR-9 :: 2x lookalike case",
+      "BAR-9 :: shelf-light and guide invariants, every action",
+      "BAR-10 :: shelf-light and guide invariants, every action"
+    ]
+  },
+  "run3": {
+    "base1cc": {
+      "total": 394,
+      "pass": 378,
+      "fail": 16
+    },
+    "e2dBefore": {
+      "total": 394,
+      "pass": 378,
+      "fail": 16
+    },
+    "e2dAfter": {
+      "total": 394,
+      "pass": 378,
+      "fail": 16
+    },
+    "newVsBase": [],
+    "fixedVsBase": [],
+    "remaining": [
+      "ST-M1 :: shelf-light and guide invariants, every action",
+      "ST-R3-WRONG-CASE :: DEMO-LOOKALIKE case scan",
+      "ST-R3-WRONG-CASE :: DEMO-LOOKALIKE in fresh check",
+      "BAR-1 :: shelf-light and guide invariants, every action",
+      "BAR-2 :: shelf-light and guide invariants, every action",
+      "BAR-3 :: 2x lookalike case",
+      "BAR-3 :: shelf-light and guide invariants, every action",
+      "BAR-4 :: shelf-light and guide invariants, every action",
+      "BAR-5 :: shelf-light and guide invariants, every action",
+      "BAR-6 :: 2x lookalike case",
+      "BAR-6 :: shelf-light and guide invariants, every action",
+      "BAR-7 :: shelf-light and guide invariants, every action",
+      "BAR-8 :: shelf-light and guide invariants, every action",
+      "BAR-9 :: 2x lookalike case",
+      "BAR-9 :: shelf-light and guide invariants, every action",
+      "BAR-10 :: shelf-light and guide invariants, every action"
+    ]
+  },
+  "run4": {
+    "base1cc": {
+      "total": 453,
+      "pass": 452,
+      "fail": 1
+    },
+    "e2dBefore": {
+      "total": 453,
+      "pass": 453,
+      "fail": 0
+    },
+    "e2dAfter": {
+      "total": 453,
+      "pass": 453,
+      "fail": 0
+    },
+    "newVsBase": [],
+    "fixedVsBase": [
+      "N3-WRONG-SKU :: shelfCheck DEMO-LOOKALIKE at VERIFIED"
+    ],
+    "remaining": []
+  },
+  "run5": {
+    "base1cc": {
+      "total": 492,
+      "pass": 490,
+      "fail": 2
+    },
+    "e2dBefore": {
+      "total": 492,
+      "pass": 491,
+      "fail": 1
+    },
+    "e2dAfter": {
+      "total": 492,
+      "pass": 491,
+      "fail": 1
+    },
+    "newVsBase": [],
+    "fixedVsBase": [
+      "N3-WRONG-SKU :: shelfCheck DEMO-LOOKALIKE at VERIFIED"
+    ],
+    "remaining": [
+      "R5-UNKNOWN :: unknown code message"
+    ]
+  },
+  "run6": {
+    "base1cc": {
+      "total": 572,
+      "pass": 568,
+      "fail": 4
+    },
+    "e2dBefore": {
+      "total": 572,
+      "pass": 567,
+      "fail": 5
+    },
+    "e2dAfter": {
+      "total": 572,
+      "pass": 569,
+      "fail": 3
+    },
+    "newVsBase": [],
+    "fixedVsBase": [
+      "N3-WRONG-SKU :: shelfCheck DEMO-LOOKALIKE at VERIFIED"
+    ],
+    "remaining": [
+      "R6-PULL-AT-PLACED :: pull at PLACED: never reconnects -> the run does not count (SPEC c56370a / Scout ruling)",
+      "R6-PULL-AT-PARTIAL :: pull at PARTIAL: never reconnects -> the run does not count (SPEC c56370a / Scout ruling)",
+      "R6-PULL-AT-VERIFIED :: pull after VERIFIED: never reconnects -> the run does not count (SPEC c56370a / Scout ruling)"
+    ]
+  },
+  "run7": {
+    "base1cc": {
+      "total": 587,
+      "pass": 586,
+      "fail": 1
+    },
+    "e2dBefore": {
+      "total": 587,
+      "pass": 585,
+      "fail": 2
+    },
+    "e2dAfter": {
+      "total": 587,
+      "pass": 587,
+      "fail": 0
+    },
+    "newVsBase": [],
+    "fixedVsBase": [
+      "N3-WRONG-SKU :: shelfCheck DEMO-LOOKALIKE at VERIFIED"
+    ],
+    "remaining": []
+  },
+  "run8": {
+    "base1cc": {
+      "total": 627,
+      "pass": 626,
+      "fail": 1
+    },
+    "e2dBefore": {
+      "total": 627,
+      "pass": 625,
+      "fail": 2
+    },
+    "e2dAfter": {
+      "total": 627,
+      "pass": 627,
+      "fail": 0
+    },
+    "newVsBase": [],
+    "fixedVsBase": [
+      "N3-WRONG-SKU :: shelfCheck DEMO-LOOKALIKE at VERIFIED"
+    ],
+    "remaining": []
+  },
+  "run9": {
+    "base1cc": {
+      "total": 653,
+      "pass": 652,
+      "fail": 1
+    },
+    "e2dBefore": {
+      "total": 653,
+      "pass": 651,
+      "fail": 2
+    },
+    "e2dAfter": {
+      "total": 653,
+      "pass": 653,
+      "fail": 0
+    },
+    "newVsBase": [],
+    "fixedVsBase": [
+      "N3-WRONG-SKU :: shelfCheck DEMO-LOOKALIKE at VERIFIED"
+    ],
+    "remaining": []
+  }
+}

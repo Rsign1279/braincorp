@@ -1,0 +1,129 @@
+[
+  {
+    "mutation": "baseline (no change)",
+    "expect_fail": false,
+    "exit": 0,
+    "fails": [],
+    "summary": "399 checks passed, 0 failed, 7 conflicts reported",
+    "ok": true
+  },
+  {
+    "mutation": "ESP32 micro-USB cutout_w 12.0 -> 11.5 (still >= 11.0: rule allows it)",
+    "expect_fail": false,
+    "exit": 0,
+    "fails": [],
+    "summary": "399 checks passed, 0 failed, 7 conflicts reported",
+    "ok": true
+  },
+  {
+    "mutation": "ESP32 micro-USB cutout_w 12.0 -> 10.9 (below plug + clearance)",
+    "expect_fail": true,
+    "exit": 1,
+    "fails": [
+      "FAIL: esp32.micro_usb cutout >= plug overmold 10.6 x 8.5 + 2x fit clearance"
+    ],
+    "summary": "398 checks passed, 1 failed, 7 conflicts reported",
+    "ok": true
+  },
+  {
+    "mutation": "ESP32 micro-USB cutout_h 9.5 -> 8.8 (below plug + clearance)",
+    "expect_fail": true,
+    "exit": 1,
+    "fails": [
+      "FAIL: esp32.micro_usb cutout >= plug overmold 10.6 x 8.5 + 2x fit clearance"
+    ],
+    "summary": "398 checks passed, 1 failed, 7 conflicts reported",
+    "ok": true
+  },
+  {
+    "mutation": "ESP32 micro-USB cutout 12 x 9.5 -> old 8 x 8 (3ac126a value)",
+    "expect_fail": true,
+    "exit": 1,
+    "fails": [
+      "FAIL: esp32.micro_usb cutout >= jack + 2x fit clearance",
+      "FAIL: esp32.micro_usb cutout >= plug overmold 10.6 x 8.5 + 2x fit clearance"
+    ],
+    "summary": "397 checks passed, 2 failed, 7 conflicts reported",
+    "ok": true
+  },
+  {
+    "mutation": "Micro-B plug overmold width 10.6 -> 12.0 (plug-body check)",
+    "expect_fail": true,
+    "exit": 1,
+    "fails": [
+      "FAIL: esp32.micro_usb cutout >= plug overmold 12.0 x 8.5 + 2x fit clearance"
+    ],
+    "summary": "398 checks passed, 1 failed, 7 conflicts reported",
+    "ok": true
+  },
+  {
+    "mutation": "Type-C plug overmold height 6.5 -> 8.0 (plug-body check)",
+    "expect_fail": true,
+    "exit": 1,
+    "fails": [
+      "FAIL: pi.usbc_power cutout >= plug overmold 12.35 x 8.0 + 2x fit clearance"
+    ],
+    "summary": "398 checks passed, 1 failed, 7 conflicts reported",
+    "ok": true
+  },
+  {
+    "mutation": "Type-C cutout_w 13.0 -> 12.6 (jack 9 fits, plug 12.35 + 0.4 does not)",
+    "expect_fail": true,
+    "exit": 1,
+    "fails": [
+      "FAIL: pi.usbc_power cutout >= plug overmold 12.35 x 6.5 + 2x fit clearance"
+    ],
+    "summary": "398 checks passed, 1 failed, 7 conflicts reported",
+    "ok": true
+  },
+  {
+    "mutation": "bay H 31 -> 30",
+    "expect_fail": true,
+    "exit": 1,
+    "fails": [
+      "FAIL: esp32.micro_usb: floor intact and 1.2 mm web under the lid (z 19.35..28.85, H 30.0)"
+    ],
+    "summary": "398 checks passed, 1 failed, 7 conflicts reported",
+    "ok": true
+  },
+  {
+    "mutation": "bay H 31 -> 29",
+    "expect_fail": true,
+    "exit": 1,
+    "fails": [
+      "FAIL: esp32.micro_usb: floor intact and 1.2 mm web under the lid (z 19.35..28.85, H 29.0)"
+    ],
+    "summary": "398 checks passed, 1 failed, 7 conflicts reported",
+    "ok": true
+  },
+  {
+    "mutation": "HX711 hole (27.94,2.54) -> (26,2.54), still inside PCB",
+    "expect_fail": true,
+    "exit": 1,
+    "fails": [
+      "FAIL: HX711 hole pattern 25.40 x 17.78"
+    ],
+    "summary": "398 checks passed, 1 failed, 7 conflicts reported",
+    "ok": true
+  },
+  {
+    "mutation": "HX711 holes (x2) 20.32 -> 19.5 both, still inside PCB",
+    "expect_fail": true,
+    "exit": 1,
+    "fails": [
+      "FAIL: HX711 hole pattern 25.40 x 17.78"
+    ],
+    "summary": "398 checks passed, 1 failed, 7 conflicts reported",
+    "ok": true
+  },
+  {
+    "mutation": "Pi 5 hole 61.5 -> 60",
+    "expect_fail": true,
+    "exit": 1,
+    "fails": [
+      "FAIL: Pi 5 hole pattern 58 x 49"
+    ],
+    "summary": "398 checks passed, 1 failed, 7 conflicts reported",
+    "ok": true
+  }
+]

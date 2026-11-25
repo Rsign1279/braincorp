@@ -1,6 +1,6 @@
 # StockTrace cradle serial protocol
 
-Firmware `0.1.0`. USB CDC serial (the DevKitC on-board USB-UART) at **115200 8N1**, no flow control, no Wi-Fi. Framing is one JSON object per line, `LF` or `CRLF` terminated. The laptop is the host: it opens the serial port, reads events, and writes commands.
+Firmware `0.1.0`. USB CDC serial (the DevKitC on-board USB-UART) at **115200 8N1**, no flow control, no Wi-Fi. Framing is one JSON object per line, `LF` or `CRLF` terminated. Command lines longer than 240 characters are rejected whole with `{"t":"error","msg":"line too long"}` (never truncated and executed). The device keeps a 4 KB receive buffer, so commands sent while it is inside a ~1 s `tare` / `calibrate` read are queued, not dropped. The laptop is the host: it opens the serial port, reads events, and writes commands.
 
 QR codes are **laptop-side only**. The firmware never scans. Payload format is defined in `SPEC.md` (plain text such as `ST:BAY:A2`, `ST:TOTE:01`, `ST:SKU:CEREAL-A`).
 
@@ -12,21 +12,21 @@ Host parser (no dependencies): `firmware/host/serialProtocol.mjs` (`SerialProtoc
 
 | `t` | Required fields | When |
 |---|---|---|
-| `hello` | `fw` (string) | Once after boot |
+| `hello` | `fw` (string), `calibrated` ([bool, bool], NVS has a saved calibration for bay 1 / bay 2) | Once after boot, and in reply to `{"cmd":"hello"}` |
 | `weight` | `bay` (1 or 2), `g` (number, grams), `stable` (bool) | Each new HX711 sample (~10 Hz per bay) |
 | `load` | `bay`, `g` | Tote placed: stable weight ≥ `MIN_LOAD_G` (default 50 g) |
 | `unload` | `bay`, `g`, `tote_g` | SPEC R5: the **lit** cradle slot lost ≥ 60 % of that tote's mass and held steady |
 | `wrong_slot` | `bay`, `g`, `tote_g` | Same drop on a cradle slot whose LED is **not** on |
 | `zero_report` | `bay`, `g`, `limit_g` (15), `ok` (bool) | Response to `zero_report`; `ok` is `abs(g) ≤ 15` |
 | `ack` | `cmd` | Command accepted |
-| `error` | `msg` | Command or calibrate failure |
+| `error` | `msg`, optional `bay` | Command or calibrate failure, or a load-cell fault (see below) |
 
 Extra fields are allowed and should be ignored if unknown.
 
 Examples:
 
 ```json
-{"t":"hello","fw":"0.1.0"}
+{"t":"hello","fw":"0.1.0","calibrated":[true,true]}
 {"t":"weight","bay":1,"g":123.4,"stable":true}
 {"t":"load","bay":1,"g":850.2}
 {"t":"unload","bay":1,"g":12.0,"tote_g":850.2}
@@ -34,7 +34,13 @@ Examples:
 {"t":"zero_report","bay":1,"g":2.1,"limit_g":15.0,"ok":true}
 {"t":"ack","cmd":"tare","bay":1,"g":0.2}
 {"t":"error","msg":"unknown cmd"}
+{"t":"error","msg":"bay 2 HX711 not ready (check DOUT/SCK/power)","bay":2}
 ```
+
+Load-cell fault errors (reported once per fault, cleared when good samples return):
+
+- `bay N HX711 not ready (check DOUT/SCK/power)`: no sample for 1 s (amplifier unplugged or unpowered). `tare` / `calibrate` on that bay return this instead of hanging; `zero_report` sends `zero_report bay N: HX711 not ready ...` for that bay and still reports the other bay.
+- `bay N HX711 saturated (check load cell wiring or overload)`: the 24-bit reading is pinned at a rail. Those samples are never used for weight, load or unload.
 
 ## Commands (laptop → device)
 
@@ -43,8 +49,9 @@ Examples:
 | `led` | `slot` (see below), `on` (bool) | Turn one LED on or off |
 | `leds_off` | — | All LEDs off |
 | `tare` | `bay` (1 or 2) | Tare that bay (empty cradle), persist offset in NVS |
-| `calibrate` | `bay`, `known_g` (> 0, grams) | Set scale from the current reading and a known mass; persist in NVS. `known_g` is a runtime value, not compiled in — send the actual mass used. See `WIRING.md` for a recommended mass on TAL220B 5 kg vs TAL220 10 kg; confirm the label first. |
+| `calibrate` | `bay`, `known_g` (> 0, grams) | Set scale from the current reading and a known mass; persist in NVS. `known_g` must be finite, > 0 and ≤ 100000. The mass must move the reading by at least 1000 counts (about 4–7 g on these cells), else `calibrate failed: reading too small; put the known mass on the bay`. A failed calibrate leaves the live scale and NVS unchanged. `known_g` is a runtime value, not compiled in — send the actual mass used. See `WIRING.md` for a recommended mass on TAL220B 5 kg vs TAL220 10 kg; confirm the label first. |
 | `zero_report` | — | Report both bays' unloaded readings for pre/post-run drift logs |
+| `hello` | — | Re-send `hello` without a reset (for a host that opened the port after boot) |
 
 `slot` must be one of: `S1`, `S2`, `A1`, `A2`, `A3`, `B1`, `B2`, `B3`. Case-sensitive.
 
@@ -57,6 +64,7 @@ Examples:
 {"cmd":"tare","bay":1}
 {"cmd":"calibrate","bay":1,"known_g":500}
 {"cmd":"zero_report"}
+{"cmd":"hello"}
 ```
 
 ## LED rule
@@ -81,6 +89,8 @@ A bay is **stable** when the last **10** samples have `max − min ≤ 20 g`. At
 - **Wrong slot (R5):** the same drop, but that bay's cradle LED is off (including when no cradle LED is on).
 - A drop of less than 60 % (for example taking items out but leaving the tote) is not an unload.
 - **Scale health:** before and after each scored run, the host sends `zero_report` with the cradle empty. A run is invalid if either bay has `ok: false` (`|g| > 15`). The firmware reports the reading; the laptop applies the scoring rule.
+
+`tare` and `calibrate` both forget a loaded tote on that bay (its `tote_g` was measured against the old zero or scale), so a tote left on the bay fires a fresh `load`, never a false `unload`.
 
 `tare` and `calibrate` write the scale factor and offset to ESP32 NVS (`Preferences`, namespace `stcradle`) so they survive reboot. Always tare and check `zero_report` at the venue; see `WIRING.md`.
 

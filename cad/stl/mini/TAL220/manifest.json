@@ -203,7 +203,7 @@
    "file": "mini_bay_qr_stand_41mm.stl",
    "qty": 1,
    "orientation": "on its side (triangle face down)",
-   "desc": "bay QR label stand, 41 mm pocket (ST:BAY:A2 / ST:BAY:B3 labels)",
+   "desc": "bay QR label stand, 41 mm pocket (any ST:BAY:A1..B3 label from labels/stocktrace_labels.pdf)",
    "watertight": true,
    "winding_consistent": true,
    "is_volume": true,
@@ -224,7 +224,7 @@
    "file": "mini_bay_qr_stand_62mm.stl",
    "qty": 1,
    "orientation": "on its side (triangle face down)",
-   "desc": "bay QR label stand, 62 mm pocket (ST:BAY:A2 / ST:BAY:B3 labels)",
+   "desc": "bay QR label stand, 62 mm pocket (any ST:BAY:A1..B3 label from labels/stocktrace_labels.pdf)",
    "watertight": true,
    "winding_consistent": true,
    "is_volume": true,
@@ -252,20 +252,18 @@
   [
    "deck",
    "tote_T01",
-   "tote_T02",
-   "platform_spacer #1"
+   "tote_T02"
   ],
   [
    "handle",
    "platform #1",
    "platform #2",
    "bay_qr_stand_62mm",
-   "wheel #1"
-  ],
-  [
+   "wheel #1",
    "wheel #2",
    "wheel #3",
    "wheel #4",
+   "platform_spacer #1",
    "platform_spacer #2"
   ]
  ],
@@ -653,7 +651,7 @@
   {
    "check": "ESP32 overall 54.30 = PCB 48.26 + antenna 6.04",
    "result": "PASS",
-   "detail": ""
+   "detail": "48.26 + 6.04 = 54.30"
   },
   {
    "check": "ESP32 pedestal fits between pin rows (<= 18 wide, height = z_pcb)",
@@ -671,9 +669,9 @@
    "detail": "fixed 8.5, free 6.0 (bar 12.7)"
   },
   {
-   "check": "min wall >= 1.6 (tub wall, floor, deck, tote wall, lip, insert wall)",
+   "check": "min wall >= 1.6 (tub wall, floor, deck, tote wall, lip, ballast cover) and insert boss wall >= CNC Kitchen min",
    "result": "PASS",
-   "detail": "insert wall 1.90"
+   "detail": "thinnest ballast_cover 1.60; insert boss wall 1.90 (min 1.6)"
   },
   {
    "check": "STL mini_tub.stl: watertight, positive volume, one body, fits bed",

@@ -691,7 +691,7 @@ def run_checks(parts, prox):
     ph = [jv(h) for h in PARTS["rpi5"]["holes"]["xy"]]
     row("Pi 5 hole pattern 58 x 49", abs(max(h[0] for h in ph) - min(h[0] for h in ph) - 58) < 0.01 and abs(max(h[1] for h in ph) - min(h[1] for h in ph) - 49) < 0.01, "from electronics_fit.json")
     e = PARTS["esp32_devkitc_v4"]
-    row("ESP32 overall 54.30 = PCB 48.26 + antenna 6.04", abs(jv(e["pcb"]["W"]) + jv(e["antenna_overhang"]) - 54.30) < 0.01, "")
+    row("ESP32 overall 54.30 = PCB 48.26 + antenna 6.04", abs(jv(e["pcb"]["W"]) + jv(e["antenna_overhang"]) - 54.30) < 0.01, f'{jv(e["pcb"]["W"])} + {jv(e["antenna_overhang"])} = {jv(e["pcb"]["W"]) + jv(e["antenna_overhang"]):.2f}')
     row("ESP32 pedestal fits between pin rows (<= 18 wide, height = z_pcb)", p.ESP_PEDESTAL[1] <= 18.0, f"{p.ESP_PEDESTAL}, h {PL['esp32']['z_pcb']}")
     row("load-cell flex gaps >= 2 mm (electronics_fit.json)", p.PEDESTAL_H - p.CHANNEL_DEPTH >= 2 and p.SPACER_H - p.CHANNEL_DEPTH >= 2, f"below {p.PEDESTAL_H - p.CHANNEL_DEPTH}, above {p.SPACER_H - p.CHANNEL_DEPTH}")
     fixed_eng = 16 - (p.DECK_T + p.PEDESTAL_H - p.CHANNEL_DEPTH)
@@ -700,20 +700,23 @@ def run_checks(parts, prox):
     dmin = {"M4": 6.0, "M5": 7.5}
     row(f"screw engagement into bar (fixed {cell['fixed_thread']}x16, free {cell['free_thread']}x{free_screw}) >= 1.5d and < bar height",
         dmin[cell["fixed_thread"]] <= fixed_eng < cell["H"] and dmin[cell["free_thread"]] <= free_eng < cell["H"], f"fixed {fixed_eng:.1f}, free {free_eng:.1f} (bar {cell['H']})")
-    row("min wall >= 1.6 (tub wall, floor, deck, tote wall, lip, insert wall)", min(p.WALL, p.FLOOR, p.DECK_T, p.TOTE_WALL, p.LIP_WALL, (p.INSERT_BOSS_OD - p.INSERT_M3_OD) / 2 + 0.0 + 1.6 - 1.6 + p.INSERT_MIN_WALL) >= p.MIN_WALL - 1e-9 and (p.INSERT_BOSS_OD - INSERT_HOLE) / 2 >= p.INSERT_MIN_WALL, f"insert wall {(p.INSERT_BOSS_OD - INSERT_HOLE) / 2:.2f}")
+    walls = dict(tub_wall=p.WALL, floor=p.FLOOR, deck=p.DECK_T, tote_wall=p.TOTE_WALL, lip=p.LIP_WALL, ballast_cover=p.BALLAST_COVER_T)
+    boss_wall = (p.INSERT_BOSS_OD - INSERT_HOLE) / 2
+    row("min wall >= 1.6 (tub wall, floor, deck, tote wall, lip, ballast cover) and insert boss wall >= CNC Kitchen min",
+        min(walls.values()) >= p.MIN_WALL - 1e-9 and boss_wall >= p.INSERT_MIN_WALL - 1e-9,
+        f"thinnest {min(walls, key=walls.get)} {min(walls.values()):.2f}; insert boss wall {boss_wall:.2f} (min {p.INSERT_MIN_WALL})")
     return rows
 
 # ------------------------------------------------------------------ mass / print estimates
 def estimate(m, solid=False):
     vol_ = float(m.volume); area = float(m.area)
-    shell = vol_ if solid else min(vol_, area * p.SHELL_T / 2 * 2 / 2)
     shell = vol_ if solid else min(vol_, area * p.SHELL_T)
     extr = shell + (vol_ - shell) * (1.0 if solid else p.INFILL)
     g = extr / 1000 * p.PLA_DENSITY
     hrs = extr / p.FLOW_MM3_S / 3600
     return round(g, 1), round(hrs, 2)
 
-# ------------------------------------------------------------------ render (matplotlib)
+# ------------------------------------------------------------------ render (numpy z-buffer, zrender.py)
 def render(meshes, path, title, elev=24, azim=-60, size=(12, 8), sub=None):
     import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
     from zrender import render_rgb
@@ -743,28 +746,31 @@ def print_parts(parts, cov, wh, t1, t2):
     out["mini_handle.stl"] = (floor0(hd), 1, "lying flat (6 mm thick)", "push handle, LEFT end wall, 2x M3 into inserts")
     for c in p.QR_SIZES:
         q = T(qr_stand(c), rotation_matrix(math.pi / 2, (0, 1, 0)))
-        out[f"mini_bay_qr_stand_{int(c)}mm.stl"] = (floor0(q), 1, "on its side (triangle face down)", f"bay QR label stand, {c:g} mm pocket (ST:BAY:A2 / ST:BAY:B3 labels)")
+        out[f"mini_bay_qr_stand_{int(c)}mm.stl"] = (floor0(q), 1, "on its side (triangle face down)", f"bay QR label stand, {c:g} mm pocket (any ST:BAY:A1..B3 label from labels/stocktrace_labels.pdf)")
     return out
 
-def pack_plates(items, bed):
-    """Shelf-pack (name, w, h) footprints onto beds (with 5 mm gaps). Returns list of plates [(name,x,y,w,h)]."""
-    g = 5.0; plates = []
-    for name, w, h in sorted(items, key=lambda t: -t[2]):
-        placed_ = False
-        for pl in plates:
-            for (rot, ww, hh) in ((0, w, h), (1, h, w)):
-                # try shelves
-                for shelf in pl["shelves"]:
-                    if shelf["x"] + ww <= bed[0] and hh <= shelf["h"]:
-                        pl["items"].append((name, shelf["x"], shelf["y"], ww, hh)); shelf["x"] += ww + g; placed_ = True; break
-                if placed_: break
-                ytop = sum(s["h"] + g for s in pl["shelves"])
-                if ytop + hh <= bed[1] and ww <= bed[0]:
-                    pl["shelves"].append(dict(y=ytop, h=hh, x=ww + g)); pl["items"].append((name, 0, ytop, ww, hh)); placed_ = True; break
-            if placed_: break
-        if not placed_:
-            plates.append(dict(shelves=[dict(y=0, h=h, x=w + g)], items=[(name, 0, 0, w, h)]))
-    return [pl["items"] for pl in plates]
+def pack_plates(items, bed, gap=5.0, step=2.5):
+    """Bottom-left grid packing of (name, w, h) footprints onto beds (gap between parts, both rotations).
+    Returns list of plates [(name, x, y, w, h)]. Largest parts first."""
+    plates = []
+    def fits(pl, x, y, w, h):
+        if x + w > bed[0] + 1e-6 or y + h > bed[1] + 1e-6: return False
+        return all(x >= a + aw + gap or a >= x + w + gap or y >= b + bh + gap or b >= y + h + gap for (_, a, b, aw, bh) in pl)
+    for name, w, h in sorted(items, key=lambda t: -t[1] * t[2]):
+        done = False
+        new = []
+        for pl in plates + [new]:
+            for y in np.arange(0, bed[1], step):
+                for x in np.arange(0, bed[0], step):
+                    for ww, hh in ((w, h), (h, w)):
+                        if fits(pl, x, y, ww, hh):
+                            pl.append((name, float(x), float(y), ww, hh)); done = True; break
+                    if done: break
+                if done: break
+            if done:
+                if pl is new: plates.append(pl)
+                break
+    return plates
 
 # ------------------------------------------------------------------ main
 def main():

@@ -143,6 +143,13 @@
    ]
   },
   {
+   "mutation": "Pi 5 datasheet value disagrees with electronics_fit.json (PI_L=86.0)",
+   "caught": true,
+   "failed_checks": [
+    "datasheet cross-check vs electronics_fit.json: Pi 5 PCB 85 x 56"
+   ]
+  },
+  {
    "mutation": "bed too small (BED_XYZ=(180.0,180.0,180.0))",
    "caught": true,
    "failed_checks": [

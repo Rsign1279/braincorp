@@ -251,9 +251,14 @@ function renderSamples(pack) {
       <p><span class="tag live">Live</span> measured detector result on these generated images.</p>
       <p><strong>${model.found}/${model.imagesWithProduct}</strong> images with the product had a box kept.</p>
       <p><strong>${model.falsePositives}</strong> false positives on ${model.imagesWithoutProduct} images without it.</p>
-      <p class="fine">Query “${model.query}”. Threshold ${model.threshold}. ${frame} Sample size ${model.sampleSize}. Test seed ${model.seed}. Validation seed ${model.validationSeed ?? "n/a"}, ${model.validationSize ?? "n/a"} images. Average ${model.latencyAvgMs ?? "n/a"} ms per image after a ${model.warmupMs ?? "n/a"} ms warmup on the desktop CPU that scored them. ${model.note}</p>
-      ${drawing}
+      <details>
+        <summary>How this was measured</summary>
+        <p class="fine">Query “${model.query}”. Threshold ${model.threshold}. ${frame} Sample size ${model.sampleSize}. Test seed ${model.seed}. Validation seed ${model.validationSeed ?? "n/a"}, ${model.validationSize ?? "n/a"} images. Average ${model.latencyAvgMs ?? "n/a"} ms per image after a ${model.warmupMs ?? "n/a"} ms warmup on the desktop CPU that scored them. ${model.note}</p>
+        ${drawing}
+      </details>
     `;
+    const opening = pack.images.find((image) => image.id === "b3-two") || pack.images[0];
+    if (opening) showSample(opening);
   } else {
     card.innerHTML = `
       <p><span class="tag sim">Simulated</span> No measured detector result is published. The numbers below are the drawing script only.</p>
@@ -301,20 +306,20 @@ function paint(source, boxes, tag) {
   const ctx = canvas.getContext("2d");
   ctx.drawImage(source, 0, 0, width, height);
   ctx.lineWidth = Math.max(2, width / 160);
-  ctx.font = `${Math.max(14, Math.round(width / 22))}px system-ui, sans-serif`;
-  ctx.strokeStyle = tag === "LIVE" ? "#147a45" : "#1d4e89";
-  ctx.fillStyle = tag === "LIVE" ? "#147a45" : "#1d4e89";
+  ctx.font = `600 ${Math.max(11, Math.round(width / 40))}px Inter, ui-sans-serif, system-ui, sans-serif`;
+  ctx.strokeStyle = tag === "LIVE" ? "#1c7c45" : "#16181d";
+  ctx.fillStyle = tag === "LIVE" ? "#1c7c45" : "#16181d";
   for (const box of boxes) {
     const w = box.xmax - box.xmin;
     const h = box.ymax - box.ymin;
     ctx.strokeRect(box.xmin, box.ymin, w, h);
-    const text = box.score == null ? "recorded" : `${Math.round(box.score * 100)}%`;
+    const text = box.score == null ? "sample" : `${Math.round(box.score * 100)}%`;
     const y = Math.max(16, box.ymin - 6);
     const tw = ctx.measureText(text).width + 8;
     ctx.fillRect(box.xmin, y - 14, tw, 18);
     ctx.fillStyle = "#f4fffb";
     ctx.fillText(text, box.xmin + 4, y);
-    ctx.fillStyle = tag === "LIVE" ? "#147a45" : "#1d4e89";
+    ctx.fillStyle = tag === "LIVE" ? "#1c7c45" : "#16181d";
   }
 }
 

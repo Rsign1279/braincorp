@@ -63,9 +63,7 @@ function rulesCard() {
   const note = document.createElement("p");
   note.className = "fine";
   note.textContent = "These are the proposed defaults in the rules file. They are not a measured store policy.";
-  const title = document.createElement("h3");
-  title.textContent = "Rules in force";
-  card.append(title, table, note);
+  card.append(table, note);
   return card;
 }
 

@@ -51,12 +51,18 @@ function draw(input) {
   const result = runComparison(input);
   const chart = document.getElementById("lab-chart");
   chart.replaceChildren();
-  chart.append(bar("Scan only", result.scanOnly, result.trials, "bad"));
-  chart.append(bar("Three-check", result.threeCheck, result.trials, "ok"));
+  const summary = document.createElement("table");
+  summary.innerHTML = "<caption>False closes in this run</caption><thead><tr><th>Policy</th><th>False closes</th><th>Rate</th></tr></thead>";
+  const summaryBody = document.createElement("tbody");
+  summaryBody.append(
+    rateRow("Scan only", result.scanOnly, result.trials, "bad"),
+    rateRow("Three-check", result.threeCheck, result.trials, "ok"),
+  );
+  summary.append(summaryBody);
   const note = document.createElement("p");
   note.className = "fine";
-  note.textContent = `SIMULATED. Seed ${result.seed}. Trials ${result.trials}. Correct restocks in this run: ${result.correct}. Three-check false opens (good restock left open): ${result.threeCheck.falseOpen} (${pct(result.threeCheck.falseOpenRate)}). Scan-only closes every trial, including every fault.`;
-  chart.append(note);
+  note.textContent = `Simulated. Seed ${result.seed}. ${result.trials} trials. ${result.correct} had no fault. Three-check left ${result.threeCheck.falseOpen} good restocks open (${pct(result.threeCheck.falseOpenRate)}).`;
+  chart.append(summary, note);
 
   const table = document.getElementById("lab-table");
   table.replaceChildren();
@@ -73,19 +79,16 @@ function draw(input) {
   table.append(rows);
 }
 
-function bar(label, stats, trials, kind) {
-  const row = document.createElement("div");
-  row.className = "bar-row";
-  const name = document.createElement("span");
+function rateRow(label, stats, trials, kind) {
+  const tr = document.createElement("tr");
+  tr.className = kind;
+  const name = document.createElement("th");
+  name.scope = "row";
   name.textContent = label;
-  const track = document.createElement("div");
-  track.className = "track";
-  const fill = document.createElement("div");
-  fill.className = `fill ${kind}`;
-  fill.style.width = `${Math.max(0, Math.min(100, stats.falseCloseRate * 100))}%`;
-  track.append(fill);
-  const text = document.createElement("span");
-  text.textContent = `${pct(stats.falseCloseRate)} false close · ${stats.falseClosed} / ${trials}`;
-  row.append(name, track, text);
-  return row;
+  const count = document.createElement("td");
+  count.textContent = `${stats.falseClosed} / ${trials}`;
+  const rate = document.createElement("td");
+  rate.textContent = pct(stats.falseCloseRate);
+  tr.append(name, count, rate);
+  return tr;
 }

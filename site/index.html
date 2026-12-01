@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="StockTrace is a student demo. It checks a restock with a code, a weight, and a fresh look at the shelf. Simulated, live, and proposed parts are labeled.">
-  <meta name="theme-color" content="#07110f">
-  <title>StockTrace — restock demo</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%2307110f' width='32' height='32' rx='6'/%3E%3Cpath d='M6 22 V10 h8 v12 M18 22 V8 h8 v14' fill='none' stroke='%233ee0c2' stroke-width='2'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#f6f5f2">
+  <title>StockTrace</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%23f6f5f2' width='32' height='32'/%3E%3Cpath d='M7 22 V11 h7 v11 M18 22 V9 h7 v13' fill='none' stroke='%2316181d' stroke-width='1.5'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/src/styles.css">
 </head>
 <body>
@@ -16,65 +16,39 @@
     <nav aria-label="Demo sections">
       <a href="#story" data-view="story">Story</a>
       <a href="#fool" data-view="fool">Try it</a>
-      <a href="#shelf" data-view="shelf">Shelf check</a>
-      <a href="#twin" data-view="twin">Twin</a>
+      <a href="#shelf" data-view="shelf">Shelf</a>
       <a href="#lab" data-view="lab">Lab</a>
       <a href="#inspect" data-view="inspect">Inspect</a>
       <a href="#restock" data-view="restock">Restock</a>
     </nav>
-    <div class="tools">
-      <button type="button" id="legend-btn" aria-expanded="true" aria-controls="legend">Tags</button>
-      <button type="button" id="qr-btn">QR</button>
-      <button type="button" id="reset-btn">Reset</button>
-      <button type="button" id="present-btn" aria-pressed="false">Present</button>
-    </div>
+    <button type="button" id="present-btn" aria-pressed="false">Present</button>
   </header>
-  <div id="legend" class="legend">
-    <span class="tag sim">Simulated</span> seeded aisle, scale, robot, and the lab chart.
-    <span class="tag live">Live</span> this browser, this session: the detector, the camera, or a bar you just ran.
-    <span class="tag recorded">Recorded</span> a result computed ahead of time and replayed.
-    <span class="tag proposed">Proposed</span> not built. The cart has not been flashed.
-    <p class="keys">Keys: 1–7 sections, S story, arrows step, P present, R reset, Q code, H tags, Esc closes.</p>
-  </div>
-  <p class="offline" id="offline" role="status"></p>
   <main id="main">
     <section id="story" aria-label="Story">
       <div class="story-copy">
-        <p class="kicker"><span class="tag sim">Simulated aisle</span></p>
-        <h1>Watch a restock get checked.</h1>
-        <p class="lede" id="story-pitch">StockTrace keeps a restock open until a code, a weight, and a fresh look at the shelf agree.</p>
-        <p class="what">What is this? A practice aisle. The task stays open until the right bin, a real lift on the scale, and cereal on the right shelf all agree.</p>
-        <details class="tips">
-          <summary>Plain words</summary>
-          <ul>
-            <li><strong>Tote</strong> the bin on the cart.</li>
-            <li><strong>Bay</strong> one opening on the shelf, such as B3.</li>
-            <li><strong>Lift</strong> the scale number falls when that bin is picked up.</li>
-            <li><strong>Lookalike</strong> a similar box that is not the product on the task.</li>
-            <li><strong>Scan-only</strong> a weaker rule that would finish the task on the first code.</li>
-          </ul>
-        </details>
-        <button type="button" class="primary play-cta" id="story-play">Play the 60-second story</button>
+        <h1>A restock stays open.</h1>
+        <p class="lede" id="story-pitch">It closes only when the code, the scale, and a fresh look at the shelf agree. <span class="tag sim">Simulated</span></p>
+        <button type="button" class="primary" id="story-play">Play the 60-second story</button>
+        <p class="step-label" id="story-step" aria-live="polite"></p>
+        <p id="story-body"></p>
         <div class="lamps" id="story-lamps" aria-label="Three checks">
-          <span data-lamp="qr">QR</span>
+          <span data-lamp="qr">Code</span>
           <span data-lamp="weight">Weight</span>
           <span data-lamp="shelf">Shelf</span>
         </div>
-        <div class="row">
-          <button type="button" id="story-prev" aria-label="Previous step">Back</button>
-          <button type="button" id="story-next" aria-label="Next step">Next</button>
-        </div>
-        <p class="step-label" id="story-step" aria-live="polite"></p>
-        <p id="story-body" class="fine"></p>
+        <p class="quiet">
+          <button type="button" id="story-prev">Back</button>
+          <button type="button" id="story-next">Next</button>
+          <a href="#twin">Open the aisle</a>
+        </p>
         <progress id="story-progress" max="60" value="0" aria-label="Story progress"></progress>
       </div>
     </section>
 
     <section id="fool" hidden aria-label="Try to fool it">
       <div class="section-head">
-        <p class="kicker"><span class="tag sim">Simulated</span> the rules engine, not a store</p>
-        <h2>Try to fool it</h2>
-        <p>Pick a mistake. Scan-only would mark the restock done. The three checks run the same rules engine as the tests, on a fresh task.</p>
+        <h2>Try to fool it <span class="tag sim">Simulated</span></h2>
+        <p>Pick a mistake. A scan alone would close it. The three checks use the rules engine.</p>
       </div>
       <p id="fool-score" class="score" role="status"></p>
       <div id="fool-picks" class="row"></div>
@@ -83,39 +57,38 @@
 
     <section id="shelf" hidden aria-label="Fresh shelf check">
       <div class="section-head">
-        <p class="kicker"><span class="tag" id="detector-tag">Detector idle</span></p>
-        <h2>Fresh shelf check</h2>
-        <p>Use a sample, or test a photo from this phone. Recorded boxes are the rectangles the drawing script placed. Live boxes appear only after the detector runs.</p>
-        <button type="button" class="primary play-cta" id="own-photo">Test with your own photo</button>
+        <h2>Check a shelf <span class="tag" id="detector-tag">Detector idle</span></h2>
+        <p>Use a sample, or a photo from this phone. Recorded boxes are the ones the drawing placed.</p>
+        <button type="button" class="primary" id="own-photo">Test with your own photo</button>
       </div>
       <div class="split shelf-split">
-        <div class="panel shelf-stage">
+        <div class="shelf-stage">
           <div class="photo-frame">
             <canvas id="shelf-canvas" width="512" height="384" aria-label="Shelf photo with detection boxes"></canvas>
           </div>
-          <p id="detector-status" class="status" role="status">Detector is idle. Sample photos can show recorded boxes before it loads.</p>
+          <p id="detector-status" class="status" role="status">Detector is idle. Samples can show recorded boxes first.</p>
           <progress id="detector-progress" max="100" value="0" hidden aria-label="Detector download"></progress>
           <ul id="box-list" class="box-list"></ul>
-          <button type="button" class="primary" id="apply-check">Apply this check to the restock</button>
+          <button type="button" id="apply-check">Apply this check</button>
           <p id="apply-result" class="status" role="status"></p>
         </div>
-        <div class="panel">
+        <div>
           <label for="query">Find</label>
           <input id="query" value="cereal box" autocomplete="off">
           <div class="chips" id="query-chips"></div>
-          <div class="row">
-            <button type="button" class="primary" id="load-detector">Load live detector</button>
+          <p class="quiet">
+            <button type="button" id="load-detector">Load live detector</button>
             <button type="button" id="use-camera">Use camera</button>
             <button type="button" id="stop-camera" hidden>Stop camera</button>
-            <label class="file">Upload another<input id="upload" type="file" accept="image/*" capture="environment"></label>
-          </div>
-          <label for="threshold">Keep a box when confidence is at least</label>
+            <label class="file">Upload<input id="upload" type="file" accept="image/*" capture="environment"></label>
+          </p>
+          <label for="threshold">Keep a box at or above</label>
           <input id="threshold" type="number" min="0" max="1" step="0.01" value="0.10">
-          <h3>Sample photos</h3>
-          <p class="fine">Drawn for this demo. No logos, no product photography.</p>
+          <h3>Samples</h3>
+          <p class="fine">Drawn for this demo. No logos.</p>
           <div id="sample-grid" class="sample-grid"></div>
           <article id="eval-card" class="eval" aria-live="polite"></article>
-          <button type="button" id="score-live">Score these samples with the live detector</button>
+          <button type="button" id="score-live">Score these samples live</button>
           <p id="live-score" class="status" role="status"></p>
         </div>
       </div>
@@ -123,13 +96,11 @@
 
     <section id="twin" hidden aria-label="Store twin">
       <div class="section-head">
-        <p class="kicker"><span class="tag sim">Simulated</span></p>
-        <h2>Store twin</h2>
-        <p>Drag to look around. Shelves, a moving display, a scrubber that flags the stale bay, and a picker whose cart scale falls as the tote lifts. Nothing here is a live store.</p>
+        <h2>The aisle <span class="tag sim">Simulated</span></h2>
+        <p>Drag to look around. Nothing here is a live store.</p>
+        <button type="button" class="primary" id="tour-btn">Play the auto-tour</button>
       </div>
-      <button type="button" class="primary" id="tour-btn">Play the auto-tour</button>
       <div class="lamps" id="twin-lamps" aria-label="Three checks"></div>
-      <p class="fine">On a phone, one finger orbits. The scene stays low-detail so it can keep moving.</p>
     </section>
     <div id="world" class="stage-frame">
       <canvas id="twin-canvas" aria-label="Three-dimensional aisle. A simulated robot, picker, cart, and six shelf bays."></canvas>
@@ -142,37 +113,34 @@
 
     <section id="lab" hidden aria-label="Simulation lab">
       <div class="section-head">
-        <p class="kicker"><span class="tag sim">Simulated</span> assumptions you can edit</p>
-        <h2>What a scan alone would close</h2>
-        <p>Each trial is one restock. Scan-only marks it done whenever someone scans. Three-check also requires the right tote, the right product, a full lift, and a shelf check. These rates are not measurements from a store.</p>
+        <h2>What a scan alone closes <span class="tag sim">Simulated</span></h2>
+        <p>Each trial is one restock. These rates are assumptions, not a store measurement.</p>
       </div>
       <form id="lab-form" class="lab-form"></form>
-      <div id="lab-chart" class="chart" role="img" aria-label="False-close chart"></div>
+      <div id="lab-chart" class="chart"></div>
       <div id="lab-table"></div>
     </section>
 
     <section id="inspect" hidden aria-label="Inspect">
       <div class="section-head">
-        <p class="kicker"><span class="tag live">Live</span> <span class="tag sim">Simulated</span> <span class="tag proposed">Proposed</span></p>
-        <h2>Inspect the run</h2>
-        <p>The numbers below appear only after this page runs the code. The milestone bar uses simulated hardware.</p>
+        <h2>Inspect <span class="tag live">Live</span> <span class="tag sim">Simulated</span> <span class="tag proposed">Proposed</span></h2>
+        <p>Numbers appear only after this page runs the code.</p>
       </div>
       <div class="split">
-        <div class="panel">
+        <div>
           <button type="button" class="primary" id="run-bar">Run the 10-run bar</button>
           <p id="bar-result" class="status" role="status"></p>
           <h3>Event log</h3>
           <ol id="event-log" class="log"></ol>
         </div>
-        <div class="panel" id="inspect-notes"></div>
+        <div id="inspect-notes"></div>
       </div>
     </section>
 
     <section id="restock" hidden aria-label="Restock console">
       <div class="section-head">
-        <p class="kicker"><span class="tag sim" id="hw-tag">Simulated</span></p>
-        <h2>Restock console</h2>
-        <p>The same rules the tests call. Shortcut scans are simulated. A USB cart is not attached on this public page.</p>
+        <h2>Restock <span class="tag sim" id="hw-tag">Simulated</span></h2>
+        <p>The same rules the tests call. This page does not open a USB port.</p>
       </div>
       <div class="lamps" id="restock-lamps"></div>
       <p id="task-status" class="status" role="status"></p>
@@ -181,8 +149,21 @@
     </section>
   </main>
   <footer>
-    <p>StockTrace is a student prototype for a class pitch. Store data on this page is simulated. No partnership, endorsement, or deployment is claimed. The cart in the model has not been built or flashed.</p>
-    <p id="shell-status">App shell loads from the network until the page caches it.</p>
+    <p>Student prototype. No partnership or deployment is claimed. The cart has not been built or flashed.</p>
+    <details id="legend">
+      <summary id="legend-btn" aria-expanded="false">What do these mean?</summary>
+      <p><span class="tag sim">Simulated</span> seeded aisle, scale, robot, and the lab.</p>
+      <p><span class="tag live">Live</span> this browser, this session.</p>
+      <p><span class="tag recorded">Recorded</span> computed ahead of time and replayed.</p>
+      <p><span class="tag proposed">Proposed</span> not built. Nothing has been flashed.</p>
+      <p class="keys">Keys: 1–7 move through the sections, S plays the story, arrows step, P presents, R resets, Q shows a code, H opens this note, Esc closes it.</p>
+    </details>
+    <p class="quiet">
+      <button type="button" id="reset-btn">Reset</button>
+      <button type="button" id="qr-btn">Show a code</button>
+    </p>
+    <p id="shell-status">This visit uses the network.</p>
+    <p id="offline" role="status"></p>
   </footer>
   <dialog id="qr-dialog">
     <form method="dialog">

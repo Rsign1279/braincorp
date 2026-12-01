@@ -73,10 +73,11 @@ document.getElementById("present-btn").addEventListener("click", () => {
   document.getElementById("present-btn").setAttribute("aria-pressed", String(on));
 });
 
-document.getElementById("legend-btn").addEventListener("click", () => {
+document.getElementById("legend-btn").addEventListener("click", (event) => {
   const legend = document.getElementById("legend");
-  legend.hidden = !legend.hidden;
-  document.getElementById("legend-btn").setAttribute("aria-expanded", String(!legend.hidden));
+  event.preventDefault();
+  legend.open = !legend.open;
+  event.currentTarget.setAttribute("aria-expanded", String(legend.open));
 });
 
 document.getElementById("qr-btn").addEventListener("click", () => openQr());
@@ -106,7 +107,7 @@ async function openQr() {
   const svg = await QRCode.toString(url, {
     type: "svg",
     margin: 1,
-    color: { dark: "#e7f6f1", light: "#00000000" },
+    color: { dark: "#16181d", light: "#00000000" },
   });
   document.getElementById("qr-svg").innerHTML = svg;
   document.getElementById("qr-url").textContent = url;
@@ -123,15 +124,15 @@ function toast(text) {
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js").then(() => {
-    document.getElementById("shell-status").textContent = "App shell can load again from this browser's cache. Detector weights cache only after a successful load.";
-    document.getElementById("offline").textContent = navigator.onLine ? "Shell cached for the next visit." : "Offline. Shell is being served from cache.";
+    document.getElementById("shell-status").textContent = "Cached for the next visit. Detector weights cache after a successful load.";
+    document.getElementById("offline").textContent = navigator.onLine ? "" : "Offline.";
   }).catch(() => {
-    document.getElementById("shell-status").textContent = "This visit did not install a cache. The page still works online.";
+    document.getElementById("shell-status").textContent = "This visit did not install a cache.";
   });
   window.addEventListener("offline", () => {
-    document.getElementById("offline").textContent = "Offline. Cached pages can open. A detector that has not loaded yet cannot.";
+    document.getElementById("offline").textContent = "Offline.";
   });
   window.addEventListener("online", () => {
-    document.getElementById("offline").textContent = "Back online.";
+    document.getElementById("offline").textContent = "";
   });
 }

@@ -7,42 +7,42 @@ const STEPS = [
   {
     phase: "idle",
     title: "The display is still in A2",
-    body: "A floor-scrubber-style robot has not passed. The last sighting still matches the map. This aisle is simulated.",
+    body: "The display is still in A2, and the last sighting matches the map.",
   },
   {
     phase: "moved",
     title: "The display moves to B3",
-    body: "The map revision changes. A2 is no longer the home of this product. Nobody has restocked it.",
+    body: "The map moves the display to B3, and nobody has restocked it.",
   },
   {
     phase: "scan",
     title: "The pass marks A2 stale",
-    body: "The scrubber-style robot is simulated. It flags the old bay. It does not close a restock, and no robot is connected.",
+    body: "The simulated scrubber marks A2 stale and does not close the restock.",
   },
   {
     phase: "pick",
     title: "The task points at B3",
-    body: "The picker is sent to the bay the map trusts now, not the bay on the old sighting.",
+    body: "The picker is sent to B3, the bay the map trusts now.",
   },
   {
     phase: "reject",
     title: "The wrong tote is refused",
-    body: "Tote T02 is scanned and rejected. Tote T01 matches. Identity is the code, not the weight. Both scans are simulated.",
+    body: "Tote T02 is refused, and tote T01 matches the task.",
   },
   {
     phase: "lift",
     title: "The lift has to show up on the scale",
-    body: "Slot S1's simulated scale drops by the full tote. A scan alone does not count as the lift.",
+    body: "The simulated scale has to drop by the full tote.",
   },
   {
     phase: "shelf",
     title: "A fresh look at bay B3",
-    body: "Two drawn cereal boxes are the recorded sample for this step. The rules engine is the thing that closes, and the tag stays recorded.",
+    body: "Two recorded cereal boxes are checked at bay B3.",
   },
   {
     phase: "verified",
     title: "Three checks, then it closes",
-    body: "Code, weight, and shelf agree. A scan-only policy would have closed on the wrong tote. The lab shows that gap as a simulation.",
+    body: "The code, the weight, and the shelf agree, so the task closes.",
   },
 ];
 
@@ -134,7 +134,7 @@ function show(twin, next, driveEngine) {
   index = next;
   const step = STEPS[index];
   document.getElementById("story-body").textContent = step.body;
-  document.getElementById("story-step").textContent = `${index + 1} of ${STEPS.length} · ${step.title}`;
+  document.getElementById("story-step").textContent = `${index + 1} / ${STEPS.length}`;
   twin.setPhase(step.phase);
   if (driveEngine) replay(index);
   renderLamps(document.getElementById("story-lamps"), checksFromState(store.engine.getState()));

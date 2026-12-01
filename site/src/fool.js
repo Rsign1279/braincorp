@@ -5,7 +5,11 @@ import { runFoolGame } from "../../app/lib/fool.mjs";
 export function mountFool() {
   const board = runFoolGame({ seed, rules });
   const score = document.getElementById("fool-score");
-  score.textContent = `SIMULATED. The rules engine caught ${board.caught} of ${board.attempts} tricks. ${board.note}`;
+  score.replaceChildren();
+  const tag = document.createElement("span");
+  tag.className = "tag sim";
+  tag.textContent = "Simulated";
+  score.append(tag, document.createTextNode(` Caught ${board.caught} of ${board.attempts}.`));
   const picks = document.getElementById("fool-picks");
   const result = document.getElementById("fool-result");
   for (const trick of board.tricks) {
@@ -13,7 +17,11 @@ export function mountFool() {
     button.type = "button";
     button.textContent = trick.title;
     button.title = trick.plain;
-    button.addEventListener("click", () => show(trick));
+    button.addEventListener("click", () => {
+      for (const el of picks.children) el.classList.remove("on");
+      button.classList.add("on");
+      show(trick);
+    });
     picks.append(button);
   }
 
@@ -41,7 +49,7 @@ export function mountFool() {
     const h = document.createElement("h3");
     h.textContent = title;
     const strong = document.createElement("p");
-    strong.className = "step-label";
+    strong.className = "result";
     strong.textContent = headline;
     const p = document.createElement("p");
     p.textContent = body;
@@ -49,5 +57,8 @@ export function mountFool() {
     return article;
   }
 
-  if (board.tricks[0]) show(board.tricks[0]);
+  if (board.tricks[0]) {
+    picks.children[0]?.classList.add("on");
+    show(board.tricks[0]);
+  }
 }

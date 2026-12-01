@@ -1,0 +1,283 @@
+{
+  "kind": "SIMULATED",
+  "detector": "geometric-color-blocks",
+  "seed": 20261204,
+  "sampleSize": 8,
+  "query": "cereal box",
+  "imagesWithProduct": 5,
+  "found": 5,
+  "falsePositives": 0,
+  "imagesWithoutProduct": 3,
+  "note": "This score reruns a color-block detector on images this script drew. It is not the open-vocabulary model, and a high score only means the color rule matches the drawing.",
+  "images": [
+    {
+      "id": "b3-two",
+      "file": "b3-two.png",
+      "bayId": "B3",
+      "cereal": 2,
+      "lookalike": 0,
+      "oats": 0,
+      "stripe": false,
+      "width": 320,
+      "height": 240,
+      "boxes": [
+        {
+          "xmin": 36,
+          "ymin": 96,
+          "xmax": 83,
+          "ymax": 165
+        },
+        {
+          "xmin": 114,
+          "ymin": 96,
+          "xmax": 161,
+          "ymax": 165
+        }
+      ],
+      "recorded": {
+        "cereal box": [
+          {
+            "xmin": 36,
+            "ymin": 96,
+            "xmax": 83,
+            "ymax": 165
+          },
+          {
+            "xmin": 114,
+            "ymin": 96,
+            "xmax": 161,
+            "ymax": 165
+          }
+        ],
+        "lookalike box": [],
+        "oats box": []
+      }
+    },
+    {
+      "id": "b3-two-shift",
+      "file": "b3-two-shift.png",
+      "bayId": "B3",
+      "cereal": 2,
+      "lookalike": 0,
+      "oats": 0,
+      "stripe": false,
+      "width": 320,
+      "height": 240,
+      "boxes": [
+        {
+          "xmin": 52,
+          "ymin": 96,
+          "xmax": 99,
+          "ymax": 165
+        },
+        {
+          "xmin": 130,
+          "ymin": 96,
+          "xmax": 177,
+          "ymax": 165
+        }
+      ],
+      "recorded": {
+        "cereal box": [
+          {
+            "xmin": 52,
+            "ymin": 96,
+            "xmax": 99,
+            "ymax": 165
+          },
+          {
+            "xmin": 130,
+            "ymin": 96,
+            "xmax": 177,
+            "ymax": 165
+          }
+        ],
+        "lookalike box": [],
+        "oats box": []
+      }
+    },
+    {
+      "id": "b3-one",
+      "file": "b3-one.png",
+      "bayId": "B3",
+      "cereal": 1,
+      "lookalike": 0,
+      "oats": 0,
+      "stripe": false,
+      "width": 320,
+      "height": 240,
+      "boxes": [
+        {
+          "xmin": 36,
+          "ymin": 96,
+          "xmax": 83,
+          "ymax": 165
+        }
+      ],
+      "recorded": {
+        "cereal box": [
+          {
+            "xmin": 36,
+            "ymin": 96,
+            "xmax": 83,
+            "ymax": 165
+          }
+        ],
+        "lookalike box": [],
+        "oats box": []
+      }
+    },
+    {
+      "id": "b3-empty",
+      "file": "b3-empty.png",
+      "bayId": "B3",
+      "cereal": 0,
+      "lookalike": 0,
+      "oats": 0,
+      "stripe": false,
+      "width": 320,
+      "height": 240,
+      "boxes": [],
+      "recorded": {
+        "cereal box": [],
+        "lookalike box": [],
+        "oats box": []
+      }
+    },
+    {
+      "id": "b3-lookalike",
+      "file": "b3-lookalike.png",
+      "bayId": "B3",
+      "cereal": 0,
+      "lookalike": 2,
+      "oats": 0,
+      "stripe": false,
+      "width": 320,
+      "height": 240,
+      "boxes": [],
+      "recorded": {
+        "cereal box": [],
+        "lookalike box": [
+          {
+            "xmin": 36,
+            "ymin": 96,
+            "xmax": 83,
+            "ymax": 165
+          },
+          {
+            "xmin": 114,
+            "ymin": 96,
+            "xmax": 161,
+            "ymax": 165
+          }
+        ],
+        "oats box": []
+      }
+    },
+    {
+      "id": "b3-stripe",
+      "file": "b3-stripe.png",
+      "bayId": "B3",
+      "cereal": 0,
+      "lookalike": 0,
+      "oats": 1,
+      "stripe": true,
+      "width": 320,
+      "height": 240,
+      "boxes": [],
+      "recorded": {
+        "cereal box": [],
+        "lookalike box": [],
+        "oats box": [
+          {
+            "xmin": 36,
+            "ymin": 96,
+            "xmax": 83,
+            "ymax": 165
+          }
+        ]
+      }
+    },
+    {
+      "id": "a2-two",
+      "file": "a2-two.png",
+      "bayId": "A2",
+      "cereal": 2,
+      "lookalike": 0,
+      "oats": 0,
+      "stripe": false,
+      "width": 320,
+      "height": 240,
+      "boxes": [
+        {
+          "xmin": 36,
+          "ymin": 96,
+          "xmax": 83,
+          "ymax": 165
+        },
+        {
+          "xmin": 114,
+          "ymin": 96,
+          "xmax": 161,
+          "ymax": 165
+        }
+      ],
+      "recorded": {
+        "cereal box": [
+          {
+            "xmin": 36,
+            "ymin": 96,
+            "xmax": 83,
+            "ymax": 165
+          },
+          {
+            "xmin": 114,
+            "ymin": 96,
+            "xmax": 161,
+            "ymax": 165
+          }
+        ],
+        "lookalike box": [],
+        "oats box": []
+      }
+    },
+    {
+      "id": "b3-mixed",
+      "file": "b3-mixed.png",
+      "bayId": "B3",
+      "cereal": 1,
+      "lookalike": 0,
+      "oats": 1,
+      "stripe": false,
+      "width": 320,
+      "height": 240,
+      "boxes": [
+        {
+          "xmin": 36,
+          "ymin": 96,
+          "xmax": 83,
+          "ymax": 165
+        }
+      ],
+      "recorded": {
+        "cereal box": [
+          {
+            "xmin": 36,
+            "ymin": 96,
+            "xmax": 83,
+            "ymax": 165
+          }
+        ],
+        "lookalike box": [],
+        "oats box": [
+          {
+            "xmin": 114,
+            "ymin": 96,
+            "xmax": 161,
+            "ymax": 165
+          }
+        ]
+      }
+    }
+  ]
+}

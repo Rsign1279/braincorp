@@ -33,7 +33,7 @@ npm test           # his tests plus ours
 
 ## Theme and copy
 
-The site-cleanup pass edited the presentation of `app/index.html`, `app/styles.css` and `app/ui.js` directly (no tags, pills, eyebrow labels, uppercase micro-labels, gradients or glows; sentence case; the aisle bays are a table). Engine and rules code in `app/lib` is untouched. The build loads `web/theme.css` after his stylesheet and applies a few small, exact-match copy edits to the copies in `dist/` (`INDEX_COPY` in `scripts/build-public.mjs`) and to `web/extras.js` before bundling (`EXTRAS_COPY`, for the 3D card heading, which lives in the card markup another branch is reworking). If one of those strings is missing the build fails, so a change cannot slip through silently. Fonts are self-hosted from `dist/web/fonts/` (Archivo and Atkinson Hyperlegible Next; both SIL OFL 1.1, licenses shipped next to the files).
+The site-cleanup pass edited the presentation of `app/index.html`, `app/styles.css` and `app/ui.js` directly (no tags, pills, eyebrow labels, uppercase micro-labels, gradients or glows; sentence case; the aisle bays are a table). Engine and rules code in `app/lib` is untouched. The build loads `web/theme.css` after his stylesheet and applies a few small, exact-match copy edits to the copies in `dist/` (`INDEX_COPY` in `scripts/build-public.mjs`). The 3D card in `web/extras.js` carries its plain-sentence copy in the source. If one of those strings is missing the build fails, so a change cannot slip through silently. Fonts are self-hosted from `dist/web/fonts/` (Archivo and Atkinson Hyperlegible Next; both SIL OFL 1.1, licenses shipped next to the files).
 
 ## Brand names
 

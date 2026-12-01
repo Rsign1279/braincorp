@@ -39,11 +39,14 @@ function twinCard() {
   card.className = "card twin3d";
   card.innerHTML = `
     <h2>Cart and rack <span class="tag sim">SIMULATED</span> <span class="tag concept">CAD concept</span></h2>
-    <p class="muted twin3d-note">Shapes come from the CAD export and the sizes are placeholders. Weights, cart LEDs and bay states are the engine's, the same as the readings below.</p>
+    <p class="muted twin3d-note">This procedural CAD concept uses placeholder dimensions. Weights, cart LEDs and bay states are the engine's, the same as the readings below.</p>
     <div class="twin3d-stage" id="twin3d-stage">
       <canvas id="twin3d-canvas" aria-label="Three-dimensional view of the StockTrace cart: a table with two totes on weighed slots S1 and S2, and a rack with bays A1 to B3."></canvas>
       <div class="twin3d-hud" id="twin3d-hud"></div>
       <p class="twin3d-fallback" role="status">This browser could not start WebGL, so the 3D view is off. The bay and cart readings below show the same state.</p>
+    </div>
+    <div class="twin3d-checks" aria-label="Restock checks">
+      <span>QR identity</span><span>Weight drop</span><span>Shelf check</span>
     </div>
     <div class="twin3d-controls">
       <div class="row">
@@ -118,17 +121,18 @@ async function playScript() {
 async function mountTwin(main, state) {
   twin.state = state;
   const card = twinCard();
+  const task = state.restockTask;
+  const passed = [task.status === "AT_BAY" || task.removalAt != null, task.removalAt != null, task.status === "VERIFIED"];
+  card.querySelectorAll(".twin3d-checks span").forEach((el, i) => {
+    const result = passed[i] ? "Passed" : "Waiting";
+    el.dataset.result = result;
+    el.setAttribute("aria-label", el.textContent + " — " + result);
+  });
   if (card.parentElement !== main) main.prepend(card);
   if (!twin.api && !twin.loading) {
-    const canvas = card.querySelector("canvas");
-    const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
-    if (!gl) {
-      card.querySelector(".twin3d-stage").classList.add("twin3d-failed");
-      return;
-    }
     twin.loading = import("./twin3d.js").then((mod) => {
       twin.api = mod.createTwin(card.querySelector(".twin3d-stage"));
-      twin.api.update(state);
+      twin.api.update(twin.state);
       globalThis.__twin = twin.api;
     }).catch((err) => {
       card.querySelector(".twin3d-stage").classList.add("twin3d-failed");

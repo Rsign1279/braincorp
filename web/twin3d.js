@@ -1,595 +1,656 @@
-// 3D twin for the Twin view. Everything physical comes from Rahul's CAD export:
-//   cad/web/concept_rig.glb            the rig mesh (table, two totes, monitor, rack of six bays)
-//   cad/web/concept_rig_points.bin     surface points of the same rig (through app/fx/shapes.js rig())
-//   cad/web/morph_tote.bin             8000-point tote target
-//   cad/web/morph_cereal_box.bin       8000-point cereal case target
-// and app/fx/shapes.js supplies the wire cage and the dust. The scene is driven by the same engine state
-// ui.js renders: scale grams, cart LEDs, task status, bay freshness. Nothing here decides a rule.
-import * as THREE from "three";
+import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { cage, dust, rig } from "../app/fx/shapes.js";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
-const CAD = "/cad/web";
-const RIG_SCALE = 1.1383; // the point exports are the CAD divided by this
-const COLOR = {
-  lavender: new THREE.Color("#c9bcff"),
-  amber: new THREE.Color("#f5c451"),
-  green: new THREE.Color("#3dba74"),
-  slate: new THREE.Color("#8b9aab"),
-};
+const vector = (x, y, z) => new T.Vector3(x, y, z);
+const box = new T.BoxGeometry();
+const finish = (color, roughness = 0.65, metalness = 0) =>
+  new T.MeshStandardMaterial({ color, roughness, metalness });
+const graphite = finish(0x323b42, 0.38, 0.92);
+const porcelain = finish(0xd3d6cc, 0.5);
+const alloy = finish(0xb1bbc0, 0.36, 0.95);
+const rubber = finish(0x252d32, 0.94);
+const plastic = finish(0x456473, 0.44);
+const trim = finish(0x657e88, 0.36);
+const carton = finish(0xb48451, 0.96);
+const shelf = finish(0x7d8d93, 0.55);
+const backPanel = finish(0x526269, 0.78);
+const lipColors = { stale: 0xf2c14e, fresh: 0x5ccd8f, pending: 0xc9bcff, unknown: 0x697682 };
+const slotX = { S1: -0.58, S2: -0.12 };
+const rack = { left: 0.25, pitch: 0.279, depth: 0.43, lower: 0.088, upper: 0.422 };
+const deckY = 0.39,
+  platformY = deckY + 0.023;
+const placements = new Set(["PLACED", "PARTIAL", "VERIFIED"]);
 
-const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-const ease = (t) => t * t * (3 - 2 * t);
+function mesh(parent, geometry, material, x, y, z) {
+  const part = new T.Mesh(geometry, material);
+  part.position.set(x, y, z);
+  part.castShadow = part.receiveShadow = true;
+  parent.add(part);
+  return part;
+}
 
-// ---- particle clouds (the landing page look: soft round points, additive) --------------------------
+function rounded(parent, mat, w, h, d, x, y, z, radius) {
+  return mesh(parent, new RoundedBoxGeometry(w, h, d, 1, radius), mat, x, y, z);
+}
 
-const POINT_VS = `
-attribute vec3 aTo; attribute float aSeed;
-uniform float uMix, uSize, uPx, uTime, uTwinkle;
-varying float vA;
-void main(){
-  vec3 p = mix(position, aTo, uMix);
-  vec4 mv = modelViewMatrix * vec4(p, 1.0);
-  gl_Position = projectionMatrix * mv;
-  gl_PointSize = uSize * uPx * (0.6 + 1.0 * fract(aSeed * 7.31)) / max(0.2, -mv.z) * 2.2;
-  vA = mix(1.0, 0.55 + 0.45 * sin(uTime * 2.3 + aSeed * 61.0), uTwinkle);
-}`;
-const POINT_FS = `
-precision mediump float;
-uniform vec3 uColor; uniform float uOpacity;
-varying float vA;
-void main(){
-  float d = length(gl_PointCoord - 0.5);
-  float a = smoothstep(0.5, 0.0, d); a *= a;
-  float k = a * vA * uOpacity;
-  gl_FragColor = vec4(uColor * k, k);
-}`;
-
-function cloud(from, to = from, { color = COLOR.lavender, size = 1.6, opacity = 1, twinkle = 1 } = {}) {
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(from, 3));
-  geo.setAttribute("aTo", new THREE.BufferAttribute(to, 3));
-  const n = from.length / 3;
-  const seed = new Float32Array(n);
-  for (let i = 0; i < n; i++) seed[i] = Math.random();
-  geo.setAttribute("aSeed", new THREE.BufferAttribute(seed, 1));
-  const mat = new THREE.ShaderMaterial({
-    vertexShader: POINT_VS,
-    fragmentShader: POINT_FS,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    uniforms: {
-      uMix: { value: 0 },
-      uSize: { value: size },
-      uPx: { value: 1 },
-      uTime: { value: 0 },
-      uTwinkle: { value: twinkle },
-      uColor: { value: color.clone() },
-      uOpacity: { value: opacity },
+// Each finish gets one instanced draw for all fixed rectangular parts in this assembly.
+function batch(parent) {
+  const batches = new Map();
+  return {
+    bar(mat, w, h, d, x, y, z) {
+      if (!batches.has(mat)) batches.set(mat, []);
+      batches.get(mat).push(new T.Matrix4().makeScale(w, h, d).setPosition(x, y, z));
     },
-  });
-  const pts = new THREE.Points(geo, mat);
-  pts.frustumCulled = false;
-  return pts;
+    finish() {
+      for (const [mat, matrices] of batches) {
+        const parts = new T.InstancedMesh(box, mat, matrices.length);
+        matrices.forEach((m, i) => parts.setMatrixAt(i, m));
+        parts.castShadow = parts.receiveShadow = true;
+        parent.add(parts);
+      }
+    },
+  };
 }
 
-async function loadBin(name) {
-  const res = await fetch(`${CAD}/${name}`);
-  if (!res.ok) throw new Error(`${name} ${res.status}`);
-  return new Float32Array(await res.arrayBuffer());
+function texture(width, height, draw) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  draw(canvas.getContext("2d"));
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 4;
+  return map;
 }
 
-function resample(src, n, scale, rotate) {
-  const count = src.length / 3;
-  const out = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    const k = Math.floor((i / n) * count);
-    let x = src[k * 3] * scale, y = src[k * 3 + 1] * scale, z = src[k * 3 + 2] * scale;
-    if (rotate === "flat") [y, z] = [z, y]; // lay the case on its back so it fits a tray
-    out[i * 3] = x; out[i * 3 + 1] = y; out[i * 3 + 2] = z;
-  }
-  return out;
+function print(parent, w, h, x, y, z, map) {
+  const face = mesh(parent, new T.PlaneGeometry(w, h), finish(0xffffff), x, y, z);
+  face.material.map = map;
+  face.castShadow = false;
+  return face;
 }
 
-// ---- the CAD mesh, split into the parts the twin has to move ----------------------------------------
-
-const PARTS = {
-  frame: { color: "#56606e", rough: 0.55, metal: 0.55 },
-  deck: { color: "#7b8493", rough: 0.78, metal: 0.1 },
-  enclosure: { color: "#161a20", rough: 0.6, metal: 0.3 },
-  periph: { color: "#2a313b", rough: 0.5, metal: 0.4 },
-  rackFrame: { color: "#56606e", rough: 0.55, metal: 0.55 },
-  rackTray: { color: "#8a93a2", rough: 0.8, metal: 0.05 },
-  tote1: { color: "#8c84cf", rough: 0.6, metal: 0.04 },
-  tote2: { color: "#8c84cf", rough: 0.6, metal: 0.04 },
-};
-
-function classify(cx, cy) {
-  if (cx > 0.58) return cy < -0.12 || cy > 0.045 ? "rackFrame" : "rackTray";
-  if (cx < -0.655) return "periph";
-  if (cy > 0.07) return cx < -0.085 ? "tote1" : "tote2";
-  if (cy < -0.065) return "frame";
-  if (cy < -0.03 && cx > -0.27 && cx < 0.09) return "enclosure";
-  return "deck";
-}
-
-function splitRig(gltf) {
-  let mesh = null;
-  gltf.scene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
-  const src = mesh.geometry;
-  const pos = src.attributes.position.array;
-  const index = src.index ? src.index.array : null;
-  const buckets = Object.fromEntries(Object.keys(PARTS).map((k) => [k, []]));
-  const triCount = index ? index.length / 3 : pos.length / 9;
-  for (let t = 0; t < triCount; t++) {
-    const a = index ? index[t * 3] : t * 3, b = index ? index[t * 3 + 1] : t * 3 + 1, c = index ? index[t * 3 + 2] : t * 3 + 2;
-    const cx = (pos[a * 3] + pos[b * 3] + pos[c * 3]) / 3;
-    const cy = (pos[a * 3 + 1] + pos[b * 3 + 1] + pos[c * 3 + 1]) / 3;
-    const bucket = buckets[classify(cx, cy)];
-    for (const v of [a, b, c]) bucket.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]);
-  }
-  const out = {};
-  for (const [key, verts] of Object.entries(buckets)) {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
-    geo.computeVertexNormals();
-    geo.computeBoundingBox();
-    const spec = PARTS[key];
-    const mat = new THREE.MeshStandardMaterial({ color: spec.color, roughness: spec.rough, metalness: spec.metal });
-    const m = new THREE.Mesh(geo, mat);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    out[key] = m;
-  }
-  return out;
-}
-
-// ---- scene --------------------------------------------------------------------------------------------
-
-// Bays A1..B3 on the CAD rack: top tray is row A, bottom tray is row B, left to right.
-const RACK = { x0: 0.64, x1: 1.07, z0: -0.13, z1: 0.12, rows: { A: { floor: -0.02, top: 0.04 }, B: { floor: -0.22, top: -0.16 } } };
-function bayBox(id) {
-  const row = RACK.rows[id[0]];
-  const col = Number(id[1]) - 1;
-  const w = (RACK.x1 - RACK.x0) / 3;
-  return { x0: RACK.x0 + col * w, x1: RACK.x0 + (col + 1) * w, z0: RACK.z0, z1: RACK.z1, floor: row.floor, top: row.top };
-}
-const BAYS = ["A1", "A2", "A3", "B1", "B2", "B3"];
-
-// Camera shots: where to look, how much of the scene must fit (metres), and from which direction.
-// The distance is solved from the stage aspect, so the same shot works on a wide card and on a phone.
-const DIR = new THREE.Vector3(0.26, 0.34, 0.9).normalize();
-const POSES = {
-  overview: { look: [0.1, -0.02, 0], w: 2.4, h: 1.05 },
-  cart: { look: [-0.16, 0.04, 0], w: 1.55, h: 1.0 },
-  rack: { look: [0.62, -0.04, 0], w: 1.45, h: 0.84 },
-};
-function poseFor(status) {
-  if (status === "LOADED") return "cart";
-  if (status === "AT_BAY" || status === "PLACED" || status === "PARTIAL" || status === "VERIFIED") return "rack";
-  return "overview";
-}
-
-const kindFresh = (bay) => Boolean(bay?.trusted && bay.lastQty > 0);
-
-export function createTwin(host) {
-  const canvas = host.querySelector("canvas");
-  const hud = host.querySelector(".twin3d-hud");
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.setClearColor(0x000000, 0);
-
-  const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.32;
-
-  const camera = new THREE.PerspectiveCamera(34, 1, 0.05, 30);
-  const controls = new OrbitControls(camera, canvas);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.08;
-  controls.enablePan = false;
-  controls.minDistance = 0.8;
-  controls.maxDistance = 4.2;
-  controls.minPolarAngle = 0.35;
-  controls.maxPolarAngle = 1.46;
-  controls.minAzimuthAngle = -0.85;
-  controls.maxAzimuthAngle = 1.2;
-
-  // Lights: soft sky, one key with soft shadow, a lavender rim from behind (matches --accent).
-  scene.add(new THREE.HemisphereLight(0xb7c1ff, 0x151b24, 0.55));
-  const key = new THREE.DirectionalLight(0xfff3e6, 2.2);
-  key.position.set(-1.3, 2.2, 1.7);
-  key.castShadow = true;
-  key.shadow.mapSize.set(1536, 1536);
-  key.shadow.camera.left = -1.6; key.shadow.camera.right = 1.6;
-  key.shadow.camera.top = 1.0; key.shadow.camera.bottom = -1.0;
-  key.shadow.camera.near = 0.5; key.shadow.camera.far = 6;
-  key.shadow.radius = 5;
-  key.shadow.bias = -0.0004;
-  scene.add(key);
-  const rim = new THREE.DirectionalLight(0xc9bcff, 1.6);
-  rim.position.set(1.8, 1.1, -1.6);
-  scene.add(rim);
-  const fill = new THREE.DirectionalLight(0x9db0ff, 0.45);
-  fill.position.set(1.6, 0.4, 1.6);
-  scene.add(fill);
-
-  // Floor: a soft lavender pool of light that fades to the card, plus his wire cage.
-  const floorY = -0.3;
-  const poolCanvas = document.createElement("canvas");
-  poolCanvas.width = poolCanvas.height = 256;
-  const pctx = poolCanvas.getContext("2d");
-  const grad = pctx.createRadialGradient(128, 128, 0, 128, 128, 128);
-  grad.addColorStop(0, "rgba(201,188,255,0.30)");
-  grad.addColorStop(0.55, "rgba(201,188,255,0.07)");
-  grad.addColorStop(1, "rgba(201,188,255,0)");
-  pctx.fillStyle = grad;
-  pctx.fillRect(0, 0, 256, 256);
-  const pool = new THREE.Mesh(
-    new THREE.PlaneGeometry(4.6, 3.0),
-    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(poolCanvas), transparent: true, depthWrite: false }),
+function idPlate(parent, id, w, h, x, y, z) {
+  return print(
+    parent,
+    w,
+    h,
+    x,
+    y,
+    z,
+    texture(160, 64, (c) => {
+      c.fillStyle = "#28343b";
+      c.fillRect(0, 0, 160, 64);
+      c.fillStyle = "#e3e8e8";
+      c.font = "bold 48px monospace";
+      c.textAlign = "center";
+      c.fillText(id, 80, 49);
+    }),
   );
-  pool.rotation.x = -Math.PI / 2;
-  pool.position.set(0.05, floorY - 0.002, 0);
-  scene.add(pool);
-  const shadowFloor = new THREE.Mesh(new THREE.PlaneGeometry(6, 4), new THREE.ShadowMaterial({ opacity: 0.38 }));
-  shadowFloor.rotation.x = -Math.PI / 2;
-  shadowFloor.position.set(0.05, floorY, 0);
-  shadowFloor.receiveShadow = true;
-  scene.add(shadowFloor);
+}
 
-  const cageGeo = new THREE.BufferGeometry();
-  cageGeo.setAttribute("position", new THREE.BufferAttribute(cage(1.0, 1.0, 36, 5), 3));
-  const cageLines = new THREE.LineSegments(cageGeo, new THREE.LineBasicMaterial({ color: 0xc9bcff, transparent: true, opacity: 0.08, depthWrite: false }));
-  cageLines.scale.set(2.2, 1.5, 1.35);
-  cageLines.position.set(0.1, 0.12, 0);
-  scene.add(cageLines);
+const paper = texture(256, 320, (c) => {
+  c.fillStyle = "#c8a173";
+  c.fillRect(0, 0, 256, 320);
+  c.fillStyle = "#94744d";
+  c.fillRect(0, 8, 256, 3);
+  c.fillStyle = "#efebd9";
+  c.fillRect(22, 108, 212, 142);
+  c.fillStyle = "#324347";
+  c.font = "bold 35px sans-serif";
+  c.fillText("CEREAL", 34, 154);
+  c.font = "18px monospace";
+  c.fillText("DRY GOODS", 35, 182);
+  for (let i = 0; i < 36; i++) c.fillRect(36 + 4 * i, 202, i % 3 === 0 ? 3 : 1, 29);
+});
+const shadow = texture(128, 128, (c) => {
+  const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, "rgba(7,14,18,.62)");
+  g.addColorStop(0.55, "rgba(7,14,18,.36)");
+  g.addColorStop(1, "rgba(7,14,18,0)");
+  c.fillStyle = g;
+  c.fillRect(0, 0, 128, 128);
+});
+const shade = new T.MeshBasicMaterial({ map: shadow, transparent: true, depthWrite: false });
 
-  const dustPts = cloud(dust(260).map((v, i) => (i % 3 === 0 ? v * 0.5 : i % 3 === 1 ? v * 0.32 + 0.05 : v * 0.5 - 0.6)), undefined, { size: 1.0, opacity: 0.5 });
-  scene.add(dustPts);
+function contact(parent, w, d, x, y, z) {
+  const patch = mesh(parent, new T.PlaneGeometry(w, d), shade, x, y, z);
+  patch.rotation.x = -Math.PI / 2;
+  patch.castShadow = patch.receiveShadow = false;
+  return patch;
+}
 
-  const world = new THREE.Group();
-  scene.add(world);
+function makeCase(parent, grounded = true) {
+  const group = new T.Group();
+  parent.add(group);
+  if (grounded) contact(group, 0.237, 0.119, 0, 0.0006, 0);
+  rounded(group, carton, 0.18, 0.247, 0.07, 0, 0.1235, 0, 0.003);
+  print(group, 0.178, 0.245, 0, 0.1235, 0.0352, paper);
+  const seam = mesh(group, box, finish(0x98754e, 0.96), 0, 0.2472, 0);
+  seam.scale.set(0.176, 0.0004, 0.006);
+  group.visible = false;
+  return group;
+}
 
-  // Slot geometry is filled in when the CAD mesh is parsed.
-  const slots = {
-    S1: { part: "tote1", present: 0, lift: 0, grams: 0, shown: 0, center: new THREE.Vector3(), led: null, ghost: null, readout: null },
-    S2: { part: "tote2", present: 0, lift: 0, grams: 0, shown: 0, center: new THREE.Vector3(), led: null, ghost: null, readout: null },
-  };
-  const bays = {};
-  let ready = false;
-  let failed = null;
-
-  const readout = (slot) => {
-    const el = document.createElement("div");
-    el.className = "twin3d-read";
-    el.innerHTML = `<span class="led"></span><span class="who">${slot}</span><span class="g">0.0 g</span>`;
-    hud.append(el);
-    return el;
-  };
-  slots.S1.readout = readout("S1");
-  slots.S2.readout = readout("S2");
-
-  const flight = { t: 1, active: false, cloud: null, from: new THREE.Vector3(), to: new THREE.Vector3(), color: COLOR.lavender };
-  let status = "OPEN";
-  let message = "";
-  let poseName = "overview";
-  let lastInteract = -99;
-  controls.addEventListener("start", () => { lastInteract = performance.now(); });
-
-  async function build() {
-    const [gltf, ridPts, toteBin, boxBin] = await Promise.all([
-      new GLTFLoader().loadAsync(`${CAD}/concept_rig.glb`),
-      rig(5200, `${CAD}/concept_rig_points.bin`),
-      loadBin("morph_tote.bin"),
-      loadBin("morph_cereal_box.bin"),
-    ]);
-    const parts = splitRig(gltf);
-    for (const m of Object.values(parts)) world.add(m);
-    slots.S1.mesh = parts.tote1;
-    slots.S2.mesh = parts.tote2;
-
-    // shimmering surface points straight from concept_rig_points.bin
-    const surface = cloud(ridPts.map((v) => v * RIG_SCALE), undefined, { size: 0.7, opacity: 0.28 });
-    world.add(surface);
-
-    // tote ghosts (morph_tote.bin) where a tote is not on its slot
-    for (const key of ["S1", "S2"]) {
-      const slot = slots[key];
-      const bb = slot.mesh.geometry.boundingBox;
-      slot.center.set((bb.min.x + bb.max.x) / 2, (bb.min.y + bb.max.y) / 2, (bb.min.z + bb.max.z) / 2);
-      slot.size = bb.getSize(new THREE.Vector3());
-      const s = slot.size.x / (0.741 * 2);
-      const ghost = cloud(resample(toteBin, 8000, s), undefined, { color: COLOR.lavender, size: 0.95, opacity: 0.6 });
-      ghost.position.copy(slot.center);
-      world.add(ghost);
-      slot.ghost = ghost;
-      const frame = new THREE.LineSegments(
-        new THREE.EdgesGeometry(new THREE.BoxGeometry(slot.size.x, slot.size.y, slot.size.z)),
-        new THREE.LineBasicMaterial({ color: COLOR.lavender, transparent: true, opacity: 0.0, depthWrite: false }),
-      );
-      frame.position.copy(slot.center);
-      world.add(frame);
-      slot.frame = frame;
-      const led = new THREE.Mesh(
-        new THREE.SphereGeometry(0.014, 16, 12),
-        new THREE.MeshStandardMaterial({ color: "#1a2a22", emissive: new THREE.Color("#39e07a"), emissiveIntensity: 0 }),
-      );
-      led.position.set(slot.center.x, 0.066, bb.max.z + 0.045);
-      world.add(led);
-      slot.led = led;
+function makeCart(world, frame, hud) {
+  const { bar } = frame;
+  rounded(world, porcelain, 1.27, 0.04, 0.59, -0.45, deckY - 0.02, 0, 0.012);
+  for (const x of [-1.035, 0.135])
+    for (const z of [-0.236, 0.236]) {
+      bar(graphite, 0.034, 0.278, 0.034, x, 0.205, z);
+      bar(alloy, 0.022, 0.042, 0.022, x, 0.066, z);
+      const wheel = mesh(world, new T.CylinderGeometry(0.033, 0.033, 0.026, 16), rubber, x, 0.033, z);
+      wheel.rotation.z = Math.PI / 2;
     }
+  for (const z of [-0.236, 0.236]) {
+    bar(graphite, 1.206, 0.041, 0.034, -0.45, 0.334, z);
+    bar(graphite, 1.206, 0.025, 0.025, -0.45, 0.105, z);
+  }
+  for (const x of [-1.035, 0.135]) bar(graphite, 0.026, 0.025, 0.474, x, 0.105, 0);
+  rounded(world, rubber, 0.31, 0.096, 0.22, -0.63, 0.299, 0.015, 0.009);
+  for (let i = 0; i < 9; i++) bar(alloy, 0.004, 0.038, 0.002, -0.73 + i * 0.015, 0.3, 0.126);
+  // Millimetre ticks on the cart fascia at ten-millimetre intervals.
+  for (let i = 0; i <= 100; i++)
+    bar(graphite, 0.0013, i % 10 === 0 ? 0.014 : 0.006, 0.001, -0.99 + i * 0.01, 0.377, 0.2955);
+  rounded(world, graphite, 0.184, 0.012, 0.135, -0.957, 0.396, -0.035, 0.005);
+  bar(alloy, 0.024, 0.115, 0.026, -0.957, 0.457, -0.057);
+  const screen = rounded(world, rubber, 0.225, 0.143, 0.016, -0.957, 0.552, -0.04, 0.007);
+  screen.rotation.x = -0.13;
+  const glass = print(
+    screen,
+    0.207,
+    0.123,
+    0,
+    0,
+    0.0085,
+    texture(320, 192, (c) => {
+      c.fillStyle = "#202e35";
+      c.fillRect(0, 0, 320, 192);
+      c.fillStyle = "#d2dadd";
+      c.font = "bold 29px sans-serif";
+      c.fillText("WEIGH STATION", 18, 48);
+      for (let i = 0; i < 2; i++) {
+        c.fillStyle = "#50636d";
+        c.fillRect(17, 72 + i * 51, 286, 34);
+        c.fillStyle = "#e8eeec";
+        c.font = "24px monospace";
+        c.fillText("S" + (i + 1), 28, 98 + i * 51);
+      }
+    }),
+  );
+  glass.material.roughness = 0.18;
 
-    // bays on the CAD rack
-    for (const id of BAYS) {
-      const b = bayBox(id);
-      const outline = new THREE.LineSegments(
-        new THREE.EdgesGeometry(new THREE.BoxGeometry(b.x1 - b.x0 - 0.008, b.top - b.floor + 0.05, b.z1 - b.z0 - 0.008)),
-        new THREE.LineBasicMaterial({ color: COLOR.slate, transparent: true, opacity: 0.35, depthWrite: false }),
+  const slots = {};
+  for (const [id, x] of Object.entries(slotX)) {
+    rounded(world, rubber, 0.426, 0.01, 0.337, x, deckY + 0.005, 0, 0.004);
+    rounded(world, alloy, 0.412, 0.013, 0.323, x, deckY + 0.0165, 0, 0.005);
+    idPlate(world, id, 0.071, 0.028, x, 0.369, 0.296);
+    const lamp = mesh(world, new T.SphereGeometry(0.009, 12, 8), finish(0x40524a), x + 0.056, 0.369, 0.296);
+    const tote = new T.Group();
+    world.add(tote);
+    tote.position.set(x, platformY, 0);
+    const mould = batch(tote);
+    mould.bar(plastic, 0.39, 0.01, 0.29, 0, 0.005, 0);
+    for (const z of [-0.145, 0.145]) {
+      mould.bar(plastic, 0.4, 0.113, 0.012, 0, 0.066, z);
+      for (const end of [-1, 1]) mould.bar(plastic, 0.141, 0.029, 0.012, end * 0.1295, 0.137, z);
+      mould.bar(trim, 0.406, 0.015, 0.019, 0, 0.159, z);
+      for (const rib of [-0.169, -0.147, 0.147, 0.169]) mould.bar(trim, 0.004, 0.096, 0.014, rib, 0.072, z);
+    }
+    for (const side of [-1, 1]) {
+      mould.bar(plastic, 0.012, 0.155, 0.282, side * 0.194, 0.081, 0);
+      mould.bar(trim, 0.019, 0.015, 0.302, side * 0.195, 0.159, 0);
+    }
+    mould.finish();
+    tote.visible = false;
+    const label = print(tote, 0.061, 0.061, -0.071, 0.074, 0.152, new T.Texture());
+    const finishes = [];
+    tote.traverse((part) => {
+      if (part.isMesh) {
+        part.material = part.material.clone();
+        finishes.push(part.material);
+      }
+    });
+    const padShadow = contact(world, 0.46, 0.36, x, platformY + 0.0005, 0);
+    const load = makeCase(tote);
+    load.position.set(0.034, 0.01, -0.019);
+    const read = document.createElement("div");
+    read.className = "twin3d-read";
+    read.innerHTML = "<b>" + id + '</b><strong class="g"></strong><span class="twin3d-led"></span>';
+    hud.append(read);
+    slots[id] = { tote, load, lamp, label, read, finishes, padShadow, on: false, transition: 1 };
+  }
+  return slots;
+}
+
+function makeRack(world, frame, hud) {
+  const { left, pitch, depth, upper, lower } = rack;
+  const width = 3 * pitch,
+    mid = left + width / 2;
+  for (const edge of [left, left + width])
+    for (const z of [-depth / 2, depth / 2]) {
+      frame.bar(graphite, 0.022, 0.75, 0.022, edge, 0.375, z);
+      frame.bar(rubber, 0.034, 0.011, 0.034, edge, 0.0055, z);
+    }
+  frame.bar(backPanel, width, 0.68, 0.015, mid, 0.402, -depth / 2);
+  frame.bar(graphite, width, 0.022, 0.032, mid, 0.738, -depth / 2);
+  for (const x of [left, left + width]) frame.bar(graphite, 0.022, 0.021, depth, x, 0.738, 0);
+  for (let i = 1; i < 3; i++) {
+    const x = left + pitch * i;
+    frame.bar(alloy, 0.014, 0.65, 0.045, x, 0.399, -depth / 2 + 0.026);
+    for (const y of [upper, lower]) frame.bar(shelf, 0.012, 0.052, depth, x, y + 0.026, 0);
+  }
+  for (let i = 0; i < 3; i++) {
+    for (const offset of [-0.095, 0.095])
+      for (let j = 0; j < 12; j++)
+        frame.bar(
+          graphite,
+          0.007,
+          0.017,
+          0.002,
+          left + pitch * (i + 0.5) + offset,
+          0.14 + j * 0.048,
+          -depth / 2 + 0.009,
+        );
+  }
+  const bays = {};
+  for (const [row, y] of [
+    ["A", upper],
+    ["B", lower],
+  ]) {
+    frame.bar(shelf, width, 0.015, depth, mid, y - 0.0075, 0);
+    for (let i = 0; i < 3; i++) {
+      const id = row + (i + 1),
+        x = left + pitch * (i + 0.5);
+      const strip = rounded(
+        world,
+        finish(lipColors.unknown),
+        pitch - 0.012,
+        0.043,
+        0.015,
+        x,
+        y - 0.009,
+        depth / 2,
+        0.003,
       );
-      const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
-      outline.position.set(cx, (b.top + b.floor) / 2 + 0.02, cz);
-      world.add(outline);
-      const glow = new THREE.Mesh(
-        new THREE.PlaneGeometry(b.x1 - b.x0 - 0.01, b.z1 - b.z0 - 0.01),
-        new THREE.MeshBasicMaterial({ color: COLOR.slate, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }),
-      );
-      glow.rotation.x = -Math.PI / 2;
-      glow.position.set(cx, b.floor + 0.012, cz);
-      world.add(glow);
+      idPlate(world, id, 0.081, 0.034, x, y - 0.009, depth / 2 + 0.008);
+      const item = makeCase(world);
+      item.position.set(x + 0.022, y, 0.078);
+      const rear = makeCase(world);
+      rear.position.set(x - 0.032, y, -0.064);
       const label = document.createElement("div");
       label.className = "twin3d-bay";
-      label.innerHTML = `<b>${id}</b><span></span>`;
+      label.dataset.id = id;
+      label.innerHTML = "<b>" + id + "</b><span></span>";
       hud.append(label);
-      const anchor = new THREE.Vector3(cx, id[0] === "A" ? b.top + 0.045 : b.floor - 0.035, b.z1 + 0.02);
-      const sw = (b.x1 - b.x0) * 0.8;
-      const s = sw / (0.549 * 2);
-      const box = cloud(resample(boxBin, 1700, s, "flat"), undefined, { color: COLOR.amber, size: 0.85, opacity: 0 });
-      box.position.set(cx, b.floor + 0.045, cz);
-      world.add(box);
-      bays[id] = { outline, glow, label, anchor, below: id[0] === "B", box, cx, cz, floor: b.floor, target: { op: 0 }, color: COLOR.slate.clone() };
+      bays[id] = { strip, item, rear, label, occupied: false };
     }
-
-    // the case in flight: tote target -> cereal case target, along an arc from S1 to B3
-    const toteN = resample(toteBin, 1700, slots.S1.size.x / (0.741 * 2));
-    const caseN = resample(boxBin, 1700, (bayBox("B3").x1 - bayBox("B3").x0) * 0.8 / (0.549 * 2), "flat");
-    flight.cloud = cloud(toteN, caseN, { color: COLOR.lavender, size: 1.9, opacity: 0 });
-    world.add(flight.cloud);
-
-    setPose("overview", true);
-    ready = true;
-    applyState(lastState);
-    resize();
   }
+  return bays;
+}
 
-  // ---- engine state -> targets -------------------------------------------------------------------------
+function illuminate(scene, renderer) {
+  const room = new RoomEnvironment(),
+    gen = new T.PMREMGenerator(renderer);
+  const env = gen.fromScene(room, 0.04);
+  scene.environment = env.texture;
+  room.dispose();
+  gen.dispose();
+  return env;
+}
+function studio(scene) {
+  scene.environmentIntensity = 0.85;
+  scene.background = new T.Color(0x606c72);
+  scene.fog = new T.FogExp2(0x606c72, 0.22);
+  const key = new T.DirectionalLight(0xfff4e6, 1.0);
+  key.position.set(-1.7, 3.6, 2.3);
+  key.castShadow = true;
+  Object.assign(key.shadow.camera, { left: -1.55, right: 1.55, top: 1.22, bottom: -1.22, near: 0.1, far: 7 });
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.normalBias = 0.0009;
+  scene.add(key);
+  const floor = mesh(scene, new T.PlaneGeometry(100, 100), finish(0x495860, 0.94), 0, -0.001, 0);
+  floor.rotation.x = -Math.PI / 2;
+  floor.castShadow = false;
+  const tile = texture(256, 256, (c) => {
+    c.fillStyle = "#bcc1c3";
+    c.fillRect(0, 0, 256, 256);
+    c.fillStyle = "#a6afb4";
+    c.fillRect(0, 0, 2, 256);
+    c.fillRect(0, 0, 256, 2);
+  });
+  tile.wrapS = tile.wrapT = T.RepeatWrapping;
+  tile.repeat.set(125, 125);
+  floor.material.map = tile;
+  const ruler = print(
+    scene,
+    0.55,
+    0.07,
+    -0.43,
+    0.001,
+    0.41,
+    texture(512, 64, (c) => {
+      c.fillStyle = "#a9b3b8";
+      c.fillRect(6, 8, 500, 2);
+      for (let i = 0; i <= 10; i++) c.fillRect(6 + i * 50, 8, 2, i % 5 === 0 ? 18 : 9);
+      c.font = "bold 24px monospace";
+      c.fillText("500 mm", 213, 48);
+    }),
+  );
+  ruler.rotation.x = -Math.PI / 2;
+  ruler.material.transparent = true;
+  ruler.material.depthWrite = false;
+  for (const [x, w, d] of [
+    [-0.45, 1.73, 0.89],
+    [0.67, 1.23, 0.79],
+  ]) {
+    contact(scene, w, d, x, 0.0002, 0);
+  }
+  return key;
+}
 
-  let lastState = null;
-  function applyState(state) {
-    if (!state) return;
-    lastState = state;
-    if (!ready) return;
-    const prev = status;
-    status = state.restockTask.status;
-    message = state.message || "";
-    for (const key of ["S1", "S2"]) {
-      const cell = state.cradle[key];
-      const slot = slots[key];
-      const on = Boolean(cell.occupancy);
-      slot.grams = Number(cell.grams) || 0;
-      slot.led.material.emissiveIntensity = cell.led ? 3.2 : 0;
-      if (on && !slot.on) { slot.lift = 0.45; slot.dropping = true; }
-      if (!on && slot.on) { slot.rising = true; }
-      slot.on = on;
+export function createTwin(host) {
+  const canvas = host.querySelector("canvas"),
+    hud = host.querySelector(".twin3d-hud");
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  let shadowDirty = true;
+  const scene = new T.Scene(),
+    key = studio(scene);
+  let env = illuminate(scene, renderer);
+  const world = new T.Group();
+  scene.add(world);
+  const frame = batch(world);
+  const slots = makeCart(world, frame, hud),
+    bays = makeRack(world, frame, hud);
+  frame.finish();
+  const qr = {};
+  const invalidate = () => {
+    dirty = true;
+  };
+  for (const id of ["T01", "T02"]) {
+    qr[id] = new T.TextureLoader().load("/cad/web/tote-" + id + ".png", invalidate);
+    qr[id].colorSpace = T.SRGBColorSpace;
+  }
+  const camera = new T.PerspectiveCamera(32, 1, 0.03, 40);
+  const controls = new OrbitControls(camera, canvas);
+  controls.enablePan = false;
+  controls.enableZoom = false;
+  controls.enableDamping = true;
+  controls.minPolarAngle = 0.48;
+  controls.maxPolarAngle = 1.33;
+  controls.minAzimuthAngle = -0.64;
+  controls.maxAzimuthAngle = 0.72;
+  controls.minDistance = 0.96;
+  controls.maxDistance = 6;
+  controls.touches.ONE = null;
+  controls.touches.TWO = T.TOUCH.DOLLY_ROTATE;
+  canvas.style.touchAction = "pan-y";
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const metrics = { triangles: 0, drawCalls: 0, cpuMs: 0, intervalMs: 0, frames: 0, shadowMap: 1024 };
+  const flight = { active: false, t: 1, item: makeCase(world, false), from: vector(), to: vector(), bay: null };
+  const goal = vector(),
+    eye = vector(),
+    direction = vector();
+  let dirty = true,
+    visible = false,
+    lost = false,
+    raf = 0,
+    last = 0,
+    hold = 0,
+    dragging = false;
+  let status = "",
+    source = null,
+    target = "B3",
+    first = true,
+    slow = 0,
+    fast = 0,
+    tier = 0;
+  controls.addEventListener("change", invalidate);
+  controls.addEventListener("start", () => {
+    dragging = true;
+  });
+  controls.addEventListener("end", () => {
+    dragging = false;
+    hold = performance.now() + 6000;
+  });
+  function pose(snap = false) {
+    const narrow = canvas.clientWidth < 520;
+    let center = narrow ? 0.39 : 0,
+      span = narrow ? 1.85 : 2.9,
+      y = 0.37;
+    if (status === "LOADED") {
+      center = -0.48;
+      span = narrow ? 1.2 : 1.7;
+      y = 0.4;
     }
-    for (const id of BAYS) {
-      const bay = state.bays.find((b) => b.bayId === id);
-      const entry = bays[id];
-      let color = COLOR.slate, line = 0.3, glow = 0, boxOp = 0, boxColor = COLOR.amber;
-      if (bay?.stale) { color = COLOR.amber; line = 0.9; glow = 0.12; boxOp = bay.lastQty > 0 ? 0.42 : 0; }
-      else if (bay?.trusted && bay.lastQty > 0) { color = COLOR.green; line = 0.95; glow = 0.16; boxOp = 1; boxColor = COLOR.green; }
-      else if (bay?.pendingTask) { color = COLOR.lavender; line = 0.95; glow = 0.12; }
-      if (id === "B3" && ["PLACED", "PARTIAL", "VERIFIED"].includes(status) && !(bay?.trusted && bay.lastQty > 0)) {
-        color = COLOR.lavender; boxOp = 0.7; boxColor = COLOR.lavender;
-      }
-      entry.color.copy(color);
-      entry.target = { line, glow, boxOp, boxColor };
-      let note = "", kind = "";
-      if (bay?.trusted && bay.lastQty > 0) { note = `fresh · ${bay.lastQty} seen`; kind = "fresh"; }
-      else if (bay?.stale) { note = "stale"; kind = "stale"; }
-      else if (id === "B3" && ["PLACED", "PARTIAL"].includes(status)) { note = "placed, unchecked"; kind = "pending"; }
-      else if (bay?.pendingTask) { note = "target"; kind = "pending"; }
-      entry.box.material.uniforms.uSize.value = kindFresh(bay) ? 1.3 : 0.85;
-      entry.label.className = `twin3d-bay ${kind}`;
-      entry.label.lastChild.textContent = note;
-    }
-    const landed = ["PLACED", "PARTIAL", "VERIFIED"].includes(status);
-    if (landed && !["PLACED", "PARTIAL", "VERIFIED"].includes(prev)) startFlight();
-    if (!landed) { flight.active = false; flight.t = 1; flight.cloud.material.uniforms.uOpacity.value = 0; }
-    setPose(poseFor(status));
-  }
-
-  function startFlight() {
-    if (reduceMotion()) return;
-    flight.active = true;
-    flight.t = 0;
-    flight.from.copy(slots.S1.center).setY(slots.S1.center.y + 0.12);
-    const b = bayBox("B3");
-    flight.to.set((b.x0 + b.x1) / 2, b.floor + 0.045, (b.z0 + b.z1) / 2);
-  }
-
-  const goal = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
-  function solvePose() {
-    const p = POSES[poseName];
-    const half = Math.tan((camera.fov * Math.PI) / 360);
-    const dist = Math.max(p.w * 1.18 / (2 * half * Math.max(0.4, camera.aspect)), p.h / (2 * half), 0.95);
-    goal.look.set(...p.look);
-    goal.pos.copy(goal.look).addScaledVector(DIR, dist);
-  }
-  function setPose(name, snap = false) {
-    poseName = name;
-    solvePose();
-    if (snap) { camera.position.copy(goal.pos); controls.target.copy(goal.look); }
-  }
-
-  // ---- frame loop -----------------------------------------------------------------------------------------
-
-  let running = false, raf = 0, last = performance.now(), clock = 0, slow = 0, dprCap = Math.min(devicePixelRatio || 1, innerWidth < 760 ? 1.5 : 2);
-  const tmp = new THREE.Vector3();
-
-  function frame(now) {
-    raf = 0;
-    if (!running) return;
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
-    clock += dt;
-    // adaptive quality: if frames stay slow, drop the pixel ratio once, then the shadow
-    slow = dt > 0.026 ? slow + 1 : Math.max(0, slow - 1);
-    if (slow > 40 && dprCap > 1) { dprCap = 1; resize(); slow = 0; }
-    else if (slow > 60 && renderer.shadowMap.enabled) { renderer.shadowMap.enabled = false; key.castShadow = false; slow = 0; }
-
-    if (!ready) { renderer.render(scene, camera); raf = requestAnimationFrame(frame); return; }
-    const k = reduceMotion() ? 1 : 1 - Math.exp(-dt * 2.2);
-    for (const key of ["S1", "S2"]) {
-      const slot = slots[key];
-      if (!slot.mesh) continue;
-      if (slot.on) { slot.lift = reduceMotion() ? 0 : Math.max(0, slot.lift - dt * 1.3); }
-      else if (slot.rising) { slot.lift = reduceMotion() ? 0.7 : slot.lift + dt * 0.9; if (slot.lift >= 0.7) slot.rising = false; }
-      const lift = slot.on ? ease(clamp(slot.lift / 0.45, 0, 1)) * 0.45 : slot.lift;
-      const visible = Boolean(slot.on || slot.rising);
-      slot.mesh.visible = visible;
-      slot.mesh.position.y = lift;
-      slot.curLift = visible ? lift : 0;
-      slot.mesh.material.opacity = slot.on ? 1 : clamp(1 - slot.lift / 0.7, 0, 1);
-      slot.mesh.material.transparent = !slot.on;
-      slot.ghost.material.uniforms.uOpacity.value += ((visible ? 0 : 0.6) - slot.ghost.material.uniforms.uOpacity.value) * k;
-      slot.frame.material.opacity = slot.ghost.material.uniforms.uOpacity.value * 0.45;
-      slot.shown += (slot.grams - slot.shown) * (reduceMotion() ? 1 : 1 - Math.exp(-dt * 3.2));
-      if (Math.abs(slot.shown - slot.grams) < 0.05) slot.shown = slot.grams;
-    }
-    for (const id of BAYS) {
-      const e = bays[id];
-      const t = e.target;
-      e.outline.material.color.lerp(e.color, k);
-      e.outline.material.opacity += (t.line - e.outline.material.opacity) * k;
-      e.glow.material.color.lerp(e.color, k);
-      const pulse = id === "B3" && status !== "VERIFIED" ? 0.6 + 0.4 * Math.sin(clock * 3) : 1;
-      e.glow.material.opacity += (t.glow * pulse - e.glow.material.opacity) * k;
-      const u = e.box.material.uniforms;
-      u.uOpacity.value += (t.boxOp - u.uOpacity.value) * k;
-      u.uColor.value.lerp(t.boxColor, k);
+    if (status === "AT_BAY" || placements.has(status)) {
+      center = 0.66;
+      span = narrow ? 1.22 : 1.52;
+      y = 0.38;
     }
     if (flight.active) {
-      flight.t = Math.min(1, flight.t + dt / 2.1);
-      const e = ease(flight.t);
-      flight.cloud.position.lerpVectors(flight.from, flight.to, e);
-      flight.cloud.position.y += Math.sin(Math.PI * e) * 0.22;
-      flight.cloud.material.uniforms.uMix.value = ease(clamp((flight.t - 0.15) / 0.7, 0, 1));
-      flight.cloud.material.uniforms.uOpacity.value = Math.sin(Math.PI * clamp(flight.t, 0, 1)) * 0.95;
-      if (flight.t >= 1) flight.active = false;
+      center = narrow ? flight.item.position.x : 0.15;
+      y = narrow ? flight.item.position.y + 0.05 : 0.43;
+      span = narrow ? 1.23 : 2.4;
     }
-
-    // camera follows the task unless the person is orbiting
-    if (performance.now() - lastInteract > 6000) {
-      camera.position.lerp(goal.pos, k * 0.6);
-      controls.target.lerp(goal.look, k * 0.6);
-    }
-    if (!reduceMotion()) world.rotation.y = Math.sin(clock * 0.25) * 0.012;
-    controls.update();
-
-    for (const p of [dustPts, ...world.children.filter((c) => c.isPoints)]) p.material.uniforms.uTime.value = clock;
-    renderer.render(scene, camera);
-    updateHud();
-    updateBayLabels();
-    raf = requestAnimationFrame(frame);
-  }
-
-  function updateHud() {
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    for (const key of ["S1", "S2"]) {
-      const slot = slots[key];
-      if (!slot.mesh) continue;
-      tmp.copy(slot.center).setY(slot.center.y + slot.size.y / 2 + 0.035 + (slot.curLift || 0)).applyMatrix4(world.matrixWorld).project(camera);
-      const el = slot.readout;
-      if (w < 520) {
-        // narrow stage: both readouts sit in a fixed stack so they never overlap
-        el.style.transform = `translate(8px, ${8 + (key === "S1" ? 0 : el.offsetHeight + 6)}px)`;
-      } else {
-        const px = clamp((tmp.x * 0.5 + 0.5) * w, el.offsetWidth / 2 + 6, w - el.offsetWidth / 2 - 6);
-        const py = clamp((-tmp.y * 0.5 + 0.5) * h, el.offsetHeight + 6, h - 6);
-        el.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translate(-50%, -100%)`;
-      }
-      el.querySelector(".g").textContent = `${slot.shown.toFixed(1)} g`;
-      el.classList.toggle("on", Boolean(lastState?.cradle[key].led));
-      el.classList.toggle("has", slot.grams > 0);
-    }
-  }
-
-  const tmp2 = new THREE.Vector3();
-  function updateBayLabels() {
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    for (const id of BAYS) {
-      const e = bays[id];
-      if (!e) continue;
-      tmp2.copy(e.anchor).applyMatrix4(world.matrixWorld).project(camera);
-      e.label.style.transform = `translate(${((tmp2.x * 0.5 + 0.5) * w).toFixed(1)}px, ${((-tmp2.y * 0.5 + 0.5) * h).toFixed(1)}px) translate(-50%, ${e.below ? "0" : "-100%"})`;
+    goal.set(center, y, 0);
+    direction.set(narrow ? 0.35 : 0.28, narrow ? 0.48 : 0.46, 1).normalize();
+    const half = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
+    const distance = Math.max(span / camera.aspect, status === "LOADED" ? 1.04 : 1.24) / (2 * half);
+    eye.copy(goal).addScaledVector(direction, distance);
+    if (snap) {
+      controls.target.copy(goal);
+      camera.position.copy(eye);
+      controls.update();
+      dirty = true;
     }
   }
 
   function resize() {
-    const w = canvas.clientWidth || host.clientWidth || 640;
-    const h = canvas.clientHeight || 420;
-    renderer.setPixelRatio(dprCap);
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    if (!w || !h) return;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, w < 760 ? 1.5 : 2, tier ? 1 : 2));
     renderer.setSize(w, h, false);
-    camera.aspect = w / Math.max(1, h);
-        camera.updateProjectionMatrix();
-    solvePose();
-    const px = dprCap * (h / 2) / Math.tan((camera.fov * Math.PI) / 360) / 600;
-    for (const o of [dustPts, ...world.children]) if (o.isPoints) o.material.uniforms.uPx.value = px;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    pose(true);
+    shadowDirty = dirty = true;
+  }
+  function update(state) {
+    const task = state.restockTask,
+      prev = status;
+    status = task.status;
+    target = task.targetBay;
+    for (const [id, slot] of Object.entries(slots)) {
+      const cell = state.cradle[id],
+        on = Boolean(cell.occupancy);
+      if (on && cell.occupancy === task.toteId) source = id;
+      if (on !== slot.on) {
+        slot.transition = motion.matches ? 1 : 0;
+        slot.on = on;
+      }
+      slot.label.visible = Boolean(qr[cell.occupancy]) || (!on && slot.tote.visible);
+      if (on && qr[cell.occupancy]) slot.label.material.map = qr[cell.occupancy];
+      slot.load.visible = on && cell.occupancy === task.toteId && ["LOADED", "AT_BAY"].includes(status);
+      const grams = cell.grams + " g",
+        led = cell.led ? "LED on" : "LED off";
+      if (slot.read.children[1].textContent !== grams) slot.read.children[1].textContent = grams;
+      if (slot.read.lastChild.textContent !== led) slot.read.lastChild.textContent = led;
+      slot.read.classList.toggle("on", Boolean(cell.led));
+      slot.lamp.material.emissive.setHex(cell.led ? 0x5ccd8f : 0);
+    }
+    if (!placements.has(status) || status === "VERIFIED") {
+      flight.active = false;
+      flight.item.visible = false;
+    }
+    if (prev === "AT_BAY" && status === "PLACED" && source && bays[target] && !motion.matches) {
+      flight.active = flight.item.visible = true;
+      flight.t = 0;
+      flight.bay = target;
+      flight.from.set(slotX[source] + 0.034, platformY + 0.01, -0.019);
+      flight.to.copy(bays[target].item.position);
+      flight.item.position.copy(flight.from);
+    }
+    if (status === "OPEN") source = null;
+    for (const bay of state.bays) {
+      const entry = bays[bay.bayId];
+      if (!entry) continue;
+      const placed = bay.bayId === target && status === "PLACED";
+      const kind = placed
+        ? "pending"
+        : bay.stale
+          ? "stale"
+          : bay.trusted
+            ? "fresh"
+            : bay.pendingTask
+              ? "pending"
+              : "unknown";
+      const qty = bay.lastQty === 0 ? "empty" : bay.lastQty > 0 ? String(bay.lastQty) + " seen" : "";
+      const note =
+        kind === "unknown" ? "No sighting" : kind.toUpperCase() + (placed ? "" : qty ? " · " + qty : "");
+      entry.label.dataset.kind = kind;
+      if (entry.label.lastChild.textContent !== note) entry.label.lastChild.textContent = note;
+      entry.strip.material.color.setHex(lipColors[kind]);
+      entry.occupied = placed || bay.lastQty > 0;
+      entry.rear.visible = bay.lastQty > 1;
+      entry.item.visible = entry.occupied && !(flight.active && flight.bay === bay.bayId);
+    }
+    pose(first || motion.matches);
+    first = false;
+    shadowDirty = dirty = true;
   }
 
-  const observer = new ResizeObserver(() => resize());
-  observer.observe(host);
-
-  function start() {
-    if (running || failed) return;
-    running = true;
-    last = performance.now();
-    raf = requestAnimationFrame(frame);
+  function animate(dt) {
+    for (const slot of Object.values(slots)) {
+      if (slot.transition < 1) {
+        slot.transition = motion.matches ? 1 : Math.min(1, slot.transition + dt / 0.42);
+        shadowDirty = true;
+      }
+      const t = slot.transition;
+      slot.tote.visible = slot.on || t < 1;
+      slot.tote.position.y = platformY + (slot.on ? (1 - t) ** 2 * 0.115 : t * 0.15);
+      slot.padShadow.visible = slot.on;
+      if (slot.tote.visible) {
+        const opacity = slot.on ? 1 : 1 - t * t;
+        for (const mat of slot.finishes) {
+          mat.transparent = opacity < 1;
+          mat.opacity = opacity;
+        }
+      }
+    }
+    if (!flight.active) return;
+    flight.t = motion.matches ? 1 : Math.min(1, flight.t + dt / 2.4);
+    const t = flight.t,
+      slide = T.MathUtils.smoothstep(t, 0.08, 0.78);
+    flight.item.position.lerpVectors(flight.from, flight.to, slide);
+    flight.item.position.z += 0.39 * Math.sin(Math.PI * T.MathUtils.smoothstep(t, 0, 1));
+    flight.item.position.y += 0.28 * Math.sin(Math.PI * T.MathUtils.smoothstep(t, 0, 0.86));
+    flight.item.rotation.z = -0.065 * Math.sin(2 * Math.PI * t);
+    if (t === 1) {
+      flight.active = flight.item.visible = false;
+      bays[flight.bay].item.visible = bays[flight.bay].occupied;
+    }
+    shadowDirty = true;
+    pose();
   }
-  function stop() {
-    running = false;
-    if (raf) cancelAnimationFrame(raf);
+
+  function render(now) {
     raf = 0;
+    const start = performance.now();
+    const interval = now - last;
+    const dt = Math.min(interval / 1000, 0.15);
+    last = now;
+    animate(interval / 1000);
+    let moving = false;
+    if (!dragging && now >= hold) {
+      moving = camera.position.distanceToSquared(eye) + controls.target.distanceToSquared(goal) > 1e-8;
+      if (moving) {
+        const k = motion.matches ? 1 : 1 - Math.exp(-dt * (flight.active ? 10 : 5));
+        camera.position.lerp(eye, k);
+        controls.target.lerp(goal, k);
+      }
+    }
+    controls.enableDamping = !motion.matches;
+    const orbited = controls.update();
+    if (dirty || shadowDirty || moving || orbited) {
+      renderer.shadowMap.needsUpdate = shadowDirty;
+      renderer.render(scene, camera);
+      metrics.triangles = renderer.info.render.triangles;
+      metrics.drawCalls = renderer.info.render.calls;
+      metrics.cpuMs = performance.now() - start;
+      metrics.intervalMs = interval;
+      metrics.frames++;
+      slow = dt > 0.03 ? slow + 1 : 0;
+      fast = dt < 0.021 ? fast + 1 : 0;
+      if ((slow >= 40 && tier < 2) || (fast >= 110 && tier > 0)) {
+        tier += slow >= 40 ? 1 : -1;
+        key.castShadow = tier < 2;
+        fast = slow = 0;
+        resize();
+      } else shadowDirty = dirty = false;
+    }
+    raf = requestAnimationFrame(safeRender);
   }
-  const io = new IntersectionObserver((entries) => {
-    for (const e of entries) e.isIntersecting && !document.hidden ? start() : stop();
-  }, { threshold: 0.05 });
-  io.observe(host);
-  document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));
-  canvas.addEventListener("webglcontextlost", (ev) => { ev.preventDefault(); stop(); host.classList.add("twin3d-failed"); });
-
-  const done = build().catch((err) => {
-    failed = err;
+  function safeRender(now) {
+    try {
+      render(now);
+    } catch (error) {
+      lost = true;
+      host.classList.add("twin3d-failed");
+      console.warn("Twin rendering stopped", error);
+    }
+  }
+  function run() {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    if (visible && !lost && !document.hidden) {
+      last = performance.now();
+      dirty = true;
+      raf = requestAnimationFrame(safeRender);
+    }
+  }
+  new ResizeObserver(resize).observe(canvas);
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    run();
+  }).observe(host);
+  document.addEventListener("visibilitychange", run);
+  canvas.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    lost = true;
+    run();
     host.classList.add("twin3d-failed");
-    console.warn("3D twin unavailable:", err.message);
   });
-
+  canvas.addEventListener("webglcontextrestored", () => {
+    env.dispose();
+    env = illuminate(scene, renderer);
+    host.classList.remove("twin3d-failed");
+    lost = false;
+    resize();
+    run();
+  });
+  motion.addEventListener("change", () => {
+    if (motion.matches) {
+      pose(true);
+      dirty = true;
+    }
+  });
+  resize();
   return {
-    ready: done,
-    update: applyState,
-    resetCamera() { lastInteract = -99; setPose(poseFor(status)); },
+    ready: Promise.resolve(),
+    update,
     resize,
-    get fps() { return slow; },
-    debug: { scene, camera, controls, slots, bays },
+    resetCamera() {
+      hold = 0;
+      pose(true);
+    },
+    debug: { scene, camera, controls, slots, bays, metrics, renderer, flight },
   };
 }

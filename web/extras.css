@@ -60,33 +60,38 @@ body.fx .versus .muted { margin: 0; font-size: 15px; }
 /* 3D twin */
 .twin3d { margin-bottom: 18px; }
 .twin3d-stage {
-  position: relative; border-radius: 2px; overflow: hidden; border: 1px solid var(--line);
-  height: clamp(380px, 58vh, 640px);
-  background: #0a0e13;
+  position: relative; overflow: hidden; border: 1px solid var(--line-2);
+  background: var(--bg); display: grid; grid-template-rows: auto minmax(0,1fr) auto;
+  height: clamp(350px, 54vh, 540px); margin-bottom: 12px;
 }
-.twin3d-stage canvas { width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; }
+.twin3d-stage canvas { grid-row: 2; grid-column: 1 / -1; width: 100%; height: 100%; min-height: 0; display: block; touch-action: pan-y; cursor: grab; }
 .twin3d-stage canvas:active { cursor: grabbing; }
-.twin3d-hud { position: absolute; inset: 0; pointer-events: none; }
-.twin3d-read {
-  position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 8px; white-space: nowrap;
-  background: rgba(10, 14, 19, .78); border: 1px solid var(--line); border-radius: 2px; padding: 5px 9px;
-  font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted);
+.twin3d-hud { display: contents; }
+.twin3d-stage { grid-template-columns: repeat(6,minmax(0,1fr)); }
+.twin3d-read { grid-row: 1; grid-column: span 3; display: flex; align-items: baseline; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.twin3d-read + .twin3d-read, .twin3d-bay + .twin3d-bay { border-left: 1px solid var(--line); }
+.twin3d-read b, .twin3d-bay b { font: 500 13px var(--font-mono); color: var(--ink); }
+.twin3d-read strong { font: 500 19px var(--font-display); font-variant-numeric: tabular-nums; color: var(--ink); }
+.twin3d-read .twin3d-led { font-size: 12px; color: var(--muted); margin-left: auto; }
+.twin3d-read.on .twin3d-led { color: var(--ok); }
+.twin3d-bay { grid-row: 3; padding: 6px 10px; border-top: 2px solid var(--line-2); display: grid; align-content: center; gap: 1px; }
+.twin3d-bay span { font-size: 12px; color: var(--muted); }
+.twin3d-bay[data-kind="fresh"] { border-top-color: var(--ok); }
+.twin3d-bay[data-kind="pending"] { border-top-color: var(--accent); }
+.twin3d-bay[data-kind="stale"] { border-top-color: var(--sim); }
+@media (max-width: 640px) {
+  .twin3d-stage { grid-template-rows: auto minmax(0,1fr) auto auto; height: 410px; }
+  .twin3d-bay { grid-column: span 2; grid-row: auto; padding: 5px 7px; }
+  .twin3d-read { gap: 5px; padding: 7px; }
 }
-.twin3d-read .who { font-weight: 600; color: var(--muted); }
-.twin3d-read .g { font-size: 14px; color: var(--ink); min-width: 62px; text-align: right; }
-.twin3d-read.has .g { color: #fff; }
-.twin3d-read .led { width: 8px; height: 8px; border-radius: 50%; background: var(--led-off); border: 1px solid #2d4a3b; }
-.twin3d-read.on .led { background: var(--led-on); border-color: #9ff; box-shadow: 0 0 8px var(--led-on); }
-.twin3d-bay { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 12px; line-height: 1.15; color: #c3ccd7; text-shadow: 0 1px 3px rgba(0,0,0,.9); white-space: nowrap; will-change: transform; }
-.twin3d-bay b { font-weight: 600; color: #dfe4ea; }
-.twin3d-bay span:empty { display: none; }
-.twin3d-bay.stale b, .twin3d-bay.stale span { color: var(--sim); }
-.twin3d-bay.fresh b, .twin3d-bay.fresh span { color: #7fe0a6; }
-.twin3d-bay.pending b, .twin3d-bay.pending span { color: var(--accent); }
 .twin3d-fallback { display: none; position: absolute; inset: 0; margin: 0; place-items: center; text-align: center; padding: 24px; color: var(--muted); }
 .twin3d-failed .twin3d-fallback { display: grid; }
 .twin3d-failed canvas, .twin3d-failed .twin3d-hud { display: none; }
 .twin3d-step { margin: 12px 0 8px; min-height: 2.9em; font-size: 14px; }
+.twin3d-checks { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 12px; font: 14px var(--font-text); color: var(--muted); }
+.twin3d-checks span::before { content: "○"; margin-right: 5px; }
+.twin3d-checks [data-result="Passed"] { color: var(--ok); }
+.twin3d-checks [data-result="Passed"]::before { content: "✓"; }
 .twin3d-controls { margin-bottom: 8px; }
 .twin3d-key { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 0 0; padding: 0; font-size: 13px; color: var(--muted); }
 .twin3d-key li { display: inline-flex; align-items: center; gap: 7px; }

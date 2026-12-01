@@ -1,0 +1,93 @@
+audited text elements: 1742 | smallest font px: 12 | lowest contrast: 6.85
+font families used: Archivo Variable | Atkinson Hyperlegible Next Variable | IBM Plex Mono
+390px landing: <span.tag.sim> "SIMULATED" -> size 12px, uppercase, tracking 0.05em
+390px landing: <h2.side-word.left.reveal.in> "Scan" -> uppercase
+390px landing: <h2.side-word.right.reveal.in> "Verify" -> uppercase
+390px landing: <h2.display> "The endcapmoved." -> uppercase
+390px landing: <h2.display.right.reveal> "The proofdidn't." -> uppercase
+390px landing: <h2.mega.reveal> "Built to be checked." -> uppercase
+390px landing: <span.tag.concept> "CAD concept" -> size 12px, uppercase, tracking 0.05em
+390px landing: <b> "SIMULATED" -> size 12px, tracking 0.05em
+390px landing: <span.tag> "no sighting" -> size 12px, uppercase, tracking 0.05em
+390px landing: <p> "Last seen: — · qty —" -> size 12.5px
+390px landing: <span.tag.stale> "STALE" -> size 12px, uppercase, tracking 0.05em
+390px landing: <span.tag.fresh> "FRESH" -> size 12px, uppercase, tracking 0.05em
+390px landing: <p.sim-caption> "Left slot S1, SIMULATED load cell" -> size 12px
+390px picker: <span.tag.sim> "SIMULATED" -> size 12px, uppercase, tracking 0.05em
+390px picker: <h2.side-word.left.reveal.in> "Scan" -> uppercase
+390px picker: <h2.side-word.right.reveal.in> "Verify" -> uppercase
+390px picker: <h2.display> "The endcapmoved." -> uppercase
+390px picker: <h2.display.right.reveal> "The proofdidn't." -> uppercase
+390px picker: <h2.mega.reveal> "Built to be checked." -> uppercase
+390px picker: <span.tag.concept> "CAD concept" -> size 12px, uppercase, tracking 0.05em
+390px picker: <b> "SIMULATED" -> size 12px, tracking 0.05em
+390px picker: <span.tag.ok> "current" -> size 12px, uppercase, tracking 0.05em
+390px picker: <span.tag.stale> "STALE" -> size 12px, uppercase, tracking 0.05em
+390px stocker: <span.tag.sim> "SIMULATED" -> size 12px, uppercase, tracking 0.05em
+390px stocker: <h2.side-word.left.reveal.in> "Scan" -> uppercase
+390px stocker: <h2.side-word.right.reveal.in> "Verify" -> uppercase
+390px stocker: <h2.display> "The endcapmoved." -> uppercase
+390px stocker: <h2.display.right.reveal> "The proofdidn't." -> uppercase
+390px stocker: <h2.mega.reveal> "Built to be checked." -> uppercase
+390px stocker: <span.tag.concept> "CAD concept" -> size 12px, uppercase, tracking 0.05em
+390px stocker: <b> "SIMULATED" -> size 12px, tracking 0.05em
+390px stocker: <span.now> "OPEN" -> size 12px
+390px stocker: <span> "CLAIMED" -> size 12px
+390px stocker: <p.sim-caption> "Left slot S1, SIMULATED load cell" -> size 12px
+390px twin: <span.tag.sim> "SIMULATED" -> size 12px, uppercase, tracking 0.05em
+390px twin: <h2.side-word.left.reveal.in> "Scan" -> uppercase
+390px twin: <h2.side-word.right.reveal.in> "Verify" -> uppercase
+390px twin: <h2.display> "The endcapmoved." -> uppercase
+390px twin: <h2.display.right.reveal> "The proofdidn't." -> uppercase
+390px twin: <h2.mega.reveal> "Built to be checked." -> uppercase
+390px twin: <span.tag.concept> "CAD concept" -> size 12px, uppercase, tracking 0.05em
+390px twin: <b> "SIMULATED" -> size 12px, tracking 0.05em
+390px twin: <span.tag> "no sighting" -> size 12px, uppercase, tracking 0.05em
+390px twin: <p> "Last seen: — · qty —" -> size 12.5px
+390px twin: <span.tag.stale> "STALE" -> size 12px, uppercase, tracking 0.05em
+390px twin: <span.tag.fresh> "FRESH" -> size 12px, uppercase, tracking 0.05em
+390px twin: <p.sim-caption> "Left slot S1, SIMULATED load cell" -> size 12px
+390px runner: <span.tag.sim> "SIMULATED" -> size 12px, uppercase, tracking 0.05em
+390px runner: <h2.side-word.left.reveal.in> "Scan" -> uppercase
+390px runner: <h2.side-word.right.reveal.in> "Verify" -> uppercase
+390px runner: <h2.display> "The endcapmoved." -> uppercase
+390px runner: <h2.display.right.reveal> "The proofdidn't." -> uppercase
+390px runner: <h2.mega.reveal> "Built to be checked." -> uppercase
+390px runner: <span.tag.concept> "CAD concept" -> size 12px, uppercase, tracking 0.05em
+390px runner: <b> "SIMULATED" -> size 12px, tracking 0.05em
+390px runner: <span.now> "OPEN" -> size 12px
+390px runner: <span> "CLAIMED" -> size 12px
+390px runner: <div> "11:42:40 AM CT · reset · OPEN ·  · clean" -> size 12.5px
+390px shelf: <span.tag.sim> "SIMULATED" -> size 12px, uppercase, tracking 0.05em
+390px shelf: <h2.side-word.left.reveal.in> "Scan" -> uppercase
+390px shelf: <h2.side-word.right.reveal.in> "Verify" -> uppercase
+390px shelf: <h2.display> "The endcapmoved." -> uppercase
+390px shelf: <h2.display.right.reveal> "The proofdidn't." -> uppercase
+390px shelf: <h2.mega.reveal> "Built to be checked." -> uppercase
+390px shelf: <span.tag.concept> "CAD concept" -> size 12px, uppercase, tracking 0.05em
+390px shelf: <b> "SIMULATED" -> size 12px, tracking 0.05em
+390px shelf: <span.tag.recorded> "Recorded fallback" -> size 12px, uppercase, tracking 0.05em
+390px shelf: <span.tag.live> "LIVE once loaded" -> size 12px, uppercase, tracking 0.05em
+390px lab: <span.tag.sim> "SIMULATED" -> size 12px, uppercase, tracking 0.05em
+390px lab: <h2.side-word.left.reveal.in> "Scan" -> uppercase
+390px lab: <h2.side-word.right.reveal.in> "Verify" -> uppercase
+390px lab: <h2.display> "The endcapmoved." -> uppercase
+390px lab: <h2.display.right.reveal> "The proofdidn't." -> uppercase
+390px lab: <h2.mega.reveal> "Built to be checked." -> uppercase
+390px lab: <span.tag.concept> "CAD concept" -> size 12px, uppercase, tracking 0.05em
+390px lab: <b> "SIMULATED" -> size 12px, tracking 0.05em
+390px lab: <span.tag.recorded> "RECORDED" -> size 12px, uppercase, tracking 0.05em
+390px fool: <span.tag.sim> "SIMULATED" -> size 12px, uppercase, tracking 0.05em
+390px fool: <h2.side-word.left.reveal.in> "Scan" -> uppercase
+390px fool: <h2.side-word.right.reveal.in> "Verify" -> uppercase
+390px fool: <h2.display> "The endcapmoved." -> uppercase
+390px fool: <h2.display.right.reveal> "The proofdidn't." -> uppercase
+390px fool: <h2.mega.reveal> "Built to be checked." -> uppercase
+390px fool: <span.tag.concept> "CAD concept" -> size 12px, uppercase, tracking 0.05em
+390px fool: <b> "SIMULATED" -> size 12px, tracking 0.05em
+1440px picker: <span.tag> "Not live store data" -> size 12px, uppercase, tracking 0.05em
+1440px stocker: <span.tag> "Not live store data" -> size 12px, uppercase, tracking 0.05em
+1440px runner: <span.tag> "Not live store data" -> size 12px, uppercase, tracking 0.05em
+1440px shelf: <span.tag> "Not live store data" -> size 12px, uppercase, tracking 0.05em
+1440px lab: <span.tag> "Not live store data" -> size 12px, uppercase, tracking 0.05em
+1440px fool: <span.tag> "Not live store data" -> size 12px, uppercase, tracking 0.05em

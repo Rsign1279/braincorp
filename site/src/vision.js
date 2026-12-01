@@ -235,9 +235,12 @@ function renderSamples(pack) {
     img.src = `/samples/${image.file}`;
     img.alt = `Generated shelf bay ${image.bayId}, ${image.cereal} cereal box${image.cereal === 1 ? "" : "es"}`;
     const caption = document.createElement("span");
-    caption.textContent = `${image.bayId} · cereal ${image.cereal}`;
+    caption.textContent = `${image.bayId} · ${image.cereal} ${image.cereal === 1 ? "box" : "boxes"}`;
     button.append(img, caption);
-    button.addEventListener("click", () => showSample(image));
+    button.addEventListener("click", () => {
+      $("shelf-canvas").scrollIntoView({ block: "nearest" });
+      showSample(image);
+    });
     grid.append(button);
   }
   const card = $("eval-card");
@@ -326,18 +329,24 @@ function paint(source, boxes, tag) {
 function listBoxes(evidence, tag) {
   const list = $("box-list");
   list.replaceChildren();
-  if (!evidence.boxes.length) {
+  const kind = tag === "LIVE" ? "live" : "recorded";
+  const label = tag === "LIVE" ? "Live" : "Recorded";
+  const add = (text) => {
     const item = document.createElement("li");
-    item.textContent = `${tag} · no box kept. The shelf check will not close.`;
+    const mark = document.createElement("span");
+    mark.className = `tag ${kind}`;
+    mark.textContent = label;
+    item.append(mark, document.createTextNode(` ${text}`));
     list.append(item);
+  };
+  if (!evidence.boxes.length) {
+    add("No box kept, so the shelf check will not close.");
     return;
   }
-  for (const box of evidence.boxes) {
-    const item = document.createElement("li");
-    const score = box.score == null ? "recorded match, not a model confidence" : `${Math.round(box.score * 100)}% confidence`;
-    item.textContent = `${tag} · ${score} · bay ${evidence.bayId}`;
-    list.append(item);
-  }
+  evidence.boxes.forEach((box, index) => {
+    const score = box.score == null ? "from the sample, not a model score" : `${Math.round(box.score * 100)}% confidence`;
+    add(`Box ${index + 1} in ${evidence.bayId}, ${score}`);
+  });
 }
 
 function repaintLive(raw, bayId, source) {

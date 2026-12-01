@@ -15,7 +15,7 @@ export function checksFromState(state) {
 export function renderLamps(el, checks) {
   if (!el) return;
   const items = [
-    ["qr", "QR", "The product code matched the task."],
+    ["qr", "Code", "The product code matched the task."],
     ["weight", "Weight", "The scale saw a full lift."],
     ["shelf", "Shelf", "A fresh look agreed with the bay and the product."],
   ];

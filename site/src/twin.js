@@ -1,6 +1,6 @@
 const BAYS = ["A1", "A2", "A3", "B1", "B2", "B3"];
 const POSES = {
-  idle: { pos: [4.7, 2.45, 5.5], look: [0.05, 0.95, 0.6] },
+  idle: { pos: [4.3, 2.3, 5.2], look: [-0.1, 0.95, 0.7] },
   moved: { pos: [2.4, 1.9, 3.3], look: [0.35, 0.75, 0.35] },
   scan: { pos: [1.4, 2.15, 5.4], look: [0.25, 0.95, 0.35] },
   pick: { pos: [2.5, 1.7, 2.8], look: [0.9, 0.55, 0.5] },
@@ -286,7 +286,7 @@ function createScene(THREE, OrbitControls, canvas, fallback) {
     goal.robotZ = name === "scan" ? 1.35 : 2.05;
     goal.grams = name === "lift" || name === "shelf" || name === "verified" ? 180 : 2500;
     goal.picker.set(
-      name === "lift" || name === "shelf" || name === "verified" ? 1.55 : name === "pick" || name === "reject" ? 0.55 : -1.15,
+      name === "lift" || name === "shelf" || name === "verified" ? 1.55 : name === "pick" || name === "reject" ? 0.55 : 0.95,
       0,
       name === "idle" || name === "moved" || name === "scan" ? 2.55 : 1.9,
     );
@@ -354,6 +354,7 @@ function createScene(THREE, OrbitControls, canvas, fallback) {
     renderer.setPixelRatio(ratio);
     renderer.setSize(width, height, false);
     camera.aspect = width / Math.max(1, height);
+    camera.fov = camera.aspect < 1.3 ? 42 + (1.3 - camera.aspect) * 30 : 42;
     camera.updateProjectionMatrix();
   }
 

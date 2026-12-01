@@ -48,7 +48,7 @@
     <section id="fool" hidden aria-label="Try to fool it">
       <div class="section-head">
         <h2>Try to fool it <span class="tag sim">Simulated</span></h2>
-        <p>Pick a mistake. A scan alone would close it. The three checks use the rules engine.</p>
+        <p>Pick a mistake. A scan alone would close each one.</p>
       </div>
       <p id="fool-score" class="score" role="status"></p>
       <div id="fool-picks" class="row"></div>
@@ -58,7 +58,7 @@
     <section id="shelf" hidden aria-label="Fresh shelf check">
       <div class="section-head">
         <h2>Check a shelf <span class="tag" id="detector-tag">Detector idle</span></h2>
-        <p>Use a sample, or a photo from this phone. Recorded boxes are the ones the drawing placed.</p>
+        <p>Pick a sample, or use your own photo.</p>
         <button type="button" class="primary" id="own-photo">Test with your own photo</button>
       </div>
       <div class="split shelf-split">
@@ -71,6 +71,8 @@
           <ul id="box-list" class="box-list"></ul>
           <button type="button" id="apply-check">Apply this check</button>
           <p id="apply-result" class="status" role="status"></p>
+          <h3>Samples <span class="fine">Drawn for this demo.</span></h3>
+          <div id="sample-grid" class="sample-grid"></div>
         </div>
         <div>
           <label for="query">Find</label>
@@ -84,9 +86,6 @@
           </p>
           <label for="threshold">Keep a box at or above</label>
           <input id="threshold" type="number" min="0" max="1" step="0.01" value="0.10">
-          <h3>Samples</h3>
-          <p class="fine">Drawn for this demo. No logos.</p>
-          <div id="sample-grid" class="sample-grid"></div>
           <article id="eval-card" class="eval" aria-live="polite"></article>
           <button type="button" id="score-live">Score these samples live</button>
           <p id="live-score" class="status" role="status"></p>
@@ -124,17 +123,14 @@
     <section id="inspect" hidden aria-label="Inspect">
       <div class="section-head">
         <h2>Inspect <span class="tag live">Live</span> <span class="tag sim">Simulated</span> <span class="tag proposed">Proposed</span></h2>
-        <p>Numbers appear only after this page runs the code.</p>
+        <p>Every number here comes from this page's code or a recorded run.</p>
       </div>
-      <div class="split">
-        <div>
-          <button type="button" class="primary" id="run-bar">Run the 10-run bar</button>
-          <p id="bar-result" class="status" role="status"></p>
-          <h3>Event log</h3>
-          <ol id="event-log" class="log"></ol>
-        </div>
-        <div id="inspect-notes"></div>
+      <div class="bar">
+        <button type="button" class="primary" id="run-bar">Run the 10-run bar</button>
+        <p id="bar-result" class="status" role="status"></p>
+        <ol id="event-log" class="log" aria-label="Event log"></ol>
       </div>
+      <div id="inspect-notes"></div>
     </section>
 
     <section id="restock" hidden aria-label="Restock console">

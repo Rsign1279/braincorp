@@ -277,9 +277,9 @@ function makeRack(world, frame, hud) {
       );
       idPlate(world, id, 0.081, 0.034, x, y - 0.009, depth / 2 + 0.008);
       const item = makeCase(world);
-      item.position.set(x + 0.022, y, 0.078);
+      item.position.set(x + 0.045, y, 0.09);
       const rear = makeCase(world);
-      rear.position.set(x - 0.032, y, -0.064);
+      rear.position.set(x - 0.045, y, -0.09);
       const label = document.createElement("div");
       label.className = "twin3d-bay";
       label.dataset.id = id;
@@ -514,7 +514,7 @@ export function createTwin(host) {
               : "unknown";
       const qty = bay.lastQty === 0 ? "empty" : bay.lastQty > 0 ? String(bay.lastQty) + " seen" : "";
       const note =
-        kind === "unknown" ? "No sighting" : kind.toUpperCase() + (placed ? "" : qty ? " · " + qty : "");
+        kind === "unknown" ? "No sighting" : kind[0].toUpperCase() + kind.slice(1) + (placed ? "" : qty ? " · " + qty : "");
       entry.label.dataset.kind = kind;
       if (entry.label.lastChild.textContent !== note) entry.label.lastChild.textContent = note;
       entry.strip.material.color.setHex(lipColors[kind]);

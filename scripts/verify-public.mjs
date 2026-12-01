@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 const { chromium } = await import("playwright");
 const base = process.env.BASE_URL || "http://127.0.0.1:4173/";
-const browser = await chromium.launch({ args: ["--no-proxy-server", "--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+const browser = await chromium.launch({ args: ["--no-proxy-server", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
 const page = await ctx.newPage();
 const errs = [];
@@ -46,15 +46,58 @@ await page.fill('#check-form input[name=visibleQty]', "2");
 await page.click('#check-form button[type=submit]'); await page.waitForTimeout(400);
 s = await state(); ok("stocker: shelf check verifies", s.restockTask.status === "VERIFIED", s.restockTask.status + " " + s.message);
 
+// Inspect only the canvas pixels. DOM badges cannot make a blank scene pass.
+async function sceneHasDetail() {
+  const canvas = page.locator("#twin3d-canvas");
+  await canvas.scrollIntoViewIfNeeded();
+  const png = await canvas.screenshot({ timeout: 10000 });
+  return page.evaluate(async (base64) => {
+    const bitmap = await createImageBitmap(await (await fetch("data:image/png;base64," + base64)).blob());
+    const probe = document.createElement("canvas");
+    probe.width = 96;
+    probe.height = 64;
+    const ctx = probe.getContext("2d");
+    ctx.drawImage(bitmap, 0, 0, 96, 64);
+    bitmap.close();
+    const pixels = ctx.getImageData(0, 0, 96, 64).data;
+    let sum = 0, squares = 0, edges = 0;
+    const light = i => .2126 * pixels[i] + .7152 * pixels[i+1] + .0722 * pixels[i+2];
+    for (let i = 0; i < pixels.length; i += 4) {
+      const value = light(i);
+      sum += value;
+      squares += value * value;
+      if ((i / 4) % 96 && Math.abs(value - light(i-4)) > 18) edges++;
+    }
+    const count = pixels.length / 4;
+    return squares / count - (sum / count) ** 2 > 100 && edges / count > .012;
+  }, png.toString("base64"));
+}
+
 // Twin
 await go("twin");
 await page.waitForTimeout(3500);
 ok("twin: 3D card with canvas", await page.locator("#twin3d-canvas").count() === 1);
 ok("twin: his bay cards present", await page.locator("[data-bay]").count() === 6);
 ok("twin: 3D not failed", await page.locator(".twin3d-failed").count() === 0);
+ok("twin: rendered geometry has luminance variation and local detail", await sceneHasDetail());
+await page.setViewportSize({ width: 390, height: 844 });
+await page.locator("#twin3d-stage").scrollIntoViewIfNeeded();
+ok("twin: B3 label fits inside the mobile stage", await page.locator('.twin3d-bay[data-id="B3"]').evaluate(el => {
+  const b = el.getBoundingClientRect(), stage = el.closest("#twin3d-stage").getBoundingClientRect();
+  return b.width > 0 && b.height > 0 && b.left >= stage.left && b.right <= stage.right && b.top >= stage.top && b.bottom <= stage.bottom;
+}));
 await page.click("#twin3d-play");
+await page.waitForFunction(async () => {
+  const { cradle, restockTask } = await (await fetch("/api/state")).json();
+  const grams = [...document.querySelectorAll(".twin3d-read .g")];
+  return restockTask.status === "LOADED" && cradle.S1.grams > 0 &&
+    ["S1","S2"].every((id,i) => grams[i]?.textContent === cradle[id].grams + " g");
+}, null, { timeout: 60000 });
+ok("twin: loaded HUD matches both scale readings", true);
 await page.waitForFunction(() => /Done\./.test(document.getElementById("twin3d-step").textContent), null, { timeout: 60000 });
 s = await state(); ok("twin: scripted restock runs through the engine to VERIFIED", s.restockTask.status === "VERIFIED", s.restockTask.status);
+ok("twin: verified HUD matches both scale readings", (await page.locator(".twin3d-read .g").allTextContents()).join("|") === [s.cradle.S1.grams, s.cradle.S2.grams].map(g => g + " g").join("|"));
+await page.setViewportSize({ width: 1440, height: 900 });
 await page.click("#twin3d-reset"); await page.waitForTimeout(400);
 s = await state(); ok("twin: reset", s.restockTask.status === "OPEN", s.restockTask.status);
 
@@ -106,8 +149,10 @@ await go("twin"); await page.waitForTimeout(2500);
 await ctx.setOffline(true);
 await page.reload({ waitUntil: "load" }); await page.waitForTimeout(1500);
 ok("offline: twin renders from cache", await page.locator("[data-bay]").count() === 6);
+ok("offline: cached twin draws the rig", await sceneHasDetail());
 await ctx.setOffline(false);
 
 console.log("console/network errors:", errs.length ? "\n" + errs.join("\n") : "none");
 console.log(fails ? `${fails} FAILED` : "ALL PASSED");
 await browser.close();
+process.exitCode = fails ? 1 : 0;

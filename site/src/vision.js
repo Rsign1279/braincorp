@@ -68,29 +68,49 @@ function setStatus(text) {
   $("detector-status").textContent = text;
 }
 
+function setProgress(value) {
+  const bar = $("detector-progress");
+  if (value == null) {
+    bar.hidden = true;
+    bar.removeAttribute("value");
+    return;
+  }
+  bar.hidden = false;
+  bar.value = value;
+}
+
 async function startDetector() {
   if (detector) {
+    setProgress(null);
     setStatus(`Live detector is ready (${runtime}).`);
     return detector;
   }
+  const button = $("load-detector");
+  button.disabled = true;
   setTag("Loading", "live");
-  setStatus("Loading the open-vocabulary detector. Sample photos still work with the recorded fallback.");
+  setProgress(0);
+  setStatus("Loading the detector library from a public CDN. No key is used. Sample photos still show recorded boxes.");
   try {
     detector = await loadDetector((update) => {
       const raw = Number(update?.progress);
       const pct = Number.isFinite(raw) ? Math.round(raw <= 1 ? raw * 100 : raw) : null;
-      const file = update?.file ? ` ${update.file}` : "";
-      setStatus(`Loading${file}${pct == null ? "" : ` ${pct}%`}. You can use a sample photo while this runs.`);
+      const file = update?.file || update?.status || "weights";
+      if (pct != null) setProgress(pct);
+      setStatus(`Loading ${file}${pct == null ? "" : ` ${pct}%`}. Recorded sample boxes still work while this runs.`);
     });
+    setProgress(null);
     setTag(runtime === "graphics processor" ? "Live · graphics" : "Live · portable", "live");
-    setStatus(`Live detector ready on the ${runtime}. Weights came from a public CDN. No key is used.`);
+    setStatus(`Live detector ready on the ${runtime}. Weights came from a public CDN.`);
     return detector;
   } catch (err) {
     loader = null;
     detector = null;
+    setProgress(null);
     setTag("Recorded fallback", "recorded");
-    setStatus(`The live detector did not load (${err?.message || "unknown error"}). Sample photos keep their recorded boxes.`);
+    setStatus(`The live detector failed to load: ${err?.message || "unknown error"}. No live score was invented. Sample photos keep their recorded boxes.`);
     return null;
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -108,6 +128,7 @@ async function actuallyLoad(onProgress) {
   const mod = await import(/* @vite-ignore */ MODEL_URL);
   mod.env.allowLocalModels = false;
   mod.env.useBrowserCache = true;
+  mod.env.backends.onnx.wasm.numThreads = 1;
   const preferGpu = typeof navigator !== "undefined" && "gpu" in navigator;
   const attempts = preferGpu
     ? [["webgpu", "q8", "graphics processor"], ["wasm", "q8", "portable runtime"]]
@@ -129,10 +150,21 @@ async function actuallyLoad(onProgress) {
   throw last ?? new Error("detector unavailable");
 }
 
+function toCanvas(source) {
+  if (source instanceof HTMLCanvasElement) return source;
+  const canvas = document.createElement("canvas");
+  const width = source.naturalWidth || source.videoWidth || source.width;
+  const height = source.naturalHeight || source.videoHeight || source.height;
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext("2d").drawImage(source, 0, 0, width, height);
+  return canvas;
+}
+
 async function detect(source, query) {
   const pipe = detector || await startDetector();
   if (!pipe) return [];
-  const output = await pipe(source, [query], { threshold: 0.02 });
+  const output = await pipe(toCanvas(source), [query], { threshold: 0.02 });
   const list = Array.isArray(output?.[0]) ? output[0] : output;
   return Array.isArray(list) ? list : [];
 }
@@ -154,12 +186,22 @@ function renderSamples(pack) {
     grid.append(button);
   }
   const card = $("eval-card");
-  card.innerHTML = `
-    <p><span class="tag sim">Simulated</span> geometric stand-in, not the open-vocabulary model.</p>
-    <p><strong>${pack.found}/${pack.imagesWithProduct}</strong> found on images that contain the product.</p>
-    <p><strong>${pack.falsePositives}</strong> false positives on ${pack.imagesWithoutProduct} images without it.</p>
-    <p class="fine">Seed ${pack.seed}. Sample size ${pack.sampleSize}. Query “${pack.query}”. ${pack.note}</p>
-  `;
+  const model = pack.model;
+  const drawing = `<p class="fine"><span class="tag sim">Simulated</span> Drawing-script color check: ${pack.found}/${pack.imagesWithProduct} found, ${pack.falsePositives} false positives. Seed ${pack.seed}. Sample size ${pack.sampleSize}. This is not the model's accuracy.</p>`;
+  if (model?.kind === "LIVE") {
+    card.innerHTML = `
+      <p><span class="tag live">Live</span> measured detector result on these generated images.</p>
+      <p><strong>${model.found}/${model.imagesWithProduct}</strong> images with the product had a box kept.</p>
+      <p><strong>${model.falsePositives}</strong> false positives on ${model.imagesWithoutProduct} images without it.</p>
+      <p class="fine">Query “${model.query}”. Threshold ${model.threshold}. Sample size ${model.sampleSize}. Seed ${model.seed}. ${model.note}</p>
+      ${drawing}
+    `;
+  } else {
+    card.innerHTML = `
+      <p><span class="tag sim">Simulated</span> No measured detector result is published. The numbers below are the drawing script only.</p>
+      ${drawing}
+    `;
+  }
 }
 
 async function showSample(image) {
@@ -265,16 +307,18 @@ async function onUpload(file) {
     const img = await loadImage(url);
     paint(img, [], "LIVE");
     lastDraw = { element: img, bayId: "B3", source: "upload" };
-    if (!detector) {
-      setTag("Needs the live detector", "proposed");
-      setStatus("An uploaded photo has no recorded boxes. Load the live detector, or pick a sample.");
-      store.lastEvidence = null;
+    store.lastEvidence = null;
+    setStatus(`Photo “${file.name}” is on screen. Loading the live detector, then drawing only boxes it returns.`);
+    const pipe = await startDetector();
+    if (!pipe) {
+      setStatus("The uploaded photo was not scored. The detector failed to load, and an upload has no recorded boxes.");
       return;
     }
+    setStatus("Running the live detector on the uploaded photo.");
     const raw = await detect(img, $("query").value.trim() || "cereal box");
     repaintLive(raw, "B3", img);
   } catch (err) {
-    setStatus(err.message);
+    setStatus(`The upload could not be scored: ${err.message}`);
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -282,13 +326,19 @@ async function onUpload(file) {
 
 async function startCamera() {
   if (!navigator.mediaDevices?.getUserMedia) {
-    setStatus("This browser has no camera API. Use a sample photo.");
+    setStatus("This browser has no camera API. Upload a photo or pick a sample.");
+    return;
+  }
+  setStatus("Asking for the camera, then loading the live detector. No boxes are drawn until it returns them.");
+  const pipe = await startDetector();
+  if (!pipe) {
+    setStatus("Camera was not started. The live detector failed to load, so this page will not draw boxes on a live frame.");
     return;
   }
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
-  } catch {
-    setStatus("Camera permission was blocked. Sample photos still work.");
+  } catch (err) {
+    setStatus(`Camera permission was blocked (${err?.name || "not allowed"}). The detector is still loaded. Sample photos and uploads still work.`);
     return;
   }
   cameraOn = true;

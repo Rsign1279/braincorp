@@ -101,6 +101,41 @@ test("recorded sample images report found and false positives from pixels", () =
   assert.equal(evidence.confidence, null);
 });
 
+test("the published detector measurement matches its own per-image rows", () => {
+  const model = JSON.parse(readFileSync(new URL("../site/public/model-eval.json", import.meta.url), "utf8"));
+  assert.equal(model.kind, "LIVE");
+  assert.equal(model.seed, 20261204);
+  assert.equal(model.sampleSize, 8);
+  assert.equal(model.threshold, CONFIDENCE_MIN);
+  assert.equal(model.query, "cereal box");
+  assert.notEqual(model.detector, "geometric-color-blocks");
+  let found = 0;
+  let falsePositives = 0;
+  let withProduct = 0;
+  let without = 0;
+  for (const image of model.images) {
+    assert.equal(typeof image.latencyMs, "number");
+    assert.ok(image.latencyMs >= 0);
+    if (image.cereal > 0) {
+      withProduct += 1;
+      if (image.found) found += 1;
+    } else {
+      without += 1;
+      if (image.found) falsePositives += 1;
+    }
+  }
+  assert.equal(model.found, found);
+  assert.equal(model.falsePositives, falsePositives);
+  assert.equal(model.imagesWithProduct, withProduct);
+  assert.equal(model.imagesWithoutProduct, without);
+});
+
+test("the shelf page does not present the drawing script as the model score", () => {
+  const source = readFileSync(new URL("../site/src/vision.js", import.meta.url), "utf8");
+  assert.match(source, /not the model's accuracy/);
+  assert.match(source, /measured detector result/);
+});
+
 test("the published shelf score matches a fresh run of the drawing script", () => {
   const published = JSON.parse(readFileSync(new URL("../site/public/shelf-eval.json", import.meta.url), "utf8"));
   const fresh = buildShelfPack().evaluation;

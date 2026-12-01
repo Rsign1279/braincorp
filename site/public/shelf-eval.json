@@ -18,35 +18,35 @@
       "lookalike": 0,
       "oats": 0,
       "stripe": false,
-      "width": 320,
-      "height": 240,
+      "width": 640,
+      "height": 480,
       "boxes": [
         {
-          "xmin": 36,
-          "ymin": 96,
-          "xmax": 83,
-          "ymax": 165
+          "xmin": 48,
+          "ymin": 140,
+          "xmax": 165,
+          "ymax": 327
         },
         {
-          "xmin": 114,
-          "ymin": 96,
-          "xmax": 161,
-          "ymax": 165
+          "xmin": 216,
+          "ymin": 140,
+          "xmax": 333,
+          "ymax": 327
         }
       ],
       "recorded": {
         "cereal box": [
           {
-            "xmin": 36,
-            "ymin": 96,
-            "xmax": 83,
-            "ymax": 165
+            "xmin": 48,
+            "ymin": 140,
+            "xmax": 165,
+            "ymax": 327
           },
           {
-            "xmin": 114,
-            "ymin": 96,
-            "xmax": 161,
-            "ymax": 165
+            "xmin": 216,
+            "ymin": 140,
+            "xmax": 333,
+            "ymax": 327
           }
         ],
         "lookalike box": [],
@@ -61,35 +61,35 @@
       "lookalike": 0,
       "oats": 0,
       "stripe": false,
-      "width": 320,
-      "height": 240,
+      "width": 640,
+      "height": 480,
       "boxes": [
         {
-          "xmin": 52,
-          "ymin": 96,
-          "xmax": 99,
-          "ymax": 165
+          "xmin": 64,
+          "ymin": 140,
+          "xmax": 181,
+          "ymax": 327
         },
         {
-          "xmin": 130,
-          "ymin": 96,
-          "xmax": 177,
-          "ymax": 165
+          "xmin": 232,
+          "ymin": 140,
+          "xmax": 349,
+          "ymax": 327
         }
       ],
       "recorded": {
         "cereal box": [
           {
-            "xmin": 52,
-            "ymin": 96,
-            "xmax": 99,
-            "ymax": 165
+            "xmin": 64,
+            "ymin": 140,
+            "xmax": 181,
+            "ymax": 327
           },
           {
-            "xmin": 130,
-            "ymin": 96,
-            "xmax": 177,
-            "ymax": 165
+            "xmin": 232,
+            "ymin": 140,
+            "xmax": 349,
+            "ymax": 327
           }
         ],
         "lookalike box": [],
@@ -104,23 +104,23 @@
       "lookalike": 0,
       "oats": 0,
       "stripe": false,
-      "width": 320,
-      "height": 240,
+      "width": 640,
+      "height": 480,
       "boxes": [
         {
-          "xmin": 36,
-          "ymin": 96,
-          "xmax": 83,
-          "ymax": 165
+          "xmin": 48,
+          "ymin": 140,
+          "xmax": 165,
+          "ymax": 327
         }
       ],
       "recorded": {
         "cereal box": [
           {
-            "xmin": 36,
-            "ymin": 96,
-            "xmax": 83,
-            "ymax": 165
+            "xmin": 48,
+            "ymin": 140,
+            "xmax": 165,
+            "ymax": 327
           }
         ],
         "lookalike box": [],
@@ -135,8 +135,8 @@
       "lookalike": 0,
       "oats": 0,
       "stripe": false,
-      "width": 320,
-      "height": 240,
+      "width": 640,
+      "height": 480,
       "boxes": [],
       "recorded": {
         "cereal box": [],
@@ -152,23 +152,23 @@
       "lookalike": 2,
       "oats": 0,
       "stripe": false,
-      "width": 320,
-      "height": 240,
+      "width": 640,
+      "height": 480,
       "boxes": [],
       "recorded": {
         "cereal box": [],
         "lookalike box": [
           {
-            "xmin": 36,
-            "ymin": 96,
-            "xmax": 83,
-            "ymax": 165
+            "xmin": 48,
+            "ymin": 140,
+            "xmax": 165,
+            "ymax": 327
           },
           {
-            "xmin": 114,
-            "ymin": 96,
-            "xmax": 161,
-            "ymax": 165
+            "xmin": 216,
+            "ymin": 140,
+            "xmax": 333,
+            "ymax": 327
           }
         ],
         "oats box": []
@@ -182,18 +182,18 @@
       "lookalike": 0,
       "oats": 1,
       "stripe": true,
-      "width": 320,
-      "height": 240,
+      "width": 640,
+      "height": 480,
       "boxes": [],
       "recorded": {
         "cereal box": [],
         "lookalike box": [],
         "oats box": [
           {
-            "xmin": 36,
-            "ymin": 96,
-            "xmax": 83,
-            "ymax": 165
+            "xmin": 48,
+            "ymin": 140,
+            "xmax": 165,
+            "ymax": 327
           }
         ]
       }
@@ -206,35 +206,35 @@
       "lookalike": 0,
       "oats": 0,
       "stripe": false,
-      "width": 320,
-      "height": 240,
+      "width": 640,
+      "height": 480,
       "boxes": [
         {
-          "xmin": 36,
-          "ymin": 96,
-          "xmax": 83,
-          "ymax": 165
+          "xmin": 48,
+          "ymin": 140,
+          "xmax": 165,
+          "ymax": 327
         },
         {
-          "xmin": 114,
-          "ymin": 96,
-          "xmax": 161,
-          "ymax": 165
+          "xmin": 216,
+          "ymin": 140,
+          "xmax": 333,
+          "ymax": 327
         }
       ],
       "recorded": {
         "cereal box": [
           {
-            "xmin": 36,
-            "ymin": 96,
-            "xmax": 83,
-            "ymax": 165
+            "xmin": 48,
+            "ymin": 140,
+            "xmax": 165,
+            "ymax": 327
           },
           {
-            "xmin": 114,
-            "ymin": 96,
-            "xmax": 161,
-            "ymax": 165
+            "xmin": 216,
+            "ymin": 140,
+            "xmax": 333,
+            "ymax": 327
           }
         ],
         "lookalike box": [],
@@ -249,32 +249,32 @@
       "lookalike": 0,
       "oats": 1,
       "stripe": false,
-      "width": 320,
-      "height": 240,
+      "width": 640,
+      "height": 480,
       "boxes": [
         {
-          "xmin": 36,
-          "ymin": 96,
-          "xmax": 83,
-          "ymax": 165
+          "xmin": 48,
+          "ymin": 140,
+          "xmax": 165,
+          "ymax": 327
         }
       ],
       "recorded": {
         "cereal box": [
           {
-            "xmin": 36,
-            "ymin": 96,
-            "xmax": 83,
-            "ymax": 165
+            "xmin": 48,
+            "ymin": 140,
+            "xmax": 165,
+            "ymax": 327
           }
         ],
         "lookalike box": [],
         "oats box": [
           {
-            "xmin": 114,
-            "ymin": 96,
-            "xmax": 161,
-            "ymax": 165
+            "xmin": 216,
+            "ymin": 140,
+            "xmax": 333,
+            "ymax": 327
           }
         ]
       }

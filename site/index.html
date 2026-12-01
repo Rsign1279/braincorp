@@ -39,20 +39,21 @@
   <main id="main">
     <section id="story" aria-label="Story">
       <div class="story-copy">
-        <p class="kicker"><span class="tag sim">Simulated aisle</span> about 60 seconds</p>
-        <h1>The display moved.<br>The task stays open.</h1>
-        <p class="lede" id="story-body">A scan of the old bay would still succeed. This demo keeps the restock open until the tote, the lift, and a fresh look at the shelf agree.</p>
+        <p class="kicker"><span class="tag sim">Simulated aisle</span></p>
+        <h1>Watch a restock get checked.</h1>
+        <p class="lede" id="story-pitch">StockTrace keeps a restock open until a code, a weight, and a fresh look at the shelf agree.</p>
+        <button type="button" class="primary play-cta" id="story-play">Play the 60-second story</button>
         <div class="lamps" id="story-lamps" aria-label="Three checks">
           <span data-lamp="qr">QR</span>
           <span data-lamp="weight">Weight</span>
           <span data-lamp="shelf">Shelf</span>
         </div>
         <div class="row">
-          <button type="button" class="primary" id="story-play">Play the story</button>
           <button type="button" id="story-prev" aria-label="Previous step">Back</button>
           <button type="button" id="story-next" aria-label="Next step">Next</button>
         </div>
         <p class="step-label" id="story-step" aria-live="polite"></p>
+        <p id="story-body" class="fine"></p>
         <progress id="story-progress" max="60" value="0" aria-label="Story progress"></progress>
       </div>
     </section>
@@ -61,9 +62,19 @@
       <div class="section-head">
         <p class="kicker"><span class="tag" id="detector-tag">Detector idle</span></p>
         <h2>Fresh shelf check</h2>
-        <p>Type what to find, or pick a sample. One click draws boxes. The open-vocabulary detector loads in this browser only when you ask, with a graphics-processor path and a portable fallback. If it cannot load, the recorded boxes stay up and stay labeled.</p>
+        <p>Pick a sample, upload a photo, or use the camera. Recorded boxes are labeled recorded. Live boxes appear only after the detector runs.</p>
       </div>
-      <div class="split">
+      <div class="split shelf-split">
+        <div class="panel shelf-stage">
+          <div class="photo-frame">
+            <canvas id="shelf-canvas" width="640" height="480" aria-label="Shelf photo with detection boxes"></canvas>
+          </div>
+          <p id="detector-status" class="status" role="status">Detector is idle. Sample photos can show recorded boxes before it loads.</p>
+          <progress id="detector-progress" max="100" value="0" hidden aria-label="Detector download"></progress>
+          <ul id="box-list" class="box-list"></ul>
+          <button type="button" class="primary" id="apply-check">Apply this check to the restock</button>
+          <p id="apply-result" class="status" role="status"></p>
+        </div>
         <div class="panel">
           <label for="query">Find</label>
           <input id="query" value="cereal box" autocomplete="off">
@@ -76,15 +87,6 @@
           </div>
           <label for="threshold">Keep a box when confidence is at least</label>
           <input id="threshold" type="number" min="0" max="1" step="0.01" value="0.10">
-          <p id="detector-status" class="status" role="status"></p>
-          <div class="photo-frame">
-            <canvas id="shelf-canvas" width="320" height="240" aria-label="Shelf photo with detection boxes"></canvas>
-          </div>
-          <ul id="box-list" class="box-list"></ul>
-          <button type="button" class="primary" id="apply-check">Apply this check to the restock</button>
-          <p id="apply-result" class="status" role="status"></p>
-        </div>
-        <div class="panel">
           <h3>Sample photos</h3>
           <p class="fine">Drawn for this demo. No logos, no product photography.</p>
           <div id="sample-grid" class="sample-grid"></div>

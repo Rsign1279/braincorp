@@ -3,8 +3,8 @@ import { crc32 } from "node:zlib";
 import { evidenceFromDetections } from "./shelf-vision.mjs";
 
 export const SAMPLE_SEED = 20261204;
-export const SAMPLE_W = 320;
-export const SAMPLE_H = 240;
+export const SAMPLE_W = 640;
+export const SAMPLE_H = 480;
 
 const COLORS = {
   wall: [214, 206, 190],
@@ -138,23 +138,41 @@ function label(rgb, w, h, text, x, y, scale, color) {
   }
 }
 
-function drawProduct(rgb, w, h, kind, x, y) {
-  const bw = 48;
-  const bh = 70;
-  if (kind === "cereal") {
-    fillRect(rgb, w, h, x, y, bw, bh, COLORS.cereal);
-    fillCircle(rgb, w, h, x + 24, y + 28, 12, COLORS.cream);
-    fillRect(rgb, w, h, x + 10, y + 48, 28, 3, COLORS.grain);
-    fillRect(rgb, w, h, x + 10, y + 54, 22, 3, COLORS.grain);
-  } else if (kind === "lookalike") {
-    fillRect(rgb, w, h, x, y, bw, bh, COLORS.lookalike);
-    fillRect(rgb, w, h, x + 14, y + 18, 20, 20, COLORS.lookMark);
-  } else if (kind === "oats") {
-    fillRect(rgb, w, h, x, y, bw, bh, COLORS.oats);
-    fillRect(rgb, w, h, x + 20, y + 16, 8, 28, COLORS.oatsMark);
-    fillRect(rgb, w, h, x + 10, y + 26, 28, 8, COLORS.oatsMark);
+function drawCarton(rgb, w, h, kind, x, y) {
+  const bw = 118;
+  const bh = 188;
+  const depth = 16;
+  const front = kind === "cereal" ? COLORS.cereal : kind === "lookalike" ? COLORS.lookalike : COLORS.oats;
+  const side = kind === "cereal" ? [146, 74, 22] : kind === "lookalike" ? [28, 52, 98] : [148, 128, 58];
+  const top = kind === "cereal" ? [236, 168, 90] : kind === "lookalike" ? [116, 150, 204] : [226, 208, 132];
+  fillRect(rgb, w, h, x + 12, y + bh - 4, bw - 8, 14, [48, 40, 32]);
+  for (let i = 0; i < depth; i++) {
+    fillRect(rgb, w, h, x + bw + i, y - i, 1, bh, side);
+    fillRect(rgb, w, h, x + i, y - depth + i, bw, 1, top);
   }
-  return { xmin: x, ymin: y, xmax: x + bw - 1, ymax: y + bh - 1, kind };
+  fillRect(rgb, w, h, x, y, bw, bh, front);
+  if (kind === "cereal") {
+    for (let yy = y; yy < y + bh; yy++) {
+      for (let xx = x; xx < x + bw; xx++) {
+        const n = ((xx * 13 + yy * 7) % 11) - 5;
+        setPx(rgb, w, h, xx, yy, [front[0] + n, front[1] + n, front[2] + (n >> 1)]);
+      }
+    }
+  }
+  if (kind === "cereal") {
+    fillCircle(rgb, w, h, x + 58, y + 78, 28, COLORS.cream);
+    fillCircle(rgb, w, h, x + 58, y + 82, 16, [236, 196, 120]);
+    fillRect(rgb, w, h, x + 22, y + 128, 74, 6, COLORS.grain);
+    fillRect(rgb, w, h, x + 30, y + 140, 58, 6, COLORS.grain);
+    fillRect(rgb, w, h, x + 38, y + 152, 42, 6, COLORS.grain);
+  } else if (kind === "lookalike") {
+    fillRect(rgb, w, h, x + 34, y + 48, 50, 50, COLORS.lookMark);
+    fillRect(rgb, w, h, x + 22, y + 130, 74, 8, [20, 40, 78]);
+  } else if (kind === "oats") {
+    fillRect(rgb, w, h, x + 52, y + 40, 14, 70, COLORS.oatsMark);
+    fillRect(rgb, w, h, x + 28, y + 66, 62, 14, COLORS.oatsMark);
+  }
+  return { xmin: x, ymin: y - depth, xmax: x + bw + depth - 1, ymax: y + bh - 1, kind };
 }
 
 export function samplePlan() {
@@ -172,12 +190,15 @@ export function samplePlan() {
 
 export function drawSample(spec, width = SAMPLE_W, height = SAMPLE_H) {
   const rgb = Buffer.alloc(width * height * 3);
-  fillRect(rgb, width, height, 0, 0, width, height, COLORS.wall);
-  fillRect(rgb, width, height, 0, 168, width, 16, COLORS.board);
-  fillRect(rgb, width, height, 0, 184, width, 8, COLORS.lip);
-  fillRect(rgb, width, height, 18, 24, width - 36, 150, [232, 226, 214]);
-  label(rgb, width, height, spec.bayId, 16, 196, 3, COLORS.ink);
-  if (spec.stripe) fillRect(rgb, width, height, 40, 176, 180, 2, COLORS.cereal);
+  for (let y = 0; y < height; y++) {
+    const shade = 210 - Math.round((y / height) * 18);
+    fillRect(rgb, width, height, 0, y, width, 1, [shade, shade - 6, shade - 18]);
+  }
+  fillRect(rgb, width, height, 24, 28, width - 48, 300, [186, 176, 160]);
+  fillRect(rgb, width, height, 0, 328, width, 26, COLORS.board);
+  fillRect(rgb, width, height, 0, 354, width, 10, COLORS.lip);
+  label(rgb, width, height, spec.bayId, 24, 390, 4, COLORS.ink);
+  if (spec.stripe) fillRect(rgb, width, height, 80, 360, 220, 2, COLORS.cereal);
 
   const kinds = [
     ...Array.from({ length: spec.cereal }, () => "cereal"),
@@ -186,9 +207,9 @@ export function drawSample(spec, width = SAMPLE_W, height = SAMPLE_H) {
   ];
   const boxes = [];
   kinds.forEach((kind, i) => {
-    const x = 36 + ((spec.shift + i * 78) % 220);
-    const y = 96;
-    boxes.push(drawProduct(rgb, width, height, kind, x, y));
+    const x = 48 + ((spec.shift + i * 168) % 460);
+    const y = 140;
+    boxes.push(drawCarton(rgb, width, height, kind, x, y));
   });
   return {
     png: encodePNG(width, height, rgb),

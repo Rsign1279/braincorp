@@ -23,9 +23,9 @@
   color: var(--ink);
 }
 * { box-sizing: border-box; }
-html { scroll-padding-top: 168px; }
+html { scroll-padding-top: 196px; }
 html, body { margin: 0; min-height: 100%; }
-section, #world { scroll-margin-top: 168px; }
+section, #world { scroll-margin-top: 196px; }
 body {
   background:
     radial-gradient(900px 420px at 80% -10%, rgba(62, 224, 194, .16), transparent 60%),
@@ -63,8 +63,9 @@ nav a {
 nav a.active, nav a:hover { color: var(--ink); background: #1c2c27; }
 .tools { display: flex; gap: 6px; flex-wrap: wrap; }
 .legend, .offline, footer, .fine, .status { color: var(--muted); }
-.legend { padding: 10px 16px; background: #12201b; border-bottom: 1px solid var(--line); }
-.keys { margin: 8px 0 0; }
+.legend { padding: 8px 16px; background: #12201b; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.keys { margin: 0; }
+.play-cta { font-size: 1.2rem; padding: 16px 22px; }
 .offline:empty { display: none; }
 .offline { margin: 0; padding: 8px 16px; background: #123524; color: var(--live); }
 main { padding: 8px 16px 32px; }
@@ -115,8 +116,9 @@ input[type="text"], input[type="number"], input:not([type]) {
   background: #0d1613; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%;
 }
 .file input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.photo-frame { background: #0d1613; border-radius: 12px; overflow: auto; }
-#shelf-canvas { width: 100%; height: auto; display: block; }
+.photo-frame { background: #0d1613; border-radius: 12px; overflow: hidden; display: grid; place-items: center; }
+#shelf-canvas { max-width: 100%; max-height: min(42vh, 420px); width: auto; height: auto; display: block; }
+.shelf-stage { display: grid; align-content: start; gap: 8px; }
 .sample-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .sample {
   display: grid; gap: 4px; padding: 6px; border-radius: 12px; text-align: left; width: 100%;
@@ -151,6 +153,12 @@ body.presenter { font-size: 1.28rem; }
 body.presenter h1 { font-size: clamp(3rem, 8vw, 6rem); }
 body.presenter .lede, body.presenter .step-label { font-size: 1.6rem; }
 body.presenter .fine { display: none; }
+@media (max-height: 860px) {
+  .legend .keys { display: none; }
+  .section-head p { margin-top: 0; }
+  h1 { font-size: clamp(2rem, 5vw, 3.2rem); }
+  #shelf .section-head { margin-bottom: 8px; }
+}
 @media (max-width: 800px) {
   .view-story, .view-twin, .split, .bar-row { grid-template-columns: 1fr; }
   .stage-frame, #twin-canvas, .view-twin #world { min-height: 48vh; }

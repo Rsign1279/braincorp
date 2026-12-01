@@ -486,11 +486,11 @@ export function createTwin(host) {
       slot.read.classList.toggle("on", Boolean(cell.led));
       slot.lamp.material.emissive.setHex(cell.led ? 0x5ccd8f : 0);
     }
-    if (!placements.has(status)) {
+    if (!placements.has(status) || status === "VERIFIED") {
       flight.active = false;
       flight.item.visible = false;
     }
-    if (prev === "AT_BAY" && placements.has(status) && source && bays[target] && !motion.matches) {
+    if (prev === "AT_BAY" && status === "PLACED" && source && bays[target] && !motion.matches) {
       flight.active = flight.item.visible = true;
       flight.t = 0;
       flight.bay = target;
@@ -567,7 +567,7 @@ export function createTwin(host) {
     const interval = now - last;
     const dt = Math.min(interval / 1000, 0.15);
     last = now;
-    animate(dt);
+    animate(interval / 1000);
     let moving = false;
     if (!dragging && now >= hold) {
       moving = camera.position.distanceToSquared(eye) + controls.target.distanceToSquared(goal) > 1e-8;

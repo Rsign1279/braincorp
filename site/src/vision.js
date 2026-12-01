@@ -1,0 +1,396 @@
+import { evidenceFromDetections } from "../../app/lib/shelf-vision.mjs";
+import { reachPlaced } from "../../app/lib/scenarios.mjs";
+import { emit, store, taskSku } from "./store.js";
+import { evidenceForImage, loadSamples } from "./samples.js";
+
+const MODEL = "Xenova/owlvit-base-patch32";
+const MODEL_URL = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
+const QUERIES = ["cereal box", "lookalike box", "oats box"];
+
+let loader = null;
+let detector = null;
+let runtime = "";
+let cameraOn = false;
+let stream = null;
+let cameraTimer = 0;
+let busy = false;
+let lastDraw = null;
+
+const $ = (id) => document.getElementById(id);
+
+export function mountShelf() {
+  const chips = $("query-chips");
+  for (const query of QUERIES) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = query;
+    button.addEventListener("click", () => {
+      $("query").value = query;
+      if (lastDraw?.image) showSample(lastDraw.image);
+    });
+    chips.append(button);
+  }
+  $("load-detector").addEventListener("click", () => startDetector());
+  $("use-camera").addEventListener("click", () => startCamera());
+  $("stop-camera").addEventListener("click", () => stopCamera());
+  $("upload").addEventListener("change", (ev) => onUpload(ev.target.files?.[0]));
+  $("apply-check").addEventListener("click", () => applyLast());
+  $("score-live").addEventListener("click", () => scoreLive());
+  $("threshold").addEventListener("change", () => {
+    if (lastDraw?.source === "live-detector" && lastDraw.raw) repaintLive(lastDraw.raw, lastDraw.bayId);
+  });
+  loadSamples().then(renderSamples).catch((err) => {
+    $("eval-card").textContent = err.message;
+  });
+}
+
+export function stopCamera() {
+  cameraOn = false;
+  clearTimeout(cameraTimer);
+  stream?.getTracks().forEach((track) => track.stop());
+  stream = null;
+  $("stop-camera").hidden = true;
+  $("use-camera").hidden = false;
+}
+
+function threshold() {
+  const value = Number($("threshold").value);
+  return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0.1;
+}
+
+function setTag(text, kind) {
+  const el = $("detector-tag");
+  el.textContent = text;
+  el.className = `tag ${kind}`;
+}
+
+function setStatus(text) {
+  $("detector-status").textContent = text;
+}
+
+async function startDetector() {
+  if (detector) {
+    setStatus(`Live detector is ready (${runtime}).`);
+    return detector;
+  }
+  setTag("Loading", "live");
+  setStatus("Loading the open-vocabulary detector. Sample photos still work with the recorded fallback.");
+  try {
+    detector = await loadDetector((update) => {
+      const raw = Number(update?.progress);
+      const pct = Number.isFinite(raw) ? Math.round(raw <= 1 ? raw * 100 : raw) : null;
+      const file = update?.file ? ` ${update.file}` : "";
+      setStatus(`Loading${file}${pct == null ? "" : ` ${pct}%`}. You can use a sample photo while this runs.`);
+    });
+    setTag(runtime === "graphics processor" ? "Live · graphics" : "Live · portable", "live");
+    setStatus(`Live detector ready on the ${runtime}. Weights came from a public CDN. No key is used.`);
+    return detector;
+  } catch (err) {
+    loader = null;
+    detector = null;
+    setTag("Recorded fallback", "recorded");
+    setStatus(`The live detector did not load (${err?.message || "unknown error"}). Sample photos keep their recorded boxes.`);
+    return null;
+  }
+}
+
+function loadDetector(onProgress) {
+  if (!loader) {
+    loader = actuallyLoad(onProgress).catch((err) => {
+      loader = null;
+      throw err;
+    });
+  }
+  return loader;
+}
+
+async function actuallyLoad(onProgress) {
+  const mod = await import(/* @vite-ignore */ MODEL_URL);
+  mod.env.allowLocalModels = false;
+  mod.env.useBrowserCache = true;
+  const preferGpu = typeof navigator !== "undefined" && "gpu" in navigator;
+  const attempts = preferGpu
+    ? [["webgpu", "q8", "graphics processor"], ["wasm", "q8", "portable runtime"]]
+    : [["wasm", "q8", "portable runtime"]];
+  let last = null;
+  for (const [device, dtype, label] of attempts) {
+    try {
+      const pipe = await mod.pipeline("zero-shot-object-detection", MODEL, {
+        device,
+        dtype,
+        progress_callback: onProgress,
+      });
+      runtime = label;
+      return pipe;
+    } catch (err) {
+      last = err;
+    }
+  }
+  throw last ?? new Error("detector unavailable");
+}
+
+async function detect(source, query) {
+  const pipe = detector || await startDetector();
+  if (!pipe) return [];
+  const output = await pipe(source, [query], { threshold: 0.02 });
+  const list = Array.isArray(output?.[0]) ? output[0] : output;
+  return Array.isArray(list) ? list : [];
+}
+
+function renderSamples(pack) {
+  const grid = $("sample-grid");
+  grid.replaceChildren();
+  for (const image of pack.images) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "sample";
+    const img = document.createElement("img");
+    img.src = `/samples/${image.file}`;
+    img.alt = `Generated shelf bay ${image.bayId}, ${image.cereal} cereal box${image.cereal === 1 ? "" : "es"}`;
+    const caption = document.createElement("span");
+    caption.textContent = `${image.bayId} · cereal ${image.cereal}`;
+    button.append(img, caption);
+    button.addEventListener("click", () => showSample(image));
+    grid.append(button);
+  }
+  const card = $("eval-card");
+  card.innerHTML = `
+    <p><span class="tag sim">Simulated</span> geometric stand-in, not the open-vocabulary model.</p>
+    <p><strong>${pack.found}/${pack.imagesWithProduct}</strong> found on images that contain the product.</p>
+    <p><strong>${pack.falsePositives}</strong> false positives on ${pack.imagesWithoutProduct} images without it.</p>
+    <p class="fine">Seed ${pack.seed}. Sample size ${pack.sampleSize}. Query “${pack.query}”. ${pack.note}</p>
+  `;
+}
+
+async function showSample(image) {
+  stopCamera();
+  const query = $("query").value.trim() || "cereal box";
+  const img = await loadImage(`/samples/${image.file}`);
+  const evidence = evidenceForImage(image, query, taskSku(), evidenceFromDetections);
+  paint(img, evidence.boxes, "RECORDED");
+  lastDraw = { image, source: "recorded-fallback", evidence, bayId: image.bayId };
+  store.lastEvidence = evidence;
+  listBoxes(evidence, "RECORDED");
+  setTag("Recorded fallback", "recorded");
+  setStatus(`Recorded boxes for “${query}” in bay ${image.bayId}. ${evidence.found ? `${evidence.visibleQty} kept.` : "Nothing kept, so the task stays open."}`);
+  if (detector) {
+    try {
+      const raw = await detect(img, query);
+      repaintLive(raw, image.bayId, img);
+    } catch (err) {
+      setStatus(`Recorded boxes are showing. The live pass failed: ${err?.message || "error"}.`);
+    }
+  }
+}
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("Could not read that image."));
+    img.src = src;
+  });
+}
+
+function paint(source, boxes, tag) {
+  const canvas = $("shelf-canvas");
+  const width = source.naturalWidth || source.videoWidth || source.width;
+  const height = source.naturalHeight || source.videoHeight || source.height;
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(source, 0, 0, width, height);
+  ctx.lineWidth = Math.max(2, width / 160);
+  ctx.font = `${Math.max(14, Math.round(width / 22))}px system-ui, sans-serif`;
+  ctx.strokeStyle = tag === "LIVE" ? "#147a45" : "#1d4e89";
+  ctx.fillStyle = tag === "LIVE" ? "#147a45" : "#1d4e89";
+  for (const box of boxes) {
+    const w = box.xmax - box.xmin;
+    const h = box.ymax - box.ymin;
+    ctx.strokeRect(box.xmin, box.ymin, w, h);
+    const text = box.score == null ? "recorded" : `${Math.round(box.score * 100)}%`;
+    const y = Math.max(16, box.ymin - 6);
+    const tw = ctx.measureText(text).width + 8;
+    ctx.fillRect(box.xmin, y - 14, tw, 18);
+    ctx.fillStyle = "#f4fffb";
+    ctx.fillText(text, box.xmin + 4, y);
+    ctx.fillStyle = tag === "LIVE" ? "#147a45" : "#1d4e89";
+  }
+}
+
+function listBoxes(evidence, tag) {
+  const list = $("box-list");
+  list.replaceChildren();
+  if (!evidence.boxes.length) {
+    const item = document.createElement("li");
+    item.textContent = `${tag} · no box kept. The shelf check will not close.`;
+    list.append(item);
+    return;
+  }
+  for (const box of evidence.boxes) {
+    const item = document.createElement("li");
+    const score = box.score == null ? "recorded match, not a model confidence" : `${Math.round(box.score * 100)}% confidence`;
+    item.textContent = `${tag} · ${score} · bay ${evidence.bayId}`;
+    list.append(item);
+  }
+}
+
+function repaintLive(raw, bayId, source) {
+  const query = $("query").value.trim() || "cereal box";
+  const evidence = evidenceFromDetections({
+    detections: raw,
+    query,
+    bayId,
+    taskSku: taskSku(),
+    threshold: threshold(),
+    source: "live-detector",
+  });
+  if (source) paint(source, evidence.boxes, "LIVE");
+  else if (lastDraw?.element) paint(lastDraw.element, evidence.boxes, "LIVE");
+  lastDraw = { ...lastDraw, source: "live-detector", evidence, raw, bayId, element: source || lastDraw?.element };
+  store.lastEvidence = evidence;
+  listBoxes(evidence, "LIVE");
+  setTag(runtime === "graphics processor" ? "Live · graphics" : "Live · portable", "live");
+  const kept = evidence.visibleQty;
+  setStatus(kept
+    ? `Live detector kept ${kept} box${kept === 1 ? "" : "es"} at or above ${threshold()}.`
+    : `Live detector kept nothing at or above ${threshold()}. The task stays open.`);
+}
+
+async function onUpload(file) {
+  if (!file) return;
+  stopCamera();
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await loadImage(url);
+    paint(img, [], "LIVE");
+    lastDraw = { element: img, bayId: "B3", source: "upload" };
+    if (!detector) {
+      setTag("Needs the live detector", "proposed");
+      setStatus("An uploaded photo has no recorded boxes. Load the live detector, or pick a sample.");
+      store.lastEvidence = null;
+      return;
+    }
+    const raw = await detect(img, $("query").value.trim() || "cereal box");
+    repaintLive(raw, "B3", img);
+  } catch (err) {
+    setStatus(err.message);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function startCamera() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    setStatus("This browser has no camera API. Use a sample photo.");
+    return;
+  }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+  } catch {
+    setStatus("Camera permission was blocked. Sample photos still work.");
+    return;
+  }
+  cameraOn = true;
+  $("stop-camera").hidden = false;
+  $("use-camera").hidden = true;
+  const video = document.createElement("video");
+  video.playsInline = true;
+  video.muted = true;
+  video.srcObject = stream;
+  await video.play();
+  lastDraw = { element: video, bayId: "B3", source: "camera" };
+  const tick = async () => {
+    if (!cameraOn) return;
+    paint(video, lastDraw?.evidence?.boxes ?? [], detector ? "LIVE" : "RECORDED");
+    if (detector && !busy) {
+      busy = true;
+      try {
+        const raw = await detect(video, $("query").value.trim() || "cereal box");
+        if (cameraOn) repaintLive(raw, "B3", video);
+      } catch (err) {
+        setStatus(`Camera is on. The detector paused: ${err?.message || "error"}.`);
+      } finally {
+        busy = false;
+      }
+    } else if (!detector) {
+      setStatus("Camera is live, but boxes wait until the detector loads. Nothing is being invented on this frame.");
+    }
+    cameraTimer = window.setTimeout(tick, 900);
+  };
+  tick();
+}
+
+function applyLast() {
+  const evidence = store.lastEvidence;
+  const out = $("apply-result");
+  if (!evidence) {
+    out.textContent = "Pick a sample or run the detector before applying a check.";
+    return;
+  }
+  try {
+    const engine = store.engine;
+    const status = engine.getState().restockTask.status;
+    if (status !== "PLACED" && status !== "PARTIAL") {
+      engine.reset();
+      reachPlaced(engine);
+    }
+    const state = engine.shelfCheck({
+      bayId: evidence.bayId,
+      sku: evidence.sku,
+      visibleQty: evidence.visibleQty,
+      skuDecoded: evidence.skuDecoded,
+      bayDecoded: evidence.bayDecoded,
+      source: evidence.source,
+    });
+    emit();
+    const tag = evidence.source === "live-detector" ? "LIVE" : "RECORDED";
+    const closed = state.restockTask.status;
+    out.textContent = `${tag} shelf evidence. Task is ${closed}. The tote and the lift on this path are SIMULATED. ${state.message || ""}`.trim();
+  } catch (err) {
+    out.textContent = err.message;
+  }
+}
+
+async function scoreLive() {
+  const out = $("live-score");
+  const pack = await loadSamples();
+  const pipe = await startDetector();
+  if (!pipe) {
+    out.textContent = "No live score. The detector did not load, so this page will not invent one.";
+    return;
+  }
+  let found = 0;
+  let withProduct = 0;
+  let falsePositives = 0;
+  let without = 0;
+  let scored = 0;
+  const query = "cereal box";
+  for (const image of pack.images) {
+    try {
+      const img = await loadImage(`/samples/${image.file}`);
+      const raw = await detect(img, query);
+      const evidence = evidenceFromDetections({
+        detections: raw,
+        query,
+        bayId: image.bayId,
+        taskSku: "DEMO-CEREAL",
+        threshold: threshold(),
+        source: "live-detector",
+      });
+      scored += 1;
+      if (image.cereal > 0) {
+        withProduct += 1;
+        if (evidence.found) found += 1;
+      } else {
+        without += 1;
+        if (evidence.found) falsePositives += 1;
+      }
+      out.textContent = `Scoring ${scored} of ${pack.images.length}…`;
+    } catch (err) {
+      out.textContent = `Stopped after ${scored} images: ${err.message}`;
+      return;
+    }
+  }
+  out.textContent = `LIVE this session, ${runtime}. Query “${query}”. Found ${found}/${withProduct} images that contain it. False positives ${falsePositives}/${without}. Sample size ${scored}. Threshold ${threshold()}. These drawn pictures are a weak test of a detector trained on photographs.`;
+}

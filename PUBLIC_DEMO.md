@@ -13,7 +13,8 @@ The public demo is Rahul's app (`app/`), served as static files, with three extr
 | Simulation lab | `web/lab.js`, `app/lib/sim-lab.mjs` | |
 | Try to fool it | `web/fool.js`, `app/lib/fool.mjs` | |
 | 3D twin | `web/twin3d.js` | Built from his `cad/web/*` and the helpers in `app/fx/shapes.js`. |
-| Our styles | `web/extras.css` | Additive. Uses his CSS variables and classes. |
+| Theme layer | `web/theme.css` | Loaded after `app/styles.css`. Replaces the default-looking tokens, type, cards and tags. All rules are scoped `body.fx`. Direction is in `DESIGN.md`. |
+| Our styles | `web/extras.css` | Styles for our tabs and the chrome around the 3D card. |
 
 ## The hook in `app/ui.js`
 
@@ -29,6 +30,10 @@ npm test           # his tests plus ours
 ```
 
 `scripts/build-public.mjs` copies `app/` as it is, bundles `web/extras.js` with esbuild, copies `cad/web` and `firmware/host` (his app imports the serial protocol), and writes a service worker so the demo opens offline after the first visit. `pitch/`, `qa/`, `firmware/` (except `host`), the rest of `cad/` and all tests are not shipped.
+
+## Theme and copy (build time only)
+
+His `app/index.html`, `app/styles.css` and `app/ui.js` are not edited for the visual pass. The build loads `web/theme.css` after his stylesheet and applies small, exact-match copy edits to the copies in `dist/` (`INDEX_COPY`, `UI_COPY` in `scripts/build-public.mjs`). If one of those strings is missing the build fails, so a change on his side cannot slip through silently. Fonts are self-hosted from `dist/web/fonts/` (Archivo, Atkinson Hyperlegible Next, IBM Plex Mono; all SIL OFL 1.1, licenses shipped next to the files).
 
 ## Brand names
 

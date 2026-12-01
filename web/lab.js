@@ -1,16 +1,23 @@
 import { DEFAULT_ASSUMPTIONS, runComparison } from "../app/lib/sim-lab.mjs";
 
-const FIELDS = [
-  ["trials", "Trials", 200, 20000, 1],
-  ["seed", "Seed", 0, 99999999, 1],
-  ["pWrongTote", "Wrong tote", 0, 1, 0.01],
-  ["pLookalike", "Lookalike item", 0, 1, 0.01],
-  ["pPartialLift", "Partial lift", 0, 1, 0.01],
-  ["pHardwareDrop", "Hardware drop", 0, 1, 0.01],
-  ["pMisplacedBay", "Misplaced bay", 0, 1, 0.01],
-  ["pShelfMiss", "Shelf miss on a good restock", 0, 1, 0.01],
-  ["pShelfFalsePass", "Shelf accepts a wrong bay", 0, 1, 0.01],
+const GROUPS = [
+  ["Run", [
+    ["trials", "Trials", 200, 20000, 1],
+    ["seed", "Seed", 0, 99999999, 1],
+  ]],
+  ["Mistakes a stocker makes, chance per restock", [
+    ["pWrongTote", "Wrong tote", 0, 1, 0.01],
+    ["pLookalike", "Lookalike item", 0, 1, 0.01],
+    ["pPartialLift", "Partial lift", 0, 1, 0.01],
+    ["pMisplacedBay", "Misplaced bay", 0, 1, 0.01],
+  ]],
+  ["Faults in the checks themselves", [
+    ["pHardwareDrop", "Hardware drop", 0, 1, 0.01],
+    ["pShelfMiss", "Shelf miss on a good restock", 0, 1, 0.01],
+    ["pShelfFalsePass", "Shelf accepts a wrong bay", 0, 1, 0.01],
+  ]],
 ];
+const FIELDS = GROUPS.flatMap(([, fields]) => fields);
 
 const pct = (rate) => `${(rate * 100).toFixed(1)}%`;
 
@@ -19,31 +26,38 @@ export function buildLabRoot() {
   root.className = "grid ext-view";
   root.innerHTML = `
     <section class="card">
-      <h2>Simulation lab <span class="tag sim">SIMULATED</span></h2>
-      <p class="muted">Each trial is one restock with a seeded set of faults. The rates are assumptions, not a store measurement. Change one and run it again.</p>
+      <h2>Assumptions <span class="tag sim">SIMULATED</span></h2>
+      <p class="muted">Each trial is one restock with a seeded set of faults. The rates are assumptions, not a store measurement. Change one and the run repeats.</p>
       <form id="lab-form" class="lab-form"></form>
-      <div class="row" style="margin-top:14px"><button type="button" class="btn good" id="lab-run">Run the simulation</button></div>
+      <div class="row" style="margin-top:20px"><button type="button" class="btn good" id="lab-run">Run again</button></div>
     </section>
     <div class="grid cols-2">
-      <section class="card"><h2>False closes in this run</h2><div id="lab-chart"></div></section>
-      <section class="card"><h2>A few trials from this run</h2><div id="lab-table"></div></section>
+      <section class="card"><h2>False closes</h2><div id="lab-chart"></div></section>
+      <section class="card"><h2>First trials of this run</h2><div id="lab-table"></div></section>
     </div>
     <section class="card"><h2>Build record <span class="tag recorded">RECORDED</span></h2><p class="muted" id="lab-record">Loading the recorded test run…</p></section>`;
 
   const form = root.querySelector("#lab-form");
-  for (const [key, label, min, max, step] of FIELDS) {
-    const wrap = document.createElement("label");
-    wrap.className = "field";
-    wrap.textContent = label;
-    const input = document.createElement("input");
-    input.type = "number";
-    input.name = key;
-    input.min = String(min);
-    input.max = String(max);
-    input.step = String(step);
-    input.value = String(DEFAULT_ASSUMPTIONS[key]);
-    wrap.append(input);
-    form.append(wrap);
+  for (const [legend, fields] of GROUPS) {
+    const set = document.createElement("fieldset");
+    const title = document.createElement("legend");
+    title.textContent = legend;
+    set.append(title);
+    for (const [key, label, min, max, step] of fields) {
+      const wrap = document.createElement("label");
+      wrap.className = "field";
+      wrap.textContent = label;
+      const input = document.createElement("input");
+      input.type = "number";
+      input.name = key;
+      input.min = String(min);
+      input.max = String(max);
+      input.step = String(step);
+      input.value = String(DEFAULT_ASSUMPTIONS[key]);
+      wrap.append(input);
+      set.append(wrap);
+    }
+    form.append(set);
   }
   const read = () => Object.fromEntries(FIELDS.map(([key]) => [key, form.elements[key].value]));
   root.querySelector("#lab-run").addEventListener("click", () => draw(root, read()));

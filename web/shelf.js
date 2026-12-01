@@ -141,7 +141,7 @@ async function startDetector() {
       setStatus(`Loading ${file}${pct == null ? "" : ` ${pct}%`}. Recorded sample boxes still work while this runs.`);
     }, config?.modelId || MODEL);
     setProgress(null);
-    setTag(runtime === "graphics processor" ? "Live · graphics" : "Live · portable", "live");
+    setTag(runtime === "graphics processor" ? "Live, graphics" : "Live, portable", "live");
     setStatus(`Live detector ready on the ${runtime}. Weights came from a public CDN.`);
     return detector;
   } catch (err) {
@@ -281,13 +281,17 @@ function renderSamples(pack) {
   const drawing = `<p class="muted"><span class="tag sim">SIMULATED</span> Generator rectangles: ${pack.found}/${pack.imagesWithProduct} images where the script placed a cereal box, ${pack.falsePositives} false positives. Seed ${pack.seed}. Sample size ${pack.sampleSize}. This is not the model's accuracy.</p>`;
   if (model?.kind === "LIVE") {
     const frame = model.tile ? "Overlapping tiles." : "Full frame.";
+    const seconds = typeof model.latencyAvgMs === "number" ? `${(model.latencyAvgMs / 1000).toFixed(1)} s` : "n/a";
     card.innerHTML = `
-      <p class="sim-caption">Held-out result · generated shelf images, not store photos</p>
-      <p><span class="tag recorded">RECORDED</span> measured detector result on these generated images. It was computed ahead of time and is replayed here.</p>
+      <h2>Recorded detector result <span class="tag recorded">RECORDED</span></h2>
+      <p class="muted">A measured detector result on generated shelf images, not store photos. It was computed ahead of time and is replayed here.</p>
+      <dl class="figures">
+        <div><dt>${model.found}/${model.imagesWithProduct}</dt><dd>images with the product had a box kept</dd></div>
+        <div><dt>${model.falsePositives}/${model.imagesWithoutProduct}</dt><dd>images without it still got a box (false positives)</dd></div>
+        <div><dt>${seconds}</dt><dd>per image on a desktop CPU, average</dd></div>
+      </dl>
       <div class="kv">
-        <b>Found</b><span><strong>${model.found}/${model.imagesWithProduct}</strong> images with the product had a box kept</span>
-        <b>False positives</b><span><strong>${model.falsePositives}/${model.imagesWithoutProduct}</strong> images without it</span>
-        <b>Time per image</b><span>${model.latencyAvgMs ?? "n/a"} ms average after a ${model.warmupMs ?? "n/a"} ms warmup, on a desktop CPU</span>
+        <b>Time per image</b><span>${model.latencyAvgMs ?? "n/a"} ms average after a ${model.warmupMs ?? "n/a"} ms warmup</span>
         <b>Setting</b><span>query “${model.query}”, threshold ${model.threshold}. ${frame}</span>
         <b>Scored on</b><span>seed ${model.seed}, ${model.sampleSize} images. Validation seed ${model.validationSeed ?? "n/a"}, ${model.validationSize ?? "n/a"} images.</span>
       </div>
@@ -301,7 +305,8 @@ function renderSamples(pack) {
     if (opening) showSample(opening);
   } else {
     card.innerHTML = `
-      <p><span class="tag sim">SIMULATED</span> No measured detector result is published. The numbers below are the drawing script only.</p>
+      <h2>Detector result <span class="tag sim">SIMULATED</span></h2>
+      <p class="muted">No measured detector result is published. The numbers below are the drawing script only.</p>
       ${drawing}
     `;
   }
@@ -346,7 +351,7 @@ function paint(source, boxes, tag) {
   const ctx = canvas.getContext("2d");
   ctx.drawImage(source, 0, 0, width, height);
   ctx.lineWidth = Math.max(2, width / 160);
-  ctx.font = `600 ${Math.max(11, Math.round(width / 40))}px Inter, ui-sans-serif, system-ui, sans-serif`;
+  ctx.font = `600 ${Math.max(11, Math.round(width / 40))}px "Atkinson Hyperlegible Next Variable", system-ui, sans-serif`;
   ctx.strokeStyle = tag === "LIVE" ? "#3dba74" : "#c9bcff";
   ctx.fillStyle = tag === "LIVE" ? "#3dba74" : "#c9bcff";
   for (const box of boxes) {
@@ -401,7 +406,7 @@ function repaintLive(raw, bayId, source) {
   lastDraw = { ...lastDraw, source: "live-detector", evidence, raw, bayId, element: source || lastDraw?.element };
   store.lastEvidence = evidence;
   listBoxes(evidence, "LIVE");
-  setTag(runtime === "graphics processor" ? "Live · graphics" : "Live · portable", "live");
+  setTag(runtime === "graphics processor" ? "Live, graphics" : "Live, portable", "live");
   const kept = evidence.visibleQty;
   setStatus(kept
     ? `Live detector kept ${kept} box${kept === 1 ? "" : "es"} at or above ${threshold()}.`
@@ -565,42 +570,40 @@ export function buildShelfRoot() {
   root.innerHTML = `
     <div class="grid cols-2">
       <section class="card">
-        <h2>Shelf check <span class="tag" id="detector-tag">Detector idle</span></h2>
-        <p class="muted">Pick a sample or test with your own photo. A fresh look at the shelf is the third check.</p>
+        <h2>Shelf photo <span class="tag" id="detector-tag">Detector idle</span></h2>
         <div class="photo-frame"><canvas id="shelf-canvas" width="512" height="384" aria-label="Shelf photo with detection boxes"></canvas></div>
-        <p id="detector-status" class="muted" role="status">Detector is idle. Samples can show recorded boxes first.</p>
+        <p id="detector-status" class="muted" role="status">Pick a sample below to see its recorded boxes, or test your own photo.</p>
         <progress id="detector-progress" max="100" value="0" hidden aria-label="Detector download"></progress>
         <ul id="box-list" class="box-list"></ul>
         <div class="row">
           <button type="button" class="btn good" id="own-photo">Test with your own photo</button>
-          <button type="button" class="btn" id="apply-check">Apply this check to the restock</button>
+          <button type="button" class="btn" id="apply-check">Use as the shelf check</button>
         </div>
         <p id="apply-result" class="muted" role="status"></p>
       </section>
       <section class="card">
-        <h2>Detector <span class="tag live">LIVE when loaded</span></h2>
+        <h2>Detector <span class="tag live">LIVE once loaded</span></h2>
+        <p class="muted">The model runs in this browser and its weights come from a public CDN, so it needs the network. Nothing is drawn until it returns boxes. If it fails, samples keep their recorded boxes.</p>
         <label class="field" for="query">Find</label>
         <input type="text" id="query" value="cereal box" autocomplete="off">
         <div class="chips" id="query-chips"></div>
         <label class="field" for="threshold">Keep a box at or above</label>
         <input type="number" id="threshold" min="0" max="1" step="0.01" value="0.10">
-        <div class="row" style="margin-top:12px">
+        <div class="row" style="margin-top:16px">
           <button type="button" class="btn ghost" id="load-detector">Load live detector</button>
           <button type="button" class="btn ghost" id="use-camera">Use camera</button>
           <button type="button" class="btn ghost" id="stop-camera" hidden>Stop camera</button>
           <label class="btn ghost file">Upload a photo<input id="upload" type="file" accept="image/*" capture="environment"></label>
         </div>
-        <p class="sim-caption" style="margin-top:14px">Needs the network for the model</p>
-        <p class="muted">The detector loads in this browser from a public CDN. Nothing is drawn until it returns boxes. If it fails, samples keep their recorded boxes.</p>
-        <div class="row"><button type="button" class="btn ghost" id="score-live">Score these samples live</button></div>
+        <div class="row" style="margin-top:8px"><button type="button" class="btn ghost" id="score-live">Score the samples live</button></div>
         <p id="live-score" class="muted" role="status"></p>
       </section>
     </div>
-    <article id="eval-card" class="card"></article>
     <section class="card">
-      <h2>Samples <span class="tag sim">SIMULATED</span></h2>
-      <p class="muted">Generated shelf images, not store photos.</p>
+      <h2>Sample photos <span class="tag sim">SIMULATED</span></h2>
+      <p class="muted">Generated shelf images, not store photos. Each is labeled with its bay and how many boxes the generator drew.</p>
       <div id="sample-grid" class="sample-grid"></div>
-    </section>`;
+    </section>
+    <article id="eval-card" class="card"></article>`;
   return root;
 }

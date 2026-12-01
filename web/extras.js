@@ -38,22 +38,24 @@ function twinCard() {
   const card = document.createElement("section");
   card.className = "card twin3d";
   card.innerHTML = `
-    <h2>Twin view · 3D rig <span class="tag sim">SIMULATED</span> <span class="tag concept">CAD concept</span></h2>
-    <p class="muted">The rig, totes and rack are the CAD export, with placeholder sizes until the real parts are measured. Weights, LEDs and bay freshness come from the same engine as the cards below.</p>
+    <h2>Cart and rack <span class="tag sim">SIMULATED</span> <span class="tag concept">CAD concept</span></h2>
+    <p class="muted twin3d-note">Shapes come from the CAD export and the sizes are placeholders. Weights, cart LEDs and bay states are the engine's, the same as the readings below.</p>
     <div class="twin3d-stage" id="twin3d-stage">
-      <canvas id="twin3d-canvas" aria-label="Three-dimensional view of the StockTrace rig: a table with two totes on weighed slots S1 and S2, and a rack with bays A1 to B3."></canvas>
+      <canvas id="twin3d-canvas" aria-label="Three-dimensional view of the StockTrace cart: a table with two totes on weighed slots S1 and S2, and a rack with bays A1 to B3."></canvas>
       <div class="twin3d-hud" id="twin3d-hud"></div>
-      <p class="twin3d-fallback" role="status">The 3D view needs WebGL. The bay and cart cards below show the same state.</p>
+      <p class="twin3d-fallback" role="status">This browser could not start WebGL, so the 3D view is off. The bay and cart readings below show the same state.</p>
     </div>
-    <p class="twin3d-step" id="twin3d-step" role="status">Press play to run one scripted restock through the real engine.</p>
-    <div class="row twin3d-controls">
-      <button type="button" class="btn good" id="twin3d-play">Play the scripted restock</button>
-      <button type="button" class="btn ghost" id="twin3d-reset">Reset</button>
-      <button type="button" class="btn ghost" id="twin3d-cam">Reset camera</button>
+    <div class="twin3d-controls">
+      <div class="row">
+        <button type="button" class="btn good" id="twin3d-play">Play the scripted restock</button>
+        <button type="button" class="btn ghost" id="twin3d-reset">Reset</button>
+        <button type="button" class="btn ghost" id="twin3d-cam">Reset camera</button>
+      </div>
+      <p class="twin3d-step" id="twin3d-step" role="status">Press play to run one restock through the engine, step by step.</p>
     </div>
-    <ul class="twin3d-key" aria-label="Legend">
-      <li><i class="k amber"></i>Stale sighting (A2, before the endcap moved)</li>
-      <li><i class="k lav"></i>Case in transit or placed, not yet checked</li>
+    <ul class="twin3d-key" aria-label="Bay colours">
+      <li><i class="k amber"></i>Stale sighting at A2, from before the endcap moved</li>
+      <li><i class="k lav"></i>Case placed, not yet checked</li>
       <li><i class="k green"></i>Fresh check at B3</li>
     </ul>`;
   twin.card = card;
@@ -136,12 +138,54 @@ async function mountTwin(main, state) {
   twin.api?.update(state);
 }
 
+const VIEW_COPY = {
+  picker: ["Picker", "Where the case was last seen, which sighting is stale, and where to look now."],
+  stocker: ["Stocker", "Claim the task, scan the tote and the bay, put the tote on the cart, then confirm the count on the shelf."],
+  twin: ["Twin view", "The cart, the rack and the bays, with the weights and lights the engine reports."],
+  runner: ["Scenario runner", "Run the scripted milestone, the 10-run bar, or a single test card."],
+  shelf: ["Shelf check", "Test a shelf photo against the task. A box has to be found before the check can close."],
+  lab: ["Simulation lab", "Seeded faults over many trials: how often each policy closes a restock it should have held open."],
+  fool: ["Try to fool it", "Pick a mistake a stocker could make and see whether the checks hold."],
+};
+
+function frame(view) {
+  const [title, lede] = VIEW_COPY[view] ?? VIEW_COPY.twin;
+  const t = document.getElementById("view-title");
+  const l = document.getElementById("view-lede");
+  if (t) t.textContent = title;
+  if (l) l.textContent = lede;
+  document.title = `${title} - StockTrace`;
+  document.getElementById("live-qr")?.toggleAttribute("hidden", view !== "stocker");
+  for (const span of document.querySelectorAll("#honesty span")) {
+    if (span.firstElementChild) continue;
+    const m = span.textContent.match(/^(SIMULATED|PROPOSED|RECORDED|LIVE|CONCEPT)\b\s*(?:[—/]\s*)?/);
+    if (!m) continue;
+    const rest = span.textContent.slice(m[0].length);
+    span.textContent = rest.charAt(0).toUpperCase() + rest.slice(1);
+    const b = document.createElement("b");
+    b.dataset.k = m[1].toLowerCase();
+    b.textContent = m[1];
+    span.prepend(b);
+  }
+}
+
 globalThis.StockTraceHooks = {
   afterRender(view, main, state) {
+    frame(view);
     if (view === "twin") mountTwin(main, state);
   },
 };
 
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
   addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+}
+
+{
+  const sync = () => {
+    const c = document.getElementById("console");
+    if (c) document.body.classList.toggle("on-landing", scrollY + innerHeight * 0.4 < c.offsetTop);
+  };
+  addEventListener("scroll", sync, { passive: true });
+  addEventListener("resize", sync);
+  addEventListener("load", sync);
 }

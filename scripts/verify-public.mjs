@@ -1,5 +1,6 @@
 // Optional end-to-end check of the static build in a real browser (not part of npm test).
 // Needs `npm i --no-save playwright` and a running `npm run build && npm run preview`.
+import { readFileSync } from "node:fs";
 const { chromium } = await import("playwright");
 const base = process.env.BASE_URL || "http://127.0.0.1:4173/";
 const browser = await chromium.launch({ args: ["--no-proxy-server", "--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -91,14 +92,14 @@ console.log("   apply result:", (await page.locator("#apply-result").textContent
 await go("lab");
 await page.click("#lab-run"); await page.waitForTimeout(1500);
 ok("lab: run produces tables", await page.locator("table.data").count() >= 1);
-ok("lab: build record shows", /186/.test(await page.locator("#lab-record").textContent()), (await page.locator("#lab-record").textContent()).slice(0, 120));
+ok("lab: build record shows", new RegExp(`${JSON.parse(readFileSync(new URL("../web/public/test-run.json", import.meta.url), "utf8")).passed} of`).test(await page.locator("#lab-record").textContent()), (await page.locator("#lab-record").textContent()).slice(0, 120));
 
 // Fool
 await go("fool");
 const picks = await page.locator("#fool-picks button").count(); ok("fool: picks listed", picks > 3, String(picks));
 await page.locator("#fool-picks button").nth(1).click(); await page.waitForTimeout(600);
 ok("fool: result shown", (await page.locator("#fool-result").textContent()).length > 40, (await page.locator("#fool-result").textContent()).replace(/\s+/g, " ").slice(0, 100));
-ok("fool: score updates", /Caught \d+ of \d+/.test(await page.locator("#fool-score").textContent()), await page.locator("#fool-score").textContent());
+ok("fool: score updates", /Held open \d+ of \d+/.test(await page.locator("#fool-score").textContent()), await page.locator("#fool-score").textContent());
 
 // Offline reload
 await go("twin"); await page.waitForTimeout(2500);

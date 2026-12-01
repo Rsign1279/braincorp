@@ -8,12 +8,12 @@ export function buildFoolRoot() {
   root.className = "grid ext-view";
   root.innerHTML = `
     <section class="card">
-      <h2>Try to fool it <span class="tag sim">SIMULATED</span></h2>
-      <p class="muted">Pick a mistake a stocker could make. A scan alone would close each one. The rules engine decides whether the three checks do.</p>
-      <p class="score" id="fool-score"><span class="tag sim">SIMULATED</span> Caught ${board.caught} of ${board.attempts}.</p>
+      <h2>Pick a mistake <span class="tag sim">SIMULATED</span></h2>
+      <p class="muted">A scan alone would close each one. The rules engine decides whether the three checks do.</p>
+      <p class="score" id="fool-score">Held open ${board.caught} of ${board.attempts}.</p>
       <div class="chips" id="fool-picks"></div>
-      <p class="muted" id="fool-plain" style="margin-top:12px"></p>
-      <div class="grid cols-2" id="fool-result"></div>
+      <p id="fool-plain" class="fool-plain"></p>
+      <div class="versus" id="fool-result"></div>
     </section>`;
   const picks = root.querySelector("#fool-picks");
   const plain = root.querySelector("#fool-plain");
@@ -21,15 +21,17 @@ export function buildFoolRoot() {
   const show = (trick) => {
     plain.textContent = trick.plain;
     result.innerHTML = `
-      <article class="versus-card closed">
-        <h3>Scan-only</h3><p class="result">Would close</p>
+      <div class="side">
+        <h3>A scan alone</h3>
+        <p class="verdict bad">Closes the restock</p>
         <p class="muted">A scan-only policy marks the restock done on the code alone.</p>
-      </article>
-      <article class="versus-card ${trick.caught ? "caught" : "closed"}">
-        <h3>Three checks</h3><p class="result">${trick.caught ? "Stays open" : "Closed"}</p>
+      </div>
+      <div class="side">
+        <h3>The three checks</h3>
+        <p class="verdict ${trick.caught ? "ok" : "bad"}">${trick.caught ? "Holds it open" : "Closes the restock"}</p>
         <p class="muted"></p>
-      </article>`;
-    result.querySelector(".versus-card:last-child .muted").textContent = `Rules engine status ${trick.status}. ${trick.message}`;
+      </div>`;
+    result.querySelector(".side:last-child .muted").textContent = `Rules engine status ${trick.status}. ${trick.message}`;
   };
   for (const [i, trick] of board.tricks.entries()) {
     const button = document.createElement("button");

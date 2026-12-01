@@ -5,7 +5,7 @@
 // - pitch/, qa/, the rest of firmware/ and cad/ (only firmware/host and cad/web) and the tests are not shipped.
 import { createHash } from "node:crypto";
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { join, extname, relative, resolve, dirname } from "node:path";
+import { join, extname, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
 
@@ -85,13 +85,6 @@ const INDEX_COPY = [
       </div>`],
 ];
 
-// Copy edits applied to web/extras.js before bundling. The twin card heading lives in the 3D card markup,
-// which another branch is reworking, so it is handled here instead of in the source. A missing "from" fails the build.
-const EXTRAS_COPY = [
-  ['<h2>Cart and rack <span class="tag sim">SIMULATED</span> <span class="tag concept">CAD concept</span></h2>',
-    '<h2>Cart and rack</h2>\n    <p class="note">Concept drawn from our CAD. Nothing is built.</p>'],
-];
-
 function applyCopy(text, pairs, label) {
   let out = text;
   for (const [from, to] of pairs) {
@@ -110,17 +103,6 @@ async function transformIndex(html) {
   if (start < 0 || end < start) throw new Error("app/index.html changed: cannot find the live-qr section");
   return out.slice(0, start) + LIVE_QR + out.slice(end);
 }
-
-const extrasCopy = {
-  name: "extras-copy",
-  setup(b) {
-    b.onLoad({ filter: /web[\\/]extras\.js$/ }, async (args) => ({
-      contents: applyCopy(await readFile(args.path, "utf8"), EXTRAS_COPY, "web/extras.js"),
-      loader: "js",
-      resolveDir: dirname(args.path),
-    }));
-  },
-};
 
 const nodeStubs = {
   name: "node-stubs",
@@ -171,7 +153,7 @@ export async function buildPublic({ outDir = join(root, "dist"), quiet = false }
     target: "es2022",
     minify: true,
     legalComments: "none",
-    plugins: [extrasCopy, nodeStubs],
+    plugins: [nodeStubs],
     logLevel: quiet ? "silent" : "warning",
   });
 

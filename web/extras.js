@@ -38,8 +38,8 @@ function twinCard() {
   const card = document.createElement("section");
   card.className = "card twin3d";
   card.innerHTML = `
-    <h2>Cart and rack <span class="tag sim">SIMULATED</span> <span class="tag concept">CAD concept</span></h2>
-    <p class="muted twin3d-note">This procedural CAD concept uses placeholder dimensions. Weights, cart LEDs and bay states are the engine's, the same as the readings below.</p>
+    <h2>Cart and rack</h2>
+    <p class="muted twin3d-note">Concept drawn from our CAD. Nothing is built, and the dimensions are placeholders. Weights, cart LEDs and bay states come from the engine, the same as the readings below.</p>
     <div class="twin3d-stage" id="twin3d-stage">
       <canvas id="twin3d-canvas" aria-label="Three-dimensional view of the StockTrace cart: a table with two totes on weighed slots S1 and S2, and a rack with bays A1 to B3."></canvas>
       <div class="twin3d-hud" id="twin3d-hud"></div>

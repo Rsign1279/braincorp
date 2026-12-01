@@ -5,7 +5,7 @@
 // - pitch/, qa/, the rest of firmware/ and cad/ (only firmware/host and cad/web) and the tests are not shipped.
 import { createHash } from "node:crypto";
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { join, extname, relative, resolve } from "node:path";
+import { join, extname, relative, resolve, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
 
@@ -13,7 +13,6 @@ const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
 // Ordered, longest first. Applied to every text file in the output.
 export const SCRUB = [
-  ["Laptop-only demo · IGNITE Brain Corp pitch", "Laptop-only demo · class pitch"],
   ["LocateAnything, if shown, is recorded — research evaluation, not part of the product.",
     "A precomputed shelf fallback, when shown, is recorded. It is not a live detector result."],
   ["Not live Walmart or BrainOS data", "Not live store data"],
@@ -52,13 +51,13 @@ const ADD_TABS = `
 const LIVE_QR = `<section id="live-qr" class="live-qr" aria-label="Scanner input">
       <div class="live-qr-copy">
         <h2>Scanner input</h2>
-        <p class="muted">A USB scanner types its code and presses Enter, so click away from any field before you scan. The webcam reads QR codes with the browser's BarcodeDetector where it exists. No QR library is bundled. The shortcut buttons on the Stocker tab are simulated.</p>
+        <p class="muted">A USB scanner types its code and presses Enter, so click away from any field before you scan. The webcam reads QR codes with the browser's BarcodeDetector where it exists. No QR library is bundled.</p>
       </div>
       <div class="live-qr-actions">
         <div class="row">
           <button type="button" class="btn" id="cart-connect">Connect cart (USB)</button>
           <button type="button" class="btn ghost hidden" id="cart-disconnect">Disconnect cart</button>
-          <span class="muted" id="cart-status" role="status">Cart hardware is SIMULATED until a cart is connected in Chrome or Edge.</span>
+          <span class="muted" id="cart-status" role="status">Cart hardware is simulated until a cart is connected in Chrome or Edge.</span>
         </div>
         <div class="row">
           <button type="button" class="btn" id="webcam-start">Start webcam</button>
@@ -71,26 +70,13 @@ const LIVE_QR = `<section id="live-qr" class="live-qr" aria-label="Scanner input
 
 // Each entry is [from, to]. A missing "from" fails the build, so a change to app/ is noticed.
 const INDEX_COPY = [
-  ["<title>StockTrace — laptop-only demo (SIMULATED)</title>", "<title>StockTrace</title>\n  <meta name=\"description\" content=\"StockTrace closes a restock only when the QR code, the scale, and a fresh look at the shelf agree. Simulated, live, recorded and proposed parts are labeled.\">\n  <meta name=\"theme-color\" content=\"#11151a\">"],
+  ["<title>StockTrace — laptop-only demo (simulated)</title>", "<title>StockTrace</title>\n  <meta name=\"description\" content=\"StockTrace closes a restock only when the QR code, the scale, and a fresh look at the shelf agree. Simulated, live, recorded and proposed parts are labeled.\">\n  <meta name=\"theme-color\" content=\"#11151a\">"],
   ['<link rel="stylesheet" href="/app/styles.css">', '<link rel="preload" href="/web/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>\n  <link rel="preload" href="/web/fonts/atkinson.woff2" as="font" type="font/woff2" crossorigin>\n  <link rel="stylesheet" href="/app/styles.css">\n  <link rel="stylesheet" href="/web/theme.css">\n  <link rel="stylesheet" href="/web/extras.css">'],
   ['<a href="#runner" data-view="runner">Scenario runner</a>', (m) => m + ADD_TABS],
   ['<script src="/app/ui.js" type="module"></script>', (m) => `<script src="/web/extras.js" type="module"></script>\n  ${m}`],
-  ['<p class="sub">Laptop-only demo · IGNITE Brain Corp pitch</p>', ""],
-  ['<p class="float-label reveal">Floating: DEMO-CEREAL case ', '<p class="float-label reveal">DEMO-CEREAL case '],
-  [`<div class="hero-chips">
-              <span>QR identity</span><span>Slot weights</span>
-              <span>Shelf check</span><span>Backroom to shelf</span>
-            </div>
-            <hr>
-            <p class="statement">Restock proof for<br>the last fifty feet.</p>`,
-   `<p class="statement">Restock proof for<br>the last fifty feet.</p>
-            <p class="hero-lede">A restock closes only when the QR code on the tote, the weight on the cart slot, and a fresh look at the shelf agree.</p>`],
-  ['data-go="picker">Start a pick</button>', 'data-go="picker">Start a pick</button>'],
   ['data-go="twin">See how it works</button>', 'data-go="twin">Open the aisle</button>'],
   ["<dt>160</dt><dd>automated tests</dd>", "<dt>__TESTS__</dt><dd>automated tests in the recorded run</dd>"],
-  ['<span class="tag">CAD concept</span>', '<span class="tag concept">CAD concept</span>'],
   [`<div class="console-head">
-        <p class="eyebrow">Live demo console</p>
         <h2 class="display">The restock,<br>step by step</h2>
       </div>`,
    `<div class="console-head">
@@ -99,19 +85,11 @@ const INDEX_COPY = [
       </div>`],
 ];
 
-// Copy in app/ui.js that reads as internal or template text. Applied to dist/app/ui.js only.
-const UI_COPY = [
-  ['"No message"', '"Ready."'],
-  ["Stocker · ${t.id} ", "Restock ${t.id} "],
-  ['QR input <span class="tag">manual / SIMULATED</span>', 'QR input <span class="tag sim">SIMULATED</span>'],
-  ["SIMULATED shortcut chips — type a payload here only for manual entry. USB wedge scans when this field is not focused.", "The shortcut buttons are simulated. Type a payload only for manual entry. A USB scanner works when no field is focused."],
-  ["Fresh shelf check <span class=\"tag\">associate confirms qty</span>", "Fresh shelf check"],
-  ["Proof is the bay QR + a fresh check (R6–R8). The shelf guide is not evidence.", "The bay QR and a fresh look at the shelf are the proof (rules R6 to R8), and a person confirms the count. The shelf guide is not evidence."],
-  ["Twin view · two-bay aisle ", "Aisle bays "],
-  ['<h2>Picker <span class="tag sim">', '<h2>Pick task <span class="tag sim">'],
-  ['<h2>Scenario runner <span class="tag sim">', '<h2>Test cards <span class="tag sim">'],
-  ["${hardwareMode()} load cell · ${slot} ${slot === \"S1\" ? \"(left)\" : \"(right)\"}", "${slot === \"S1\" ? \"Left\" : \"Right\"} slot ${slot}, ${hardwareMode()} load cell"],
-  ["Cards from Sentinel's qa/SCENARIO_CARDS.md. Thresholds from SPEC.md v0.1.", "One card per rule edge case. Thresholds come from SPEC.md v0.1."],
+// Copy edits applied to web/extras.js before bundling. The twin card heading lives in the 3D card markup,
+// which another branch is reworking, so it is handled here instead of in the source. A missing "from" fails the build.
+const EXTRAS_COPY = [
+  ['<h2>Cart and rack <span class="tag sim">SIMULATED</span> <span class="tag concept">CAD concept</span></h2>',
+    '<h2>Cart and rack</h2>\n    <p class="note">Concept drawn from our CAD. Nothing is built.</p>'],
 ];
 
 function applyCopy(text, pairs, label) {
@@ -133,6 +111,17 @@ async function transformIndex(html) {
   return out.slice(0, start) + LIVE_QR + out.slice(end);
 }
 
+const extrasCopy = {
+  name: "extras-copy",
+  setup(b) {
+    b.onLoad({ filter: /web[\\/]extras\.js$/ }, async (args) => ({
+      contents: applyCopy(await readFile(args.path, "utf8"), EXTRAS_COPY, "web/extras.js"),
+      loader: "js",
+      resolveDir: dirname(args.path),
+    }));
+  },
+};
+
 const nodeStubs = {
   name: "node-stubs",
   setup(b) {
@@ -151,7 +140,6 @@ export async function buildPublic({ outDir = join(root, "dist"), quiet = false }
   });
   await rm(join(outDir, "app/index.html"));
   await writeFile(join(outDir, "index.html"), await transformIndex(await readFile(join(root, "app/index.html"), "utf8")));
-  await writeFile(join(outDir, "app/ui.js"), applyCopy(await readFile(join(root, "app/ui.js"), "utf8"), UI_COPY, "app/ui.js"));
 
   // The serial protocol module that app/lib imports as ../../firmware/host/.
   await cp(join(root, "firmware/host"), join(outDir, "firmware/host"), { recursive: true });
@@ -167,12 +155,10 @@ export async function buildPublic({ outDir = join(root, "dist"), quiet = false }
   for (const [from, to] of [
     ["node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2", "archivo.woff2"],
     ["node_modules/@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2", "atkinson.woff2"],
-    ["node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2", "plex-mono-400.woff2"],
   ]) await cp(join(root, from), join(outDir, "web/fonts", to));
   for (const [from, to] of [
     ["node_modules/@fontsource-variable/archivo/LICENSE", "LICENSE-archivo.txt"],
     ["node_modules/@fontsource-variable/atkinson-hyperlegible-next/LICENSE", "LICENSE-atkinson.txt"],
-    ["node_modules/@fontsource/ibm-plex-mono/LICENSE", "LICENSE-plex-mono.txt"],
   ]) await cp(join(root, from), join(outDir, "web/fonts", to));
   await build({
     entryPoints: { extras: join(root, "web/extras.js") },
@@ -185,7 +171,7 @@ export async function buildPublic({ outDir = join(root, "dist"), quiet = false }
     target: "es2022",
     minify: true,
     legalComments: "none",
-    plugins: [nodeStubs],
+    plugins: [extrasCopy, nodeStubs],
     logLevel: quiet ? "silent" : "warning",
   });
 

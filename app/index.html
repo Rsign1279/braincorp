@@ -3,13 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>StockTrace — laptop-only demo (SIMULATED)</title>
+  <title>StockTrace — laptop-only demo (simulated)</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/app/styles.css">
 </head>
 <body class="fx">
   <canvas id="fx-stage" aria-hidden="true"></canvas>
-  <div class="fx-light" aria-hidden="true"><i></i><i></i><i></i></div>
   <div id="app">
     <header class="top">
       <nav class="tabs" id="tabs" aria-label="Demo views">
@@ -22,13 +21,11 @@
         <span class="rule" aria-hidden="true"></span>
         <div>
           <h1>StockTrace</h1>
-          <p class="sub">Laptop-only demo · IGNITE Brain Corp pitch</p>
         </div>
         <span class="rule" aria-hidden="true"></span>
       </div>
       <div class="banners">
-        <span class="tag sim" id="hw-badge">SIMULATED</span>
-        <span class="tag">Not live Walmart or BrainOS data</span>
+        <span class="hw-status" id="hw-badge" data-mode="SIMULATED" role="status">Simulated hardware</span>
         <button type="button" class="say" data-go="console">Open the demo</button>
       </div>
       <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="tabs"><span></span><span></span></button>
@@ -38,15 +35,11 @@
       <section class="panel hero" data-shape="case" aria-label="StockTrace">
         <h2 class="side-word left reveal">Scan</h2>
         <h2 class="side-word right reveal">Verify</h2>
-        <p class="float-label reveal">Floating: DEMO-CEREAL case <span class="tag sim">SIMULATED SKU</span></p>
+        <p class="float-label reveal">DEMO-CEREAL case. This item is simulated.</p>
         <div class="hero-foot">
           <div class="hero-left reveal">
-            <div class="hero-chips">
-              <span>QR identity</span><span>Slot weights</span>
-              <span>Shelf check</span><span>Backroom to shelf</span>
-            </div>
-            <hr>
             <p class="statement">Restock proof for<br>the last fifty feet.</p>
+            <p class="hero-lede">A restock closes only when the QR code on the tote, the weight on the cart slot, and a fresh look at the shelf agree.</p>
           </div>
           <div class="hero-cta reveal">
             <button type="button" class="cta solid" data-go="picker">Start a pick</button>
@@ -77,20 +70,20 @@
       <section class="panel shaped" data-shape="wave" aria-label="How StockTrace checks a restock">
         <div class="shaped-head reveal">
           <h2 class="display">Every handoff,<br>verified.</h2>
-          <p class="muted-s">QR identity decides, and weight only confirms. Seeded store data is <span class="tag sim">SIMULATED</span>.</p>
+          <p class="muted-s">QR identity decides, and weight only confirms. The store data here is seeded and simulated.</p>
         </div>
-        <div class="cards">
-          <article class="wcard reveal"><span class="num">01</span><p>The stocker claims the task and scans the tote. Scan T02 by mistake and StockTrace says "Wrong tote."</p><h3>QR decides</h3></article>
-          <article class="wcard reveal"><span class="num">02</span><p>T01 goes on slot S1. When it lifts off the lit slot, the weight drop confirms the pull. <span class="tag sim">SIMULATED</span></p><h3>Weight confirms</h3></article>
-          <article class="wcard reveal"><span class="num">03</span><p>Scan bay A2 and it's "Wrong bay." Scan B3 and the task is AT_BAY, with slot S1's LED lit.</p><h3>Verified handoff</h3></article>
-          <article class="wcard reveal"><span class="num">04</span><p>Two units go on B3. The bay QR and the SKU QR are both read, and a person confirms the count.</p><h3>Shelf check</h3></article>
-        </div>
+        <ul class="cards">
+          <li class="wcard reveal"><h3>QR decides</h3><p>The stocker claims the task and scans the tote. Scan T02 by mistake and StockTrace says "Wrong tote."</p></li>
+          <li class="wcard reveal"><h3>Weight confirms</h3><p>T01 goes on slot S1. When it lifts off the lit slot, the weight drop confirms the pull. The weights are simulated.</p></li>
+          <li class="wcard reveal"><h3>Verified handoff</h3><p>Scan bay A2 and it's "Wrong bay." Scan B3 and the task is AT_BAY, with slot S1's LED lit.</p></li>
+          <li class="wcard reveal"><h3>Shelf check</h3><p>Two units go on B3. The bay QR and the SKU QR are both read, and a person confirms the count.</p></li>
+        </ul>
       </section>
 
       <section class="panel verify" data-shape="rig" aria-label="The StockTrace rig">
         <h2 class="mega reveal">Built to be checked.</h2>
         <p class="side-copy left reveal">Ready to see it work? Run the scripted restock and watch one task move from OPEN to VERIFIED.</p>
-        <p class="side-copy right reveal"><span class="tag">CAD concept</span> The rig is drawn from our CAD model, with placeholder sizes until the real parts are measured.</p>
+        <p class="side-copy right reveal">The rig is drawn from our CAD model, with placeholder sizes until the real parts are measured. Nothing is built.</p>
         <div class="verify-bar reveal">
           <button type="button" data-go="picker">Pick</button>
           <button type="button" data-go="twin">Weigh</button>
@@ -102,20 +95,19 @@
 
     <section id="console" class="console" aria-label="Live demo console">
       <div class="console-head">
-        <p class="eyebrow">Live demo console</p>
         <h2 class="display">The restock,<br>step by step</h2>
       </div>
-<div class="honesty" id="honesty"></div>
+    <div class="honesty" id="honesty"></div>
 
     <section id="live-qr" class="live-qr" aria-label="Live QR input">
       <div class="live-qr-copy">
-        <h2>Live QR <span class="tag">USB scanner or webcam</span></h2>
-        <p class="muted">USB keyboard-wedge: leave no text field focused, then scan (fast keystrokes ending in Enter). Webcam uses the browser BarcodeDetector API when available — no QR library is bundled. Shortcut chips stay <span class="tag sim">SIMULATED</span>.</p>
+        <h2>Live QR input</h2>
+        <p class="muted">A USB scanner types its code and presses Enter, so leave no text field focused when you scan. The webcam uses the browser's BarcodeDetector where it exists. No QR library is bundled.</p>
       </div>
       <div class="row" style="margin-bottom:8px">
         <button type="button" class="btn" id="cart-connect">Connect cart (USB)</button>
         <button type="button" class="btn ghost hidden" id="cart-disconnect">Disconnect cart</button>
-        <span class="muted" id="cart-status" role="status">Cart hardware is SIMULATED until a cart is connected in Chrome or Edge.</span>
+        <span class="muted" id="cart-status" role="status">Cart hardware is simulated until a cart is connected in Chrome or Edge.</span>
       </div>
       <div class="row">
         <button type="button" class="btn" id="webcam-start">Start webcam</button>
@@ -131,8 +123,9 @@
     </section>
 
     <footer class="foot">
-      <span>StockTrace is a student prototype. Store data is simulated.</span>
-      <span>Thresholds from SPEC.md v0.1 (tunable in config/rules.json). Hardware is simulated: cart LEDs, load cells, and shelf checks.</span>
+      <span>StockTrace is a student prototype. Store data is simulated, and so are the cart LEDs, load cells and shelf checks.</span>
+      <span>A robot re-check after a restock is a proposal, not a result.</span>
+      <span>Thresholds come from SPEC.md v0.1 and can be tuned in config/rules.json.</span>
       <span>LocateAnything, if shown, is recorded — research evaluation, not part of the product.</span>
     </footer>
   </div>

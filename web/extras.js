@@ -82,7 +82,7 @@ async function playScript() {
   if (playing) return;
   const mode = twin.state?.hardware?.mode ?? "SIMULATED";
   if (mode !== "SIMULATED") {
-    setStep(`The scripted restock is simulated. A cart is connected (${mode}), so it will not run.`);
+    setStep(`The scripted restock is simulated. A cart is connected (${mode.toLowerCase()}), so it will not run.`);
     return;
   }
   playing = true;
@@ -108,7 +108,7 @@ async function playScript() {
       await wait(pause);
     }
     const final = await (await fetch("/api/state")).json();
-    setStep(`Done. Task status ${final.restockTask.status}. The scale, tote lift and shelf check were SIMULATED.`);
+    setStep(`Done. Task status ${final.restockTask.status}. The scale, tote lift and shelf check were simulated.`);
   } finally {
     playing = false;
     button.disabled = false;
@@ -148,6 +148,15 @@ const VIEW_COPY = {
   fool: ["Try to fool it", "Pick a mistake a stocker could make and see whether the checks hold."],
 };
 
+// One plain sentence per view about what is simulated. Views whose own sections already say it have none.
+const VIEW_NOTE = {
+  picker: "This view replays simulated observations from a seeded aisle, not live store data.",
+  stocker: "This section uses simulated hardware, so the shortcut, place and lift buttons stand in for a real cart.",
+  twin: "The aisle and the cart in this view are simulated.",
+  runner: "Every run here is simulated, including the weights and the lights.",
+  fool: "The mistakes are simulated, and the verdicts come from the real rules engine.",
+};
+
 function frame(view) {
   const [title, lede] = VIEW_COPY[view] ?? VIEW_COPY.twin;
   const t = document.getElementById("view-title");
@@ -156,16 +165,10 @@ function frame(view) {
   if (l) l.textContent = lede;
   document.title = `${title} - StockTrace`;
   document.getElementById("live-qr")?.toggleAttribute("hidden", view !== "stocker");
-  for (const span of document.querySelectorAll("#honesty span")) {
-    if (span.firstElementChild) continue;
-    const m = span.textContent.match(/^(SIMULATED|PROPOSED|RECORDED|LIVE|CONCEPT)\b\s*(?:[—/]\s*)?/);
-    if (!m) continue;
-    const rest = span.textContent.slice(m[0].length);
-    span.textContent = rest.charAt(0).toUpperCase() + rest.slice(1);
-    const b = document.createElement("b");
-    b.dataset.k = m[1].toLowerCase();
-    b.textContent = m[1];
-    span.prepend(b);
+  const note = document.getElementById("honesty");
+  if (note) {
+    note.textContent = VIEW_NOTE[view] ?? "";
+    note.hidden = !VIEW_NOTE[view];
   }
 }
 

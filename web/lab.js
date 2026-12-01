@@ -26,8 +26,8 @@ export function buildLabRoot() {
   root.className = "grid ext-view";
   root.innerHTML = `
     <section class="card">
-      <h2>Assumptions <span class="tag sim">SIMULATED</span></h2>
-      <p class="muted">Each trial is one restock with a seeded set of faults. The rates are assumptions, not a store measurement. Change one and the run repeats.</p>
+      <h2>Assumptions</h2>
+      <p class="muted">Each trial is one restock with a seeded set of faults. The rates are assumptions for a simulation, not a store measurement. Change one and the run repeats.</p>
       <form id="lab-form" class="lab-form"></form>
       <div class="row" style="margin-top:20px"><button type="button" class="btn good" id="lab-run">Run again</button></div>
     </section>
@@ -35,7 +35,7 @@ export function buildLabRoot() {
       <section class="card"><h2>False closes</h2><div id="lab-chart"></div></section>
       <section class="card"><h2>First trials of this run</h2><div id="lab-table"></div></section>
     </div>
-    <section class="card"><h2>Build record <span class="tag recorded">RECORDED</span></h2><p class="muted" id="lab-record">Loading the recorded test run…</p></section>`;
+    <section class="card"><h2>Build record</h2><p class="muted" id="lab-record">Loading the recorded test run…</p></section>`;
 
   const form = root.querySelector("#lab-form");
   for (const [legend, fields] of GROUPS) {
@@ -85,7 +85,7 @@ function draw(root, input) {
         <tr class="ok"><th scope="row">Three-check</th><td class="num">${result.threeCheck.falseClosed} / ${result.trials}</td><td class="num">${pct(result.threeCheck.falseCloseRate)}</td></tr>
       </tbody>
     </table>
-    <p class="muted" style="margin-top:12px"><span class="tag sim">SIMULATED</span> Seed ${result.seed}. ${result.trials} trials, ${result.correct} with no fault. Three-check left ${result.threeCheck.falseOpen} good restocks open (${pct(result.threeCheck.falseOpenRate)}).</p>`;
+    <p class="muted" style="margin-top:12px">Simulated with seed ${result.seed}. ${result.trials} trials, ${result.correct} with no fault. Three-check left ${result.threeCheck.falseOpen} good restocks open (${pct(result.threeCheck.falseOpenRate)}).</p>`;
   const rows = result.examples.map((example) => {
     const faults = Object.entries(example.fault).filter(([, on]) => on).map(([name]) => name);
     return `<tr><td>${example.trial}</td><td>${faults.length ? faults.join(", ") : "none"}</td><td>${example.scanClosed ? "closed" : "open"}</td><td>${example.threeClosed ? "closed" : "open"}</td></tr>`;

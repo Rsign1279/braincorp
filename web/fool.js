@@ -8,7 +8,7 @@ export function buildFoolRoot() {
   root.className = "grid ext-view";
   root.innerHTML = `
     <section class="card">
-      <h2>Pick a mistake <span class="tag sim">SIMULATED</span></h2>
+      <h2>Pick a mistake</h2>
       <p class="muted">A scan alone would close each one. The rules engine decides whether the three checks do.</p>
       <p class="score" id="fool-score">Held open ${board.caught} of ${board.attempts}.</p>
       <div class="chips" id="fool-picks"></div>

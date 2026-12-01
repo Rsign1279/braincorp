@@ -89,10 +89,9 @@ function threshold() {
   return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0.1;
 }
 
-function setTag(text, kind) {
-  const el = $("detector-tag");
-  el.textContent = text;
-  el.className = `tag ${kind}`;
+const GENERATED = "Generated drawing, not a real store shelf.";
+function setCaption(text) {
+  $("detector-tag").textContent = text;
 }
 
 function setStatus(text) {
@@ -128,7 +127,6 @@ async function startDetector() {
   }
   const button = $("load-detector");
   button.disabled = true;
-  setTag("Loading", "live");
   setProgress(0);
   setStatus("Loading the detector library from a public CDN. No key is used. Sample photos still show recorded boxes.");
   try {
@@ -141,14 +139,12 @@ async function startDetector() {
       setStatus(`Loading ${file}${pct == null ? "" : ` ${pct}%`}. Recorded sample boxes still work while this runs.`);
     }, config?.modelId || MODEL);
     setProgress(null);
-    setTag(runtime === "graphics processor" ? "Live, graphics" : "Live, portable", "live");
     setStatus(`Live detector ready on the ${runtime}. Weights came from a public CDN.`);
     return detector;
   } catch (err) {
     loader = null;
     detector = null;
     setProgress(null);
-    setTag("Recorded fallback", "recorded");
     setStatus(`The live detector failed to load: ${err?.message || "unknown error"}. No live score was invented. Sample photos keep their recorded boxes.`);
     return null;
   } finally {
@@ -278,12 +274,12 @@ function renderSamples(pack) {
   const model = pack.model;
   if (model?.query) $("query").value = model.query;
   if (typeof model?.threshold === "number") $("threshold").value = Number(model.threshold).toFixed(2);
-  const drawing = `<p class="muted"><span class="tag sim">SIMULATED</span> Generator rectangles: ${pack.found}/${pack.imagesWithProduct} images where the script placed a cereal box, ${pack.falsePositives} false positives. Seed ${pack.seed}. Sample size ${pack.sampleSize}. This is not the model's accuracy.</p>`;
+  const drawing = `<p class="muted">Generator rectangles: ${pack.found}/${pack.imagesWithProduct} images where the script placed a cereal box, ${pack.falsePositives} false positives. Seed ${pack.seed}. Sample size ${pack.sampleSize}. This is not the model's accuracy.</p>`;
   if (model?.kind === "LIVE") {
     const frame = model.tile ? "Overlapping tiles." : "Full frame.";
     const seconds = typeof model.latencyAvgMs === "number" ? `${(model.latencyAvgMs / 1000).toFixed(1)} s` : "n/a";
     card.innerHTML = `
-      <h2>Recorded detector result <span class="tag recorded">RECORDED</span></h2>
+      <h2>Recorded detector result</h2>
       <p class="muted">A measured detector result on generated shelf images, not store photos. It was computed ahead of time and is replayed here.</p>
       <dl class="figures">
         <div><dt>${model.found}/${model.imagesWithProduct}</dt><dd>images with the product had a box kept</dd></div>
@@ -305,7 +301,7 @@ function renderSamples(pack) {
     if (opening) showSample(opening);
   } else {
     card.innerHTML = `
-      <h2>Detector result <span class="tag sim">SIMULATED</span></h2>
+      <h2>Detector result</h2>
       <p class="muted">No measured detector result is published. The numbers below are the drawing script only.</p>
       ${drawing}
     `;
@@ -317,11 +313,11 @@ async function showSample(image) {
   const query = $("query").value.trim() || "cereal box";
   const img = await loadImage(`/web/samples/${image.file}`);
   const evidence = evidenceForImage(image, query, taskSku());
-  paint(img, evidence.boxes, "RECORDED");
+  paint(img, evidence.boxes, "recorded");
   lastDraw = { image, source: "recorded-fallback", evidence, bayId: image.bayId };
   store.lastEvidence = evidence;
-  listBoxes(evidence, "RECORDED");
-  setTag("Recorded fallback", "recorded");
+  listBoxes(evidence, "recorded");
+  setCaption(GENERATED);
   setStatus(`Recorded boxes for “${query}” in bay ${image.bayId}. ${evidence.found ? `${evidence.visibleQty} kept.` : "Nothing kept, so the task stays open."}`);
   if (detector) {
     try {
@@ -352,8 +348,8 @@ function paint(source, boxes, tag) {
   ctx.drawImage(source, 0, 0, width, height);
   ctx.lineWidth = Math.max(2, width / 160);
   ctx.font = `600 ${Math.max(11, Math.round(width / 40))}px "Atkinson Hyperlegible Next Variable", system-ui, sans-serif`;
-  ctx.strokeStyle = tag === "LIVE" ? "#3dba74" : "#c9bcff";
-  ctx.fillStyle = tag === "LIVE" ? "#3dba74" : "#c9bcff";
+  ctx.strokeStyle = tag === "live" ? "#3dba74" : "#c9bcff";
+  ctx.fillStyle = tag === "live" ? "#3dba74" : "#c9bcff";
   for (const box of boxes) {
     const w = box.xmax - box.xmin;
     const h = box.ymax - box.ymin;
@@ -364,21 +360,16 @@ function paint(source, boxes, tag) {
     ctx.fillRect(box.xmin, y - 14, tw, 18);
     ctx.fillStyle = "#0a1016";
     ctx.fillText(text, box.xmin + 4, y);
-    ctx.fillStyle = tag === "LIVE" ? "#3dba74" : "#c9bcff";
+    ctx.fillStyle = tag === "live" ? "#3dba74" : "#c9bcff";
   }
 }
 
 function listBoxes(evidence, tag) {
   const list = $("box-list");
   list.replaceChildren();
-  const kind = tag === "LIVE" ? "live" : "recorded";
-  const label = tag === "LIVE" ? "Live" : "Recorded";
   const add = (text) => {
     const item = document.createElement("li");
-    const mark = document.createElement("span");
-    mark.className = `tag ${kind}`;
-    mark.textContent = label;
-    item.append(mark, document.createTextNode(` ${text}`));
+    item.textContent = text;
     list.append(item);
   };
   if (!evidence.boxes.length) {
@@ -401,12 +392,13 @@ function repaintLive(raw, bayId, source) {
     threshold: threshold(),
     source: "live-detector",
   });
-  if (source) paint(source, evidence.boxes, "LIVE");
-  else if (lastDraw?.element) paint(lastDraw.element, evidence.boxes, "LIVE");
+  const ownImage = !lastDraw?.image;
+  if (source) paint(source, evidence.boxes, "live");
+  else if (lastDraw?.element) paint(lastDraw.element, evidence.boxes, "live");
   lastDraw = { ...lastDraw, source: "live-detector", evidence, raw, bayId, element: source || lastDraw?.element };
   store.lastEvidence = evidence;
-  listBoxes(evidence, "LIVE");
-  setTag(runtime === "graphics processor" ? "Live, graphics" : "Live, portable", "live");
+  listBoxes(evidence, "live");
+  setCaption(ownImage ? "Your own image. The boxes come from the live detector." : `${GENERATED} The boxes come from the live detector.`);
   const kept = evidence.visibleQty;
   setStatus(kept
     ? `Live detector kept ${kept} box${kept === 1 ? "" : "es"} at or above ${threshold()}.`
@@ -419,7 +411,8 @@ async function onUpload(file) {
   const url = URL.createObjectURL(file);
   try {
     const img = await loadImage(url);
-    paint(img, [], "LIVE");
+    paint(img, [], "live");
+    setCaption("Your own photo. Boxes appear only if the live detector returns them.");
     lastDraw = { element: img, bayId: "B3", source: "upload" };
     store.lastEvidence = null;
     setStatus(`Photo “${file.name}” is on screen. Loading the live detector, then drawing only boxes it returns.`);
@@ -466,9 +459,10 @@ async function startCamera() {
   video.srcObject = stream;
   await video.play();
   lastDraw = { element: video, bayId: "B3", source: "camera" };
+  setCaption("Live camera frame. Boxes appear only if the live detector returns them.");
   const tick = async () => {
     if (!cameraOn) return;
-    paint(video, lastDraw?.evidence?.boxes ?? [], detector ? "LIVE" : "RECORDED");
+    paint(video, lastDraw?.evidence?.boxes ?? [], detector ? "live" : "recorded");
     if (detector && !busy) {
       busy = true;
       try {
@@ -510,9 +504,9 @@ function applyLast() {
       source: evidence.source,
     });
     refreshApp();
-    const tag = evidence.source === "live-detector" ? "LIVE" : "RECORDED";
+    const from = evidence.source === "live-detector" ? "live detector" : "recorded boxes";
     const closed = state.restockTask.status;
-    out.textContent = `${tag} shelf evidence. Task is ${closed}. The tote and the lift on this path are SIMULATED. ${state.message || ""}`.trim();
+    out.textContent = `Shelf evidence from the ${from}. Task is ${closed}. The tote and the lift on this path are simulated. ${state.message || ""}`.trim();
   } catch (err) {
     out.textContent = err.message;
   }
@@ -561,7 +555,7 @@ async function scoreLive() {
       return;
     }
   }
-  out.textContent = `LIVE this session, ${runtime}. Query “${query}”. Found ${found}/${withProduct} images that contain it. False positives ${falsePositives}/${without}. Sample size ${scored}. Threshold ${threshold()}. ${published?.tile ? "Tiling on." : "Full frame."}`;
+  out.textContent = `Scored live in this session on the ${runtime}. Query “${query}”. Found ${found}/${withProduct} images that contain it. False positives ${falsePositives}/${without}. Sample size ${scored}. Threshold ${threshold()}. ${published?.tile ? "Tiling on." : "Full frame."}`;
 }
 
 export function buildShelfRoot() {
@@ -570,8 +564,9 @@ export function buildShelfRoot() {
   root.innerHTML = `
     <div class="grid cols-2">
       <section class="card">
-        <h2>Shelf photo <span class="tag" id="detector-tag">Detector idle</span></h2>
+        <h2>Shelf photo</h2>
         <div class="photo-frame"><canvas id="shelf-canvas" width="512" height="384" aria-label="Shelf photo with detection boxes"></canvas></div>
+        <p id="detector-tag" class="photo-caption">${GENERATED}</p>
         <p id="detector-status" class="muted" role="status">Pick a sample below to see its recorded boxes, or test your own photo.</p>
         <progress id="detector-progress" max="100" value="0" hidden aria-label="Detector download"></progress>
         <ul id="box-list" class="box-list"></ul>
@@ -582,7 +577,7 @@ export function buildShelfRoot() {
         <p id="apply-result" class="muted" role="status"></p>
       </section>
       <section class="card">
-        <h2>Detector <span class="tag live">LIVE once loaded</span></h2>
+        <h2>Detector</h2>
         <p class="muted">The model runs in this browser and its weights come from a public CDN, so it needs the network. Nothing is drawn until it returns boxes. If it fails, samples keep their recorded boxes.</p>
         <label class="field" for="query">Find</label>
         <input type="text" id="query" value="cereal box" autocomplete="off">
@@ -600,7 +595,7 @@ export function buildShelfRoot() {
       </section>
     </div>
     <section class="card">
-      <h2>Sample photos <span class="tag sim">SIMULATED</span></h2>
+      <h2>Sample photos</h2>
       <p class="muted">Generated shelf images, not store photos. Each is labeled with its bay and how many boxes the generator drew.</p>
       <div id="sample-grid" class="sample-grid"></div>
     </section>

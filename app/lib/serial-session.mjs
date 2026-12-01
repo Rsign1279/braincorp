@@ -13,9 +13,9 @@ import { createLineFramer } from "./serial-framing.mjs";
 export const SERIAL_BAUD = 115200;
 export const HELLO_TIMEOUT_MS = 5000;
 export const SERIAL_UNSUPPORTED =
-  "Web Serial is not available in this browser. Use Chrome or Edge. Cart hardware stays SIMULATED.";
+  "Web Serial is not available in this browser. Use a desktop browser that implements it. Cart hardware stays SIMULATED.";
 export const HELLO_TIMEOUT_MESSAGE =
-  "No hello from the cart within 5 s. Check the USB data cable and that the ESP32 is powered, then try Connect again. Hardware stays SIMULATED.";
+  "No hello from the cart within 5 s. Check the USB data cable and that the cart controller is powered, then try Connect again. Hardware stays SIMULATED.";
 export const SERIAL_DISCONNECTED = "Cart disconnected. Hardware is SIMULATED again.";
 
 export function isShelfLedCommand(cmd, fields = {}) {

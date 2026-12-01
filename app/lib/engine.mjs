@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { createClock } from "./clock.mjs";
 import { MESSAGES, parseQr } from "./qr.mjs";
 import {
@@ -24,10 +21,16 @@ import {
   MODE_SWITCH_MID_RUN,
 } from "./serial-resume.mjs";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "../", "../");
-
 function loadJson(rel) {
-  return JSON.parse(readFileSync(join(root, rel), "utf8"));
+  const builtin = globalThis.process?.getBuiltinModule;
+  if (typeof builtin !== "function") {
+    throw new Error("Pass seed and rules into createEngine. This page does not read files.");
+  }
+  const fs = builtin.call(globalThis.process, "node:fs");
+  const path = builtin.call(globalThis.process, "node:path");
+  const url = builtin.call(globalThis.process, "node:url");
+  const root = path.join(path.dirname(url.fileURLToPath(import.meta.url)), "../", "../");
+  return JSON.parse(fs.readFileSync(path.join(root, rel), "utf8"));
 }
 
 // Sentinel stress fixes (B2–B7, C1) user-facing / log wording.
@@ -201,9 +204,9 @@ export function createEngine(options = {}) {
       cradle: deepClone(raw.cradle),
       message: "",
       honesty: [
-        "SIMULATED — aisle, SKUs, totes, observations, and BrainOS/Walmart data are simulated. Not live store data.",
-        "PROPOSED — robot re-check after restock is a concept, not a result.",
-        "RECORDED / research evaluation, not part of the product — LocateAnything, if shown.",
+        "SIMULATED — aisle, SKUs, totes, and observations are a seeded fixture. Not live store data.",
+        "PROPOSED — a later robot re-check is a concept. No cart has been built or flashed.",
+        "RECORDED — a precomputed shelf fallback, when shown, is not a live detector result.",
       ],
     };
     events.length = 0;

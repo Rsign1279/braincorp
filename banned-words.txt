@@ -1,0 +1,42 @@
+# Names that must not appear in tracked text, images, PDFs, or the built site.
+# Matching is case-insensitive. This file is the list, so the test does not scan it.
+# Part numbers that the firmware and CAD still need are intentionally absent.
+# Package names required to load the in-browser detector stay in code, not in this list.
+walmart
+wal-mart
+samsclub
+sam's club
+sams club
+braincorp
+brain-corp
+brain corp
+brainos
+brain-os
+simbe
+vizpick
+viz-pick
+viz pick
+tesla
+nvidia
+locateanything
+locate-anything
+locate anything
+codex
+kroger
+bossa nova
+bossa
+tennant
+techcrunch
+fast company
+groq
+ignite
+badger
+focal systems
+me@walmart
+auto-c
+woodman's
+woodmans
+jabil
+dtc dispatch
+robotics 24/7
+robotics247

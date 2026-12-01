@@ -1,443 +1,77 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>StockTrace — pitch deck (mock day)</title>
-<style>
-@font-face { font-family: "DeckDisplay"; src: url("assets/fonts/Manrope.ttf") format("truetype"); font-weight: 200 800; }
-@font-face { font-family: "DeckText"; src: url("assets/fonts/Inter.ttf") format("truetype"); font-weight: 100 900; }
-:root {
-  --ink: #eef1f5; --muted: #a9b2be; --dim: #8d97a4; --lilac: #c9bcff;
-  --sim: #f5c451; --live: #5fd894; --card: #f6f7f9; --cardink: #121417; --cardmuted: #4b525c;
-  --display: "DeckDisplay", "Manrope", "Inter", "Segoe UI", Arial, sans-serif;
-  --text: "DeckText", "Inter", "Segoe UI", Arial, sans-serif;
-}
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: #07080a; color: var(--ink); font-family: var(--text); overflow: hidden; }
-#viewport { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
-#deck { position: relative; width: 1600px; height: 900px; transform-origin: center center; flex: none; }
-.slide {
-  position: absolute; inset: 0; width: 1600px; height: 900px; overflow: hidden; display: none;
-  padding: 70px 96px 64px;
-  background:
-    radial-gradient(900px 620px at 74% 16%, #4a525d 0%, #2b3139 40%, transparent 74%),
-    radial-gradient(760px 560px at 6% 96%, #1d222a, transparent 70%),
-    linear-gradient(160deg, #22272e 0%, #15191f 55%, #0b0d10 100%);
-}
-.slide.active { display: block; }
-/* faint diagonal light beam */
-.slide::before, .slide::after {
-  content: ""; position: absolute; top: -32%; right: 6%; width: 300px; height: 170%;
-  background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.04) 55%, transparent 85%);
-  transform: rotate(28deg); transform-origin: top center; filter: blur(30px); pointer-events: none; z-index: 0;
-}
-.slide::after { right: 24%; width: 110px; opacity: .55; }
-/* subtle lilac glow */
-.glow { position: absolute; width: 760px; height: 760px; border-radius: 50%; pointer-events: none; z-index: 0;
-  background: radial-gradient(circle, rgba(201,188,255,.16), rgba(201,188,255,.05) 45%, transparent 70%); }
-.content { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; }
-.has-src .content { padding-bottom: 22px; }
-.mid { margin-top: auto !important; margin-bottom: auto !important; }
-body.clean #hud { display: none; }
-
-.kicker { margin: 0 0 16px; font: 500 15px/1 var(--text); letter-spacing: .28em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 14px; }
-.kicker .n { color: var(--lilac); }
-.kicker .rule { width: 56px; height: 1px; background: rgba(255,255,255,.35); }
-h1, h2 { font-family: var(--display); font-weight: 300; text-transform: uppercase; letter-spacing: .06em; margin: 0; color: #f4f6f9; }
-h2 { font-size: 50px; line-height: 1.08; max-width: 1408px; }
-.lede { margin: 20px 0 0; font: 400 24px/1.45 var(--text); color: #d3d9e0; max-width: 1150px; }
-.lede b { color: #fff; font-weight: 600; }
-
-.pill { display: inline-flex; align-items: center; gap: 6px; font: 700 12.5px/1 var(--text); letter-spacing: .12em; text-transform: uppercase;
-  padding: 6px 11px; border-radius: 999px; border: 1px solid; white-space: nowrap; vertical-align: middle; }
-.pill.sim { color: var(--sim); border-color: rgba(245,196,81,.55); background: rgba(245,196,81,.10); }
-.pill.live { color: var(--live); border-color: rgba(95,216,148,.55); background: rgba(95,216,148,.10); }
-.pill.prop { color: var(--lilac); border-color: rgba(201,188,255,.6); background: rgba(201,188,255,.10); }
-.wcard .pill.sim { color: #7a5300; border-color: #d9a72c; background: #fff4d6; }
-.wcard .pill.prop { color: #4b3a99; border-color: #a597e8; background: #f0ecff; }
-.pills { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-.pillnote { font-size: 16px; color: var(--muted); }
-
-.cards { display: grid; gap: 22px; margin-top: auto; }
-.wcard { background: var(--card); color: var(--cardink); border-radius: 4px; padding: 26px 28px 26px; display: flex; flex-direction: column;
-  box-shadow: 0 30px 60px -30px rgba(0,0,0,.85), 0 0 0 1px rgba(255,255,255,.05); min-height: 0; }
-.wcard .num { font: 400 18px/1 var(--display); color: #6b6290; letter-spacing: .04em; }
-.wcard .big { font: 300 54px/1 var(--display); color: var(--cardink); margin: 22px 0 10px; letter-spacing: -.01em; }
-.wcard h3 { margin: 18px 0 0; font: 600 17px/1.35 var(--display); letter-spacing: .14em; text-transform: uppercase; }
-.wcard p { margin: 12px 0 0; font: 400 20px/1.45 var(--text); color: var(--cardmuted); }
-.wcard p b { color: var(--cardink); font-weight: 600; }
-.wcard .foot { margin-top: auto; padding-top: 14px; font-size: 13.5px; color: #6a717b; line-height: 1.4; }
-
-.source { position: absolute; left: 0; right: 0; bottom: -42px; font: 400 12.5px/1.45 var(--text); color: var(--dim); letter-spacing: .01em; }
-.source b { color: #b9c1cb; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; font-size: 11.5px; margin-right: 6px; }
-.slideno { position: absolute; right: 0; top: -36px; font: 500 12px/1 var(--text); letter-spacing: .24em; color: #7d8794; }
-.brandline { position: absolute; left: 0; top: -36px; font: 500 12px/1 var(--text); letter-spacing: .24em; text-transform: uppercase; color: #7d8794; }
-
-.figure { position: relative; }
-.figure img { display: block; width: 100%; border-radius: 4px; box-shadow: 0 30px 60px -30px #000, 0 0 0 1px rgba(255,255,255,.08); }
-.caption { margin-top: 10px; font: 500 12.5px/1.3 var(--text); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); display: flex; gap: 10px; align-items: center; }
-
-/* title */
-.title h1 { font-size: 112px; letter-spacing: .14em; line-height: 1; }
-.title .tag { margin: 30px 0 0; font: 300 38px/1.25 var(--display); color: #e7ebf0; letter-spacing: .01em; max-width: 760px; }
-.title .meta { margin-top: auto; display: flex; flex-direction: column; gap: 10px; font: 500 14px/1.5 var(--text); letter-spacing: .2em; text-transform: uppercase; color: #c3c9d2; }
-.title .meta hr { border: 0; border-top: 1px solid rgba(255,255,255,.25); width: 300px; margin: 6px 0; }
-.title .rig { position: absolute; right: 10px; top: 150px; width: 660px; z-index: 1; }
-.title .rig img { width: 100%; opacity: .92; filter: drop-shadow(0 0 18px rgba(201,188,255,.35)); }
-
-/* steps */
-.steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-top: 30px; }
-.step { background: var(--card); color: var(--cardink); border-radius: 4px; padding: 16px 16px 18px; box-shadow: 0 24px 50px -30px #000; }
-.step .num { font: 400 15px/1 var(--display); color: #6b6290; }
-.step .st { margin-top: 12px; font: 600 15px/1.2 var(--display); letter-spacing: .1em; text-transform: uppercase; }
-.step p { margin: 8px 0 0; font-size: 15.5px; line-height: 1.38; color: var(--cardmuted); }
-.step.bad .st { color: #a33a3a; }
-.ask h3 { font-size: 22px !important; letter-spacing: .1em !important; line-height: 1.3 !important; }
-.compact .big { margin: 14px 0 6px; }
-.compact .wcard { padding: 22px 26px; }
-.step.ok { box-shadow: 0 0 0 2px var(--lilac), 0 0 40px -6px rgba(201,188,255,.55); }
-
-/* stats */
-.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; margin-top: 44px; }
-.stat { border-top: 1px solid rgba(255,255,255,.3); padding-top: 16px; }
-.stat dt { font: 200 76px/1 var(--display); color: #fff; letter-spacing: -.01em; }
-.stat dd { margin: 12px 0 0; font: 500 14px/1.5 var(--text); letter-spacing: .14em; text-transform: uppercase; color: #b7bfc9; }
-
-/* timeline */
-.timeline { display: grid; grid-template-columns: repeat(6, 1fr); margin-top: 54px; position: relative; }
-.timeline::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 1px; background: linear-gradient(90deg, rgba(255,255,255,.5), rgba(201,188,255,.6) 80%, rgba(201,188,255,.15)); }
-.tl { position: relative; padding-right: 18px; }
-.tl .dot { width: 19px; height: 19px; border-radius: 50%; background: #f4f6f9; box-shadow: 0 0 0 5px rgba(255,255,255,.08); }
-.tl.prop .dot { background: transparent; border: 1.5px dashed var(--lilac); box-shadow: 0 0 18px rgba(201,188,255,.5); }
-.tl .when { margin-top: 20px; font: 500 13px/1 var(--text); letter-spacing: .2em; text-transform: uppercase; color: var(--lilac); }
-.tl .what { margin-top: 10px; font: 300 24px/1.25 var(--display); color: #f1f3f6; }
-.tl .sub { margin-top: 8px; font-size: 15px; line-height: 1.4; color: var(--muted); }
-
-.quiet { font-size: 18px; color: #c6cdd6; line-height: 1.5; }
-.bar { display: flex; gap: 28px; align-items: center; flex-wrap: wrap; font: 500 14px/1.4 var(--text); letter-spacing: .16em; text-transform: uppercase; color: #cfd5dc; }
-.bar span + span::before { content: ""; display: inline-block; width: 22px; height: 1px; background: rgba(255,255,255,.35); vertical-align: middle; margin-right: 28px; }
-
-/* notes overlay */
-#notes { position: fixed; left: 0; right: 0; bottom: 0; max-height: 42vh; overflow: auto; background: rgba(8,9,12,.94); border-top: 1px solid rgba(201,188,255,.35);
-  padding: 18px 28px 22px; font: 400 17px/1.55 var(--text); color: #e6e9ee; display: none; z-index: 50; backdrop-filter: blur(8px); }
-#notes.on { display: block; }
-#notes h4 { margin: 0 0 8px; font: 600 12px/1 var(--text); letter-spacing: .2em; text-transform: uppercase; color: var(--lilac); }
-#notes p { margin: 0 0 10px; max-width: 1200px; }
-#notes .stage { color: var(--sim); font-style: italic; }
-#hud { position: fixed; right: 14px; bottom: 10px; font: 500 11px/1 var(--text); letter-spacing: .14em; color: #6d7682; z-index: 40; text-transform: uppercase; }
-.notes { display: none; }
-
-@media print {
-  @page { size: 1600px 900px; margin: 0; }
-  html, body { overflow: visible; height: auto; background: none; }
-  #viewport { position: static; display: block; }
-  #deck { transform: none !important; width: 1600px; height: auto; }
-  .slide { display: block !important; position: relative; page-break-after: always; break-after: page; }
-  .slide:last-child { page-break-after: auto; break-after: auto; }
-  #notes, #hud { display: none !important; }
-  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StockTrace — class pitch</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #07110f; color: #e7f6f1; font-family: system-ui, sans-serif; }
+    .slide { display: none; min-height: 100vh; padding: 7vh 8vw; }
+    .slide.on { display: flex; flex-direction: column; justify-content: center; }
+    h1, h2 { font-family: Georgia, serif; font-weight: 500; letter-spacing: -.03em; margin: 0 0 16px; }
+    h1 { font-size: clamp(3rem, 8vw, 6rem); line-height: .95; }
+    h2 { font-size: clamp(2rem, 5vw, 3.4rem); }
+    p { font-size: clamp(1.1rem, 2vw, 1.4rem); max-width: 40rem; }
+    .kicker { letter-spacing: .14em; text-transform: uppercase; color: #3ee0c2; font-size: .8rem; }
+    .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #3a2e12; color: #f6d98a; font-size: .75rem; letter-spacing: .06em; }
+    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 24px; }
+    .card { background: #16211d; border-radius: 16px; padding: 18px; }
+    .card b { display: block; font-size: 1.3rem; margin-bottom: 8px; }
+    .foot { margin-top: auto; color: #a9bdb6; font-size: .9rem; }
+    @media (max-width: 800px) { .cards { grid-template-columns: 1fr; } }
+  </style>
 </head>
 <body>
-<div id="viewport"><div id="deck">
-
-<!-- ============ 1. TITLE ============ -->
-<section class="slide title" data-title="Title">
-  <div class="glow" style="right:-80px; top:40px;"></div>
-  <div class="content">
-    <div class="kicker"><span class="rule"></span>Student-team prototype · Brain Corp IGNITE challenge</div>
-    <h1 style="margin-top:110px">StockTrace</h1>
-    <p class="tag">Restock proof for the last fifty feet.</p>
-    <div class="meta">
-      <span>Walmart retail robotics brief · mock presentation day</span>
-      <hr>
-      <span>Pitch: Friday, Dec 4, 2026 · Budget $0 · No partnership claimed</span>
+  <section class="slide on">
+    <p class="kicker">Student prototype · class pitch</p>
+    <h1>StockTrace</h1>
+    <p>Restock proof for the last fifty feet.</p>
+    <p class="foot">Friday, Dec 4, 2026 · Budget $0 · <span class="tag">SIMULATED</span> aisle · CAD is a concept, not a built cart</p>
+  </section>
+  <section class="slide">
+    <p class="kicker">01 · The case we can show</p>
+    <h2>The display moved from A2 to B3.</h2>
+    <p>A scan of the old bay would still succeed if a scan were enough. We do not have a public measurement of how long that hunt takes, so this deck does not invent one. The demo is the case itself.</p>
+    <p class="foot"><span class="tag">SIMULATED</span> seeded aisle. No outside statistic on this slide.</p>
+  </section>
+  <section class="slide">
+    <p class="kicker">02 · Three checks</p>
+    <h2>Close it only when they agree.</h2>
+    <div class="cards">
+      <article class="card"><b>QR</b>The tote and the product have to match the task. Weight does not name them.</article>
+      <article class="card"><b>Weight</b>The lit slot has to show the lift. A partial lift stays open. <span class="tag">SIMULATED</span></article>
+      <article class="card"><b>Shelf</b>A fresh look has to find the product in the current bay. Low confidence stays open.</article>
     </div>
-  </div>
-  <div class="rig figure">
-    <img src="assets/rig_particles.png" alt="Point-cloud view of the StockTrace concept rig" style="box-shadow:none; border-radius:0">
-    <div class="caption" style="justify-content:center">CAD concept · placeholder sizes</div>
-  </div>
-  <div class="notes">
-    <p class="stage">[Title slide — not part of the timed script. Pause, then advance to “The problem”.]</p>
-    <p>Deck follows pitch/PITCH_SCRIPT.md slide for slide. Read only the Spoken blocks aloud; say or point to the [LIVE] / [SIMULATED] / [PROPOSED] label whenever you make a claim.</p>
-  </div>
-</section>
-
-<!-- ============ 2. THE PROBLEM ============ -->
-<section class="slide has-src" data-title="The problem">
-  <div class="glow" style="left:-260px; bottom:-300px;"></div>
-  <div class="content">
-    <div class="brandline">StockTrace</div><div class="slideno">01 / 07</div>
-    <div class="kicker"><span class="n">01</span><span class="rule"></span>The problem</div>
-    <h2>When the location is wrong, associates hunt</h2>
-    <p class="lede">Product is in the store — just not where the system points.</p>
-    <div class="cards mid" style="grid-template-columns: repeat(3, 1fr); height: 340px;">
-      <div class="wcard">
-        <span class="num">01</span>
-        <div class="big" style="font-size:46px">Several min → 42 s</div>
-        <p>To find the right <b>back-room box</b>: before vs. an average with Walmart’s own app.</p>
-        <div class="foot">Walmart Global Tech, June 3, 2021. 2021 back-room search — not a time we measured.</div>
-      </div>
-      <div class="wcard">
-        <span class="num">02</span>
-        <div class="big">20%</div>
-        <p><b>First-time pick-rate gain</b> in test stores, in some of the hardest-to-pick categories.</p>
-        <div class="foot">Walmart Corporate, October 2020. Test stores only.</div>
-      </div>
-      <div class="wcard">
-        <span class="num">03</span>
-        <div class="big">16%</div>
-        <p>Of items shoppers asked staff for <b>could not be found</b> — misplaced, not out of stock.</p>
-        <div class="foot">One large retailer (not Walmart), 2001 study.</div>
-      </div>
+  </section>
+  <section class="slide">
+    <p class="kicker">03 · Labels</p>
+    <h2>Say what kind of evidence it is.</h2>
+    <div class="cards">
+      <article class="card"><b>Simulated</b>The aisle, the scale, the robot, and the lab chart.</article>
+      <article class="card"><b>Live</b>A detector or a test bar that just ran in this browser.</article>
+      <article class="card"><b>Recorded</b>Sample boxes computed ahead of time. Proposed: a flashed cart. It is not built.</article>
     </div>
-    <div class="pills" style="margin-top:0">
-      <span class="quiet">No public number for time lost when a sales-floor endcap moves. Our demo is that case:</span>
-      <span class="pill sim">Simulated</span><span class="quiet"><b style="color:#fff">A2 → B3</b></span>
-    </div>
-    <div class="source"><b>Sources</b>S. Venkatesan, “Our new Augmented Reality feature for associates…,” Walmart Global Tech blog, Jun 3 2021 · J. Crecelius, Walmart Corporate news, Oct 29 2020 · Raman, DeHoratius &amp; Ton, “Execution: The Missing Link in Retail Operations,” <i>California Management Review</i> 43(3), 2001</div>
-  </div>
-  <div class="notes">
-    <p>A picker is sent to a bay that used to hold the case. The endcap has moved. The product is still in the store, but the location is stale.</p>
-    <p>We use only public numbers. In June 2021, Walmart said finding the right back-room box used to take associates several minutes, and now takes an average of forty-two seconds with its own app. That is 2021 back-room search, not a time we measured. In October 2020, Walmart reported a twenty percent first-time pick-rate gain in test stores, in some of its hardest-to-pick categories. Outside Walmart, a 2001 study of one large retailer found sixteen percent of the items shoppers asked staff for could not be found, not because they were out of stock, but because they were misplaced in storage or the wrong aisle. We have no public number for time lost when a sales-floor endcap moves. Our demo is that case: A2 moved to B3.</p>
-  </div>
-</section>
-
-<!-- ============ 3. THE IDEA ============ -->
-<section class="slide" data-title="The idea">
-  <div class="glow" style="right:-200px; bottom:-320px;"></div>
-  <div class="content">
-    <div class="brandline">StockTrace</div><div class="slideno">02 / 07</div>
-    <div class="kicker"><span class="n">02</span><span class="rule"></span>The idea</div>
-    <h2>Evidence for one restock handoff</h2>
-    <p class="lede">Close a restock only when <b>QR identity</b>, a <b>confirmed lift</b>, and a <b>fresh shelf check</b> all agree.</p>
-    <div class="cards mid" style="grid-template-columns: repeat(3, 1fr); height: 260px;">
-      <div class="wcard">
-        <span class="num">01</span>
-        <h3>QR decides identity</h3>
-        <p>Tote, case, and bay are proven by QR scans. A bay name on screen is only a guide.</p>
-      </div>
-      <div class="wcard">
-        <span class="num">02</span>
-        <h3>Weight confirms a lift</h3>
-        <p>A drop of <b>≥ 60%</b> on the lit slot, held stable. Weight never tells items apart.</p>
-        <div class="foot">Rule R5, SPEC.md v0.1</div>
-      </div>
-      <div class="wcard">
-        <span class="num">03</span>
-        <h3>Fresh shelf check</h3>
-        <p>Bay QR + SKU QR after placement; a person confirms the count. Shelf lights stay off — never evidence.</p>
-      </div>
-    </div>
-    <div style="margin-top:0; display:flex; justify-content:space-between; align-items:center; gap:24px;">
-      <div class="pills"><span class="pill sim">Simulated</span><span class="pillnote">Aisle data</span>&nbsp;&nbsp;<span class="pill prop">Proposed</span><span class="pillnote">Robot re-check</span></div>
-      <div class="bar"><span>No Walmart or Brain Corp partnership, endorsement, or contact</span><span>Budget $0</span></div>
-    </div>
-  </div>
-  <div class="notes">
-    <p>StockTrace is a student-team prototype for this IGNITE brief. It closes a restock only when a fresh shelf check agrees. We are not claiming a Walmart or Brain Corp partnership, endorsement, or any contact. Budget is zero dollars.</p>
-    <p>QR decides tote, case, and bay identity. Weight never tells items apart; it only confirms a lift of at least sixty percent on the lit slot, held stable. The cart lights the correct slot. Shelf lights stay off and are never evidence. A bay name on screen is only a guide.</p>
-    <p>Aisle data is [SIMULATED]. A robot re-check is [PROPOSED]. CAD views are labeled “CAD concept”. Rahul’s cart picture is labeled “concept image”. LocateAnything, if shown, is recorded and labeled “research evaluation, not part of the product.”</p>
-  </div>
-</section>
-
-<!-- ============ 4. THE DEMO ============ -->
-<section class="slide" data-title="The demo">
-  <div class="glow" style="left:40%; top:-380px;"></div>
-  <div class="content">
-    <div class="brandline">StockTrace</div><div class="slideno">03 / 07</div>
-    <div class="kicker"><span class="n">03</span><span class="rule"></span>The demo · Milestone 1</div>
-    <h2>Right tote, right bay, fresh shelf check</h2>
-    <div class="pills" style="margin-top:18px"><span class="pill sim">Simulated hardware</span><span class="pillnote">unless the cart badge reads LIVE after <code>hello</code> — aisle data stays simulated</span></div>
-    <div class="steps">
-      <div class="step bad"><span class="num">01</span><div class="st">Wrong tote</div><p>Scan T02 → “Wrong tote.” Still CLAIMED.</p></div>
-      <div class="step"><span class="num">02</span><div class="st">Loaded</div><p>T01 + DEMO-CEREAL QR, set on slot S1.</p></div>
-      <div class="step bad"><span class="num">03</span><div class="st">Wrong bay</div><p>Scan A2 (stale) → “Wrong bay.”</p></div>
-      <div class="step"><span class="num">04</span><div class="st">At bay</div><p>Scan B3 → S1 LED lights.</p></div>
-      <div class="step"><span class="num">05</span><div class="st">Placed</div><p>Lift T01: stable 60% drop, LED off.</p></div>
-      <div class="step ok"><span class="num">06</span><div class="st">Verified</div><p>B3 + SKU QR within 2 min; person counts 2.</p></div>
-    </div>
-    <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: auto; align-items:end;">
-      <div class="figure"><img src="assets/twin_bays.png" alt="Twin view: A2 stale, B3 fresh" style="height:360px; object-fit:cover; object-position: top;"><div class="caption">App screenshot · twin view: A2 stale, B3 current <span class="pill sim">Simulated</span></div></div>
-      <div class="figure"><img src="assets/m1_verified.png" alt="Stocker screen showing VERIFIED" style="height:360px; object-fit:cover; object-position: top left;"><div class="caption">App screenshot · stocker: T01 on S1 → verified <span class="pill sim">Simulated</span></div></div>
-    </div>
-  </div>
-  <div class="notes">
-    <p class="stage">[Presenter: run npm start, open http://localhost:8080 in Chromium on the Pi, and leave the SIMULATED badges visible unless a live cart is connected.]</p>
-    <p>Milestone 1. The endcap has already moved from A2 to B3. The picker screen, [SIMULATED], shows A2 as STALE and B3 as the current location of DEMO-CEREAL.</p>
-    <p>The stocker taps Claim and scans the wrong tote, T02: “Wrong tote,” still CLAIMED. We scan T01 and the DEMO-CEREAL QR, and set T01 on slot S1: LOADED. Scan A2: “Wrong bay.” Scan B3: AT_BAY, and the S1 LED lights — [SIMULATED] unless this cart is LIVE.</p>
-    <p>The stocker lifts T01. After a stable sixty-percent drop: PLACED, LED off. We place two units on B3 and take a shelf check within two minutes, reading the B3 bay QR and the SKU QR. A person confirms the count. Both readable and a count of two: VERIFIED.</p>
-  </div>
-</section>
-
-<!-- ============ 5. WHEN THINGS GO WRONG ============ -->
-<section class="slide has-src" data-title="When things go wrong">
-  <div class="glow" style="right:-260px; top:-200px;"></div>
-  <div class="content">
-    <div class="brandline">StockTrace</div><div class="slideno">04 / 07</div>
-    <div class="kicker"><span class="n">04</span><span class="rule"></span>When things go wrong</div>
-    <h2>Reject, hold, or cancel — never a false close</h2>
-    <div class="cards mid" style="grid-template-columns: repeat(4, 1fr); height: 300px;">
-      <div class="wcard"><span class="num">01</span><h3>“Wrong tote.”</h3><p>The wrong tote is rejected; the task stays CLAIMED.</p></div>
-      <div class="wcard"><span class="num">02</span><h3>“Wrong SKU.”</h3><p>A lookalike product is rejected by its QR.</p></div>
-      <div class="wcard"><span class="num">03</span><h3>Partial</h3><p>One unit on the shelf is PARTIAL. The task stays open.</p></div>
-      <div class="wcard"><span class="num">04</span><h3>Hardware lost</h3><p>Before loading: wait for reconnect. Loaded: cancel only, run doesn’t count. Placed: counts only if the final zero check passes.</p></div>
-    </div>
-    <div class="pills" style="margin-top:0"><span class="pill sim">Simulated</span><span class="pillnote">Cable-drop rules verified with a mocked serial port in QA runs 7–9. A real ESP32 unplug is still ahead.</span></div>
-    <div class="source"><b>Sources</b>qa/run6/REPORT.md (CLAIMED, LOADED, AT_BAY pulls) · qa/run7/REPORT.md (PLACED, PARTIAL, VERIFIED pending rule) · qa/run8/REPORT.md (all 50 pull checks, 2a643db) · qa/run9/REPORT.md (627/627 and all 50 pull checks, 4ef2c3b)</div>
-  </div>
-  <div class="notes">
-    <p>The app must never close a task it should not. Wrong tote stays “Wrong tote.” A lookalike is “Wrong SKU.” One unit on the shelf is PARTIAL, and the task stays open.</p>
-    <p>If the cart’s cable drops, a simulated lift can never finish the task. Before the tote goes on the cart, the task waits for reconnect. Once it’s loaded, the task can only be cancelled. Those runs don’t count. After it’s placed, the run counts only if the final zero check passes. [SIMULATED: verified with a mocked serial port in QA runs 7 to 9; a real ESP32 unplug is still ahead.]</p>
-  </div>
-</section>
-
-<!-- ============ 6. WHAT WE HAVE TESTED ============ -->
-<section class="slide has-src" data-title="What we have tested">
-  <div class="glow" style="left:-200px; top:-260px;"></div>
-  <div class="content">
-    <div class="brandline">StockTrace</div><div class="slideno">05 / 07</div>
-    <div class="kicker"><span class="n">05</span><span class="rule"></span>What we have tested</div>
-    <h2>Laptop-only milestone, scored in QA</h2>
-    <div class="pills" style="margin-top:18px"><span class="pill sim">Simulated hardware</span><span class="pillnote">All numbers from our QA files, laptop-only.</span></div>
-    <dl class="stats mid">
-      <div class="stat"><dt>394/394</dt><dd>Milestone 1 checks passed · run 3</dd></div>
-      <div class="stat"><dt>10/10</dt><dd>Milestone runs, 3 with a wrong tote · runs 3, 4, 5</dd></div>
-      <div class="stat"><dt>0</dt><dd>False closes</dd></div>
-      <div class="stat"><dt>3</dt><dd>Live-QR input bugs found in run 5, fixed in run 6</dd></div>
-    </dl>
-    <div class="cards" style="grid-template-columns: 1fr 1fr; height: 180px; margin-top:0">
-      <div class="wcard"><span class="num">Verified</span><h3>Cable-drop rules</h3><p>Runs 7–9, with a mocked serial port. <span class="pill sim">Simulated</span></p></div>
-      <div class="wcard"><span class="num">Still ahead</span><h3>Real hardware</h3><p>A live scanner, a real ESP32, real load cells, and an observer record.</p></div>
-    </div>
-    <div class="source"><b>Sources</b>qa/run3/REPORT.md · qa/run4/REPORT.md · qa/run5/REPORT.md · qa/run6/REPORT.md (Part A, live-QR fix 497/497) · qa/run7/REPORT.md · qa/run8/REPORT.md · qa/run9/REPORT.md</div>
-  </div>
-  <div class="notes">
-    <p>Only numbers from our QA files, all laptop-only on simulated hardware. Run 3: Milestone 1 passed all three hundred ninety-four checks, ten of ten runs, three with a wrong tote, and zero false closes. Runs 4 and 5 repeated ten of ten with zero false closes. Three live-QR input bugs found in run 5 were fixed and verified in run 6. Runs 7 to 9 verified the cable-drop rules with a mocked serial port. Still ahead: a live scanner, a real ESP32, real load cells, and an observer record.</p>
-  </div>
-</section>
-
-<!-- ============ 7. WHAT'S NEXT ============ -->
-<section class="slide" data-title="What's next">
-  <div class="glow" style="right:-120px; bottom:-340px;"></div>
-  <div class="content">
-    <div class="brandline">StockTrace</div><div class="slideno">06 / 07</div>
-    <div class="kicker"><span class="n">06</span><span class="rule"></span>What’s next</div>
-    <h2>Live hardware, then a proposed robot re&#8209;check</h2>
-    <div class="timeline mid">
-      <div class="tl"><div class="dot"></div><div class="when">Next</div><div class="what">Live USB scanner</div></div>
-      <div class="tl"><div class="dot"></div><div class="when">Then</div><div class="what">ESP32 + load cells</div><div class="sub">USB serial, no Wi-Fi</div></div>
-      <div class="tl"><div class="dot"></div><div class="when">Before the pitch</div><div class="what">Scored trials<br>(Nov&nbsp;27)</div></div>
-      <div class="tl"><div class="dot"></div><div class="when">Before the pitch</div><div class="what">Rehearsal (Nov&nbsp;28)<br>Freeze (Nov&nbsp;29)</div><div class="sub">Central Time</div></div>
-      <div class="tl"><div class="dot"></div><div class="when">Pitch day</div><div class="what">Pitch (Dec&nbsp;4)</div></div>
-      <div class="tl prop"><div class="dot"></div><div class="when">Later</div><div class="what">Robot re-check after restock</div><div class="sub"><span class="pill prop">Proposed</span></div></div>
-    </div>
-    <div class="cards" style="grid-template-columns: 1.3fr 1fr; height: 180px; margin-top:0">
-      <div class="wcard"><span class="num">Fallback</span><h3>Cart not ready?</h3><p>We pitch the laptop-only demo — already passing — labeled <span class="pill sim">Simulated</span></p></div>
-      <div class="wcard"><span class="num">Boundaries</span><h3>No BrainOS API claimed</h3><p>Budget remains <b>$0</b>.</p></div>
-    </div>
-  </div>
-  <div class="notes">
-    <p>If the parts are in hand, next is a live USB scanner, then the ESP32 and load cells over USB serial, no Wi-Fi. Physical trials November 27, rehearsal the twenty-eighth, freeze the twenty-ninth, Central Time. If the cart is not ready, we pitch this laptop-only demo, already passing, labeled [SIMULATED]. A robot re-check after restock is [PROPOSED]. We are not claiming a BrainOS API.</p>
-  </div>
-</section>
-
-<!-- ============ 8. THE ASK ============ -->
-<section class="slide" data-title="The ask">
-  <div class="glow" style="left:30%; top:20%; width:900px; height:900px;"></div>
-  <div class="content">
-    <div class="brandline">StockTrace</div><div class="slideno">07 / 07</div>
-    <div class="kicker"><span class="n">07</span><span class="rule"></span>The ask</div>
-    <h2 style="font-size:64px">Feedback, not a partnership</h2>
-    <p class="lede" style="font-size:28px; max-width:1100px">Is this evidence layer a useful complement to inventory robotics?</p>
-    <div class="cards mid ask" style="grid-template-columns: repeat(3, 1fr); height: 170px;">
-      <div class="wcard"><span class="num">01</span><h3>QR for identity</h3></div>
-      <div class="wcard"><span class="num">02</span><h3>Weight only to confirm a lift</h3></div>
-      <div class="wcard"><span class="num">03</span><h3>A fresh shelf check before a close</h3></div>
-    </div>
-    <div class="pills" style="margin-bottom:auto"><span class="quiet" style="font-size:23px">If so: a follow-up conversation, and your advice on a future robot re-check</span><span class="pill prop">Proposed</span></div>
-    <div style="display:flex; justify-content:space-between; align-items:flex-end;">
-      <div class="bar"><span>No partnership claimed</span><span>No funding asked</span><span>Budget $0</span></div>
-      <div style="font: 300 34px/1 var(--display); letter-spacing:.2em; text-transform:uppercase; color:#fff;">Thank you</div>
-    </div>
-  </div>
-  <div class="notes">
-    <p>We are asking for feedback, not a partnership and not funding. Budget is zero dollars. Is this evidence layer — QR for identity, weight only to confirm a lift, and a fresh shelf check before a close — a useful complement to inventory robotics? If so, we would like a follow-up conversation, and your advice on a future, clearly [PROPOSED] robot re-check. Thank you.</p>
-  </div>
-</section>
-
-<!-- ============ 9. BACKUP: Q&A ============ -->
-<section class="slide has-src" data-title="Backup · Q&A">
-  <div class="glow" style="right:-240px; top:-240px;"></div>
-  <div class="content">
-    <div class="brandline">StockTrace</div><div class="slideno">Backup</div>
-    <div class="kicker"><span class="n">Q&amp;A</span><span class="rule"></span>Backup</div>
-    <h2>How it’s tested</h2>
-    <div style="display:grid; grid-template-columns: 1.05fr 1fr; gap: 40px; margin-top: 36px; flex:1; min-height:0;">
-      <div class="cards compact" style="grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; margin-top:0; height: 560px;">
-        <div class="wcard"><span class="num">01</span><div class="big">160</div><p><b>Automated tests</b>, all passing (<code>npm test</code>).</p></div>
-        <div class="wcard"><span class="num">02</span><div class="big">9</div><p><b>QA rounds</b>, qa/run1–run9. Run 9 passes; no new findings. Real-hardware checks still open.</p></div>
-        <div class="wcard"><span class="num">03</span><div class="big">2</div><p><b>Weighed cart slots</b>, S1 and S2 — one load cell and one LED each.</p></div>
-        <div class="wcard"><span class="num">04</span><div class="big">6</div><p><b>Shelf bays</b>, A1–B3. The demo uses A2 and B3; the rest are props.</p></div>
-      </div>
-      <div style="display:flex; flex-direction:column; gap: 18px; justify-content:center;">
-        <div class="figure" style="background:#fff; border-radius:4px; padding:14px;"><img src="assets/rig_iso.png" alt="CAD concept rig with totes T01 and T02, shelf bays, display and scanner" style="box-shadow:none"></div>
-        <div class="caption">CAD concept · placeholder sizes, not a built cart</div>
-        <div class="pills" style="margin-top:22px"><span class="pill sim">Simulated hardware</span><span class="pillnote">All results so far are laptop-only. Real Pi 5, ESP32, scanner, and webcam not run yet.</span></div>
-      </div>
-    </div>
-    <div class="source"><b>Sources</b>npm test at 639171c (160 of 160 pass) · qa/README.md run history (runs 1–9) · SPEC.md §1 layout (S1/S2, bays A1 A2 A3 / B1 B2 B3)</div>
-  </div>
-  <div class="notes">
-    <p class="stage">[Backup — not in the timed script. Use only for questions.]</p>
-    <p>Automated tests: npm test at 639171c (160 of 160 pass).</p>
-    <p>Nine QA rounds, qa/run1 to run9. Runs 1 and 2 failed and were fixed; run 3 onward passes; run 6 was mixed by design while the disconnect spec changed; run 9 on 4ef2c3b passes with no new findings. Real-hardware checks are still open: a real ESP32 unplug, a USB scanner or webcam, and the scored bar with an observer. Every run folder has its own REPORT.md, driver script, raw logs, and trials.csv, so any run can be repeated.</p>
-    <p>The cart has two weighed slots: S1 left with tote T01, S2 right with T02, each with its own load cell and LED. Shelf bays are A1 A2 A3 on top and B1 B2 B3 below; the demo uses only A2 and B3, and the other four are labelled props that are never a valid target.</p>
-    <p>All results so far are from a laptop with simulated hardware. None of them replaces a real ESP32 unplug or a real scan. The rig image is a CAD concept with placeholder sizes.</p>
-    <p>If asked about visual inspiration, say only “inspired by camera-based perception.”</p>
-  </div>
-</section>
-
-</div></div>
-<div id="notes"><h4>Speaker notes</h4><div id="notes-body"></div></div>
-<div id="hud"></div>
-<script>
-(function () {
-  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
-  var deck = document.getElementById('deck');
-  var notes = document.getElementById('notes'), body = document.getElementById('notes-body'), hud = document.getElementById('hud');
-  var i = 0;
-  var m = location.hash.match(/(\d+)/); if (m) i = Math.min(Math.max(parseInt(m[1], 10) - 1, 0), slides.length - 1);
-  if (/notes/.test(location.hash)) notes.classList.add('on');
-  if (/clean/.test(location.hash)) document.body.classList.add('clean');
-  function fit() {
-    var s = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
-    deck.style.transform = 'scale(' + s + ')';
-  }
-  function show(n) {
-    i = Math.min(Math.max(n, 0), slides.length - 1);
-    slides.forEach(function (el, k) { el.classList.toggle('active', k === i); });
-    var nt = slides[i].querySelector('.notes');
-    body.innerHTML = nt ? nt.innerHTML : '';
-    hud.textContent = (i + 1) + ' / ' + slides.length + ' · N notes';
-    if (!document.body.classList.contains('clean')) history.replaceState(null, '', '#' + (i + 1));
-  }
-  document.addEventListener('keydown', function (e) {
-    var k = e.key;
-    if (k === 'ArrowRight' || k === 'PageDown' || k === ' ' || k === 'ArrowDown') { show(i + 1); e.preventDefault(); }
-    else if (k === 'ArrowLeft' || k === 'PageUp' || k === 'ArrowUp') { show(i - 1); e.preventDefault(); }
-    else if (k === 'Home') show(0);
-    else if (k === 'End') show(slides.length - 1);
-    else if (k === 'n' || k === 'N') notes.classList.toggle('on');
-    else if (k === 'f' || k === 'F') { if (!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); else document.exitFullscreen(); }
-  });
-  document.addEventListener('click', function (e) { if (!notes.contains(e.target)) show(i + (e.clientX < window.innerWidth / 3 ? -1 : 1)); });
-  window.addEventListener('resize', fit);
-  fit(); show(i);
-})();
-</script>
+    <p class="foot">No partnership and no deployment are claimed.</p>
+  </section>
+  <section class="slide">
+    <p class="kicker">04 · Try it</p>
+    <h2>Open the demo. Don't take our word.</h2>
+    <p>Story mode is about a minute. The shelf check takes a drawing, an upload, or the camera. Inspect runs the 10-script restock bar on the simulated cradle and prints the pass count from that click.</p>
+    <p class="foot">Keys on the demo: 1–6 move, P presents, R resets, Q shows a code for this URL.</p>
+  </section>
+  <script>
+    const slides = [...document.querySelectorAll(".slide")];
+    let i = 0;
+    function show(n) {
+      i = (n + slides.length) % slides.length;
+      slides.forEach((slide, index) => slide.classList.toggle("on", index === i));
+    }
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowRight" || event.key === " ") show(i + 1);
+      if (event.key === "ArrowLeft") show(i - 1);
+    });
+  </script>
 </body>
 </html>

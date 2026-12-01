@@ -22,13 +22,13 @@
         <span class="rule" aria-hidden="true"></span>
         <div>
           <h1>StockTrace</h1>
-          <p class="sub">Laptop-only demo · IGNITE Brain Corp pitch</p>
+          <p class="sub">Laptop-only demo · class pitch</p>
         </div>
         <span class="rule" aria-hidden="true"></span>
       </div>
       <div class="banners">
         <span class="tag sim" id="hw-badge">SIMULATED</span>
-        <span class="tag">Not live Walmart or BrainOS data</span>
+        <span class="tag">Not live store data</span>
         <button type="button" class="say" data-go="console">Open the demo</button>
       </div>
       <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="tabs"><span></span><span></span></button>
@@ -66,7 +66,7 @@
         </div>
         <div class="form-foot">
           <dl class="stats reveal">
-            <div><dt>160</dt><dd>automated tests</dd></div>
+            <div><dt>10</dt><dd>runs in the milestone bar</dd></div>
             <div><dt>9</dt><dd>QA rounds</dd></div>
             <div><dt>2</dt><dd>weighed cart slots</dd></div>
           </dl>
@@ -100,9 +100,9 @@
       </section>
     </div>
 
-    <section id="console" class="console" aria-label="Live demo console">
+    <section id="console" class="console" aria-label="Demo console">
       <div class="console-head">
-        <p class="eyebrow">Live demo console</p>
+        <p class="eyebrow">Demo console</p>
         <h2 class="display">The restock,<br>step by step</h2>
       </div>
 <div class="honesty" id="honesty"></div>
@@ -115,7 +115,7 @@
       <div class="row" style="margin-bottom:8px">
         <button type="button" class="btn" id="cart-connect">Connect cart (USB)</button>
         <button type="button" class="btn ghost hidden" id="cart-disconnect">Disconnect cart</button>
-        <span class="muted" id="cart-status" role="status">Cart hardware is SIMULATED until a cart is connected in Chrome or Edge.</span>
+        <span class="muted" id="cart-status" role="status">Cart hardware is SIMULATED until a cart is connected in a desktop browser with serial support.</span>
       </div>
       <div class="row">
         <button type="button" class="btn" id="webcam-start">Start webcam</button>
@@ -133,7 +133,7 @@
     <footer class="foot">
       <span>StockTrace is a student prototype. Store data is simulated.</span>
       <span>Thresholds from SPEC.md v0.1 (tunable in config/rules.json). Hardware is simulated: cart LEDs, load cells, and shelf checks.</span>
-      <span>LocateAnything, if shown, is recorded — research evaluation, not part of the product.</span>
+      <span>A precomputed shelf fallback, when shown, is recorded. It is not a live detector result. Nothing in this demo has been flashed to hardware.</span>
     </footer>
   </div>
   <script src="/app/ui.js" type="module"></script>

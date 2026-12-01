@@ -1,6 +1,6 @@
 # StockTrace — System Spec v0.1 (Scout, 2026-11-17)
 
-Status: DRAFT for council use. All thresholds are proposed defaults, tunable in `config/rules.json`, and must be re-checked on real hardware. Walmart/BrainOS data and robot passes are SIMULATED. No claim of a BrainOS API.
+Status: DRAFT for council use. All thresholds are proposed defaults, tunable in `config/rules.json`, and must be re-checked on real hardware. Store data and robot passes are SIMULATED. No claim of a robot-platform API.
 
 ## Contents
 
@@ -93,9 +93,9 @@ Pass = every step shows the expected result, the event log has each step with ti
 
 ## 7. Labels the pitch must keep
 
-- BrainOS today: cite a source. Robot re-check after restock: PROPOSED, simulated. Powered cart: CAD concept.
-- LocateAnything: recorded output, "research evaluation, not part of the product" (NVIDIA non-commercial license §3.3). QR decides identity.
-- "Tesla Vision": describe as "inspired by camera-based perception"; no claim of Tesla technology or affiliation.
+- Robot re-check after restock: PROPOSED, simulated. Powered cart: CAD concept. No partnership is claimed.
+- A precomputed shelf fallback, when shown, is RECORDED and is not a live detector result. QR decides identity.
+- Do not describe the camera path as anyone else's product. Say only that it is camera-based perception running in the browser.
 
 ## 8. Open items for Rahul
 

@@ -37,7 +37,7 @@ The cart is hand-pushed. Lights are on the cart slots, not the shelf. The bay is
 
 T01 holds DEMO-CEREAL. T02 holds DEMO-LOOKALIKE and is close enough in weight that a load cell cannot tell the totes apart. Identity comes from the QR scan, never from weight. Visible quantity in the MVP is entered or confirmed by the associate; camera counting is not claimed.
 
-Walmart and BrainOS data are simulated. There is no claim of a BrainOS API.
+Store data is simulated. There is no claim of a robot-platform API.
 
 ## 3. Owners
 
@@ -57,7 +57,7 @@ Build in this order, and cut from the bottom if time runs short.
 
 1. **Must ship — Milestone 1, laptop-only, by Sunday, Nov 22.** The QR-verified handoff in SPEC.md §6, including the moved endcap (A2→B3), wrong-tote and wrong-bay rejections, and a close on two visible units. This is also the backup if hardware fails. Laptop-only uses simulated scale and LED events and must pass the same steps.
 2. **Should ship — QR, then the two-bay cradle.** Live QR first, because it is what catches the wrong tote and the wrong case. ESP32 load cells and cart-slot LEDs come second, over USB serial, with no Wi-Fi.
-3. **Concepts only.** Powered-cart CAD and the robot re-check are slides. LocateAnything is recorded output, labeled "research evaluation, not part of the product."
+3. **Concepts only.** Powered-cart CAD and the robot re-check are slides. A precomputed shelf fallback, if shown, is recorded and is not a live detector result.
 
 **Cut rule:** if the electronics are not in hand by Sunday, Nov 22, the load cells are dropped. The demo then runs on QR scanning plus the laptop and still tells the whole story. All load-cell cards are marked **CONDITIONAL** and are skipped if this cut is made. "In hand" means the team has the parts, borrowed or already owned, by that Sunday. Wiring and bring-up still happen in week 2.
 
@@ -121,12 +121,12 @@ The ST-M1 sequence already includes the T02 rejection as step 2, so ten full ST-
 
 Anything that is not live in the working demo must be labeled where it is shown, not only in the script.
 
-- Simulated BrainOS or Walmart data: labeled **simulated**
+- Simulated store data: labeled **simulated**
 - Robot re-check after restocking: labeled **proposed** (and simulated)
-- Powered cart: CAD concept only
-- LocateAnything boxes: labeled **recorded** and **research evaluation, not part of the product** (NVIDIA non-commercial license §3.3)
+- Powered cart: CAD concept only. It has not been built or flashed.
+- A precomputed shelf fallback: labeled **recorded**, and not a live detector result
 - A video of the cradle, if used because the cart is not reliable: labeled **recorded**
-- "Tesla Vision": say "inspired by camera-based perception"; no claim of Tesla technology or affiliation
+- Camera perception is described as camera perception. No other product's name is used.
 
 A trial fails this rule if a judge could reasonably take a simulated, proposed, or recorded item as live.
 
@@ -477,8 +477,8 @@ Skip this whole section if electronics are not in hand by Sunday, Nov 22. Laptop
 ### ST-LABELS — Honesty labels are visible on screen
 
 **Mode:** all  
-**Action:** Walk the picker, stocker, and twin screens, including any BrainOS data, robot re-check, and LocateAnything overlay if it is shown.  
-**Expected:** Simulated data is labeled **simulated**. Robot re-check is labeled **proposed**. LocateAnything, if shown, is labeled **recorded** and **research evaluation, not part of the product**. No Tesla affiliation is claimed. A judge cannot reasonably take a simulated, proposed, or recorded item as live.  
+**Action:** Walk the picker, stocker, and twin screens, including any simulated store data, a robot re-check, and a shelf overlay if it is shown.  
+**Expected:** Simulated data is labeled **simulated**. Robot re-check is labeled **proposed**. A precomputed shelf fallback, if shown, is labeled **recorded** and is not a live detector result. No outside affiliation is claimed. A judge cannot reasonably take a simulated, proposed, or recorded item as live.  
 **Laptop-only backup:** same screens.
 
 ### ST-COMPARE — Ordinary vs QR vs QR + cradle

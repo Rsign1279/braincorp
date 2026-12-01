@@ -1,4 +1,7 @@
 node_modules/
+dist/
+test-results/
+playwright-report/
 *.zip
 *.bundle
 .DS_Store

@@ -9,5 +9,5 @@ shelf lights off caption in ui.js: 1
 == GET /api/rules shelfGuide ==
 shelfGuide = False
 == API walk to LOADED ==
-status LOADED screenGuide B3 shelfLeds on [] honesty0 SIMULATED — aisle, SKUs, totes, observations, and BrainOS/Wa
+status LOADED screenGuide B3 shelfLeds on [] honesty0 SIMULATED — aisle, SKUs, totes, and observations are a seeded fixture. Not live store data.
 led events: none

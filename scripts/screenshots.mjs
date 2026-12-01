@@ -86,7 +86,11 @@ async function screenshot(ws, url, file) {
     ws.addEventListener("message", onMsg);
   });
   await nav;
-  await sleep(800);
+  await sleep(400);
+  await cdpSend(ws, "Runtime.evaluate", {
+    expression: "document.querySelector('#main')?.scrollIntoView({ block: 'start' })",
+  }, sessionId);
+  await sleep(500);
   const { data } = await cdpSend(ws, "Page.captureScreenshot", { format: "png", fromSurface: true }, sessionId);
   await writeFile(file, Buffer.from(data, "base64"));
   await cdpSend(ws, "Target.closeTarget", { targetId });

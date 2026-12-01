@@ -1,115 +1,574 @@
 {
   "kind": "LIVE",
   "detector": "open-vocabulary",
+  "modelId": "Xenova/owlv2-base-patch16",
   "runtime": "portable",
   "device": "wasm",
   "dtype": "q8",
   "query": "cereal box",
+  "tile": false,
   "threshold": 0.1,
-  "seed": 20261204,
-  "sampleSize": 8,
-  "imagesWithProduct": 5,
-  "found": 1,
-  "falsePositives": 0,
-  "imagesWithoutProduct": 3,
-  "warmupMs": 2095,
-  "note": "One headless-browser run of the open-vocabulary detector on the generated sample images in this folder. The threshold is the page cutoff and was not searched. A hit means at least one box was kept. This is not a store measurement and it is not the drawing-script color check.",
+  "seed": 20261218,
+  "sampleSize": 24,
+  "imagesWithProduct": 12,
+  "found": 12,
+  "falsePositives": 4,
+  "imagesWithoutProduct": 12,
+  "warmupMs": 29986,
+  "validationSeed": 20261211,
+  "validationSize": 16,
+  "validationF1": 0.9411764705882353,
+  "rule": "Max image-level F1 on the validation seed, then fewer false positives, then the higher threshold. Test images were not used.",
+  "note": "Held-out generated shelves. The query, the full frame, and the threshold were frozen on a separate validation seed before this run. On that seed this setup had the higher image-level F1. Tiling did not beat the full frame. A grounding detector could not be downloaded and was not scored. A hit means at least one box was kept. This is not a store measurement and it is not the generator's known rectangles.",
   "images": [
     {
       "id": "b3-two",
       "file": "b3-two.png",
       "bayId": "B3",
       "cereal": 2,
-      "found": false,
-      "kept": 0,
-      "latencyMs": 2119,
-      "topScore": 0.08236028254032135,
-      "boxes": []
-    },
-    {
-      "id": "b3-two-shift",
-      "file": "b3-two-shift.png",
-      "bayId": "B3",
-      "cereal": 2,
       "found": true,
-      "kept": 1,
-      "latencyMs": 2098,
-      "topScore": 0.12453852593898773,
+      "kept": 3,
+      "latencyMs": 28691,
+      "topScore": 0.1469225436449051,
       "boxes": [
         {
-          "xmin": 228,
-          "ymin": 123,
-          "xmax": 355,
-          "ymax": 341,
-          "score": 0.12453852593898773
+          "xmin": 28,
+          "ymin": 106,
+          "xmax": 139,
+          "ymax": 281,
+          "score": 0.1469225436449051
+        },
+        {
+          "xmin": 137,
+          "ymin": 104,
+          "xmax": 246,
+          "ymax": 281,
+          "score": 0.1378772109746933
+        },
+        {
+          "xmin": 27,
+          "ymin": 110,
+          "xmax": 248,
+          "ymax": 281,
+          "score": 0.12077748775482178
         }
       ]
     },
     {
-      "id": "b3-one",
-      "file": "b3-one.png",
-      "bayId": "B3",
-      "cereal": 1,
-      "found": false,
-      "kept": 0,
-      "latencyMs": 2088,
-      "topScore": 0.03011685237288475,
-      "boxes": []
-    },
-    {
-      "id": "b3-empty",
-      "file": "b3-empty.png",
-      "bayId": "B3",
-      "cereal": 0,
-      "found": false,
-      "kept": 0,
-      "latencyMs": 2110,
-      "topScore": null,
-      "boxes": []
-    },
-    {
-      "id": "b3-lookalike",
-      "file": "b3-lookalike.png",
-      "bayId": "B3",
-      "cereal": 0,
-      "found": false,
-      "kept": 0,
-      "latencyMs": 2110,
-      "topScore": 0.023862702772021294,
-      "boxes": []
-    },
-    {
-      "id": "b3-stripe",
-      "file": "b3-stripe.png",
-      "bayId": "B3",
-      "cereal": 0,
-      "found": false,
-      "kept": 0,
-      "latencyMs": 2083,
-      "topScore": null,
-      "boxes": []
-    },
-    {
-      "id": "a2-two",
-      "file": "a2-two.png",
+      "id": "img-20261218-01",
+      "file": "img-20261218-01.png",
       "bayId": "A2",
+      "cereal": 1,
+      "found": true,
+      "kept": 2,
+      "latencyMs": 28680,
+      "topScore": 0.16114747524261475,
+      "boxes": [
+        {
+          "xmin": 23,
+          "ymin": 136,
+          "xmax": 122,
+          "ymax": 285,
+          "score": 0.16114747524261475
+        },
+        {
+          "xmin": 448,
+          "ymin": 229,
+          "xmax": 475,
+          "ymax": 273,
+          "score": 0.12624670565128326
+        }
+      ]
+    },
+    {
+      "id": "img-20261218-02",
+      "file": "img-20261218-02.png",
+      "bayId": "A3",
+      "cereal": 1,
+      "found": true,
+      "kept": 4,
+      "latencyMs": 28890,
+      "topScore": 0.13634875416755676,
+      "boxes": [
+        {
+          "xmin": 24,
+          "ymin": 156,
+          "xmax": 109,
+          "ymax": 285,
+          "score": 0.13634875416755676
+        },
+        {
+          "xmin": 97,
+          "ymin": 155,
+          "xmax": 183,
+          "ymax": 280,
+          "score": 0.10695783793926239
+        },
+        {
+          "xmin": -2,
+          "ymin": 174,
+          "xmax": 56,
+          "ymax": 273,
+          "score": 0.10629909485578537
+        },
+        {
+          "xmin": -5,
+          "ymin": 156,
+          "xmax": 189,
+          "ymax": 285,
+          "score": 0.10121244192123413
+        }
+      ]
+    },
+    {
+      "id": "img-20261218-03",
+      "file": "img-20261218-03.png",
+      "bayId": "B1",
       "cereal": 2,
+      "found": true,
+      "kept": 3,
+      "latencyMs": 28861,
+      "topScore": 0.14076900482177734,
+      "boxes": [
+        {
+          "xmin": 130,
+          "ymin": 108,
+          "xmax": 239,
+          "ymax": 279,
+          "score": 0.14076900482177734
+        },
+        {
+          "xmin": 18,
+          "ymin": 113,
+          "xmax": 248,
+          "ymax": 285,
+          "score": 0.13797233998775482
+        },
+        {
+          "xmin": 26,
+          "ymin": 111,
+          "xmax": 136,
+          "ymax": 283,
+          "score": 0.13311901688575745
+        }
+      ]
+    },
+    {
+      "id": "img-20261218-04",
+      "file": "img-20261218-04.png",
+      "bayId": "B2",
+      "cereal": 1,
+      "found": true,
+      "kept": 1,
+      "latencyMs": 29591,
+      "topScore": 0.1487215906381607,
+      "boxes": [
+        {
+          "xmin": 38,
+          "ymin": 133,
+          "xmax": 135,
+          "ymax": 281,
+          "score": 0.1487215906381607
+        }
+      ]
+    },
+    {
+      "id": "img-20261218-05",
+      "file": "img-20261218-05.png",
+      "bayId": "B3",
+      "cereal": 1,
+      "found": true,
+      "kept": 3,
+      "latencyMs": 29643,
+      "topScore": 0.13949309289455414,
+      "boxes": [
+        {
+          "xmin": -7,
+          "ymin": 156,
+          "xmax": 200,
+          "ymax": 289,
+          "score": 0.13949309289455414
+        },
+        {
+          "xmin": 113,
+          "ymin": 156,
+          "xmax": 194,
+          "ymax": 278,
+          "score": 0.1250869482755661
+        },
+        {
+          "xmin": 33,
+          "ymin": 156,
+          "xmax": 115,
+          "ymax": 283,
+          "score": 0.11592909693717957
+        }
+      ]
+    },
+    {
+      "id": "img-20261218-06",
+      "file": "img-20261218-06.png",
+      "bayId": "A1",
+      "cereal": 2,
+      "found": true,
+      "kept": 3,
+      "latencyMs": 29067,
+      "topScore": 0.15756233036518097,
+      "boxes": [
+        {
+          "xmin": 40,
+          "ymin": 106,
+          "xmax": 155,
+          "ymax": 285,
+          "score": 0.15756233036518097
+        },
+        {
+          "xmin": 32,
+          "ymin": 110,
+          "xmax": 252,
+          "ymax": 278,
+          "score": 0.14281737804412842
+        },
+        {
+          "xmin": 141,
+          "ymin": 98,
+          "xmax": 251,
+          "ymax": 276,
+          "score": 0.14211983978748322
+        }
+      ]
+    },
+    {
+      "id": "img-20261218-07",
+      "file": "img-20261218-07.png",
+      "bayId": "A2",
+      "cereal": 1,
+      "found": true,
+      "kept": 2,
+      "latencyMs": 28584,
+      "topScore": 0.15071728825569153,
+      "boxes": [
+        {
+          "xmin": 43,
+          "ymin": 132,
+          "xmax": 143,
+          "ymax": 279,
+          "score": 0.15071728825569153
+        },
+        {
+          "xmin": 447,
+          "ymin": 224,
+          "xmax": 475,
+          "ymax": 271,
+          "score": 0.13686414062976837
+        }
+      ]
+    },
+    {
+      "id": "img-20261218-08",
+      "file": "img-20261218-08.png",
+      "bayId": "A3",
+      "cereal": 1,
+      "found": true,
+      "kept": 4,
+      "latencyMs": 28416,
+      "topScore": 0.11686757206916809,
+      "boxes": [
+        {
+          "xmin": -3,
+          "ymin": 152,
+          "xmax": 195,
+          "ymax": 285,
+          "score": 0.11686757206916809
+        },
+        {
+          "xmin": 106,
+          "ymin": 157,
+          "xmax": 189,
+          "ymax": 284,
+          "score": 0.10938002914190292
+        },
+        {
+          "xmin": 30,
+          "ymin": 156,
+          "xmax": 110,
+          "ymax": 282,
+          "score": 0.10741785913705826
+        },
+        {
+          "xmin": 3,
+          "ymin": 172,
+          "xmax": 67,
+          "ymax": 277,
+          "score": 0.10287199914455414
+        }
+      ]
+    },
+    {
+      "id": "img-20261218-09",
+      "file": "img-20261218-09.png",
+      "bayId": "B1",
+      "cereal": 2,
+      "found": true,
+      "kept": 4,
+      "latencyMs": 28945,
+      "topScore": 0.18638265132904053,
+      "boxes": [
+        {
+          "xmin": 43,
+          "ymin": 109,
+          "xmax": 156,
+          "ymax": 281,
+          "score": 0.18638265132904053
+        },
+        {
+          "xmin": 150,
+          "ymin": 106,
+          "xmax": 262,
+          "ymax": 285,
+          "score": 0.16842296719551086
+        },
+        {
+          "xmin": 40,
+          "ymin": 110,
+          "xmax": 263,
+          "ymax": 282,
+          "score": 0.10470900684595108
+        },
+        {
+          "xmin": 10,
+          "ymin": 10,
+          "xmax": 497,
+          "ymax": 286,
+          "score": 0.10057935863733292
+        }
+      ]
+    },
+    {
+      "id": "img-20261218-10",
+      "file": "img-20261218-10.png",
+      "bayId": "B2",
+      "cereal": 1,
+      "found": true,
+      "kept": 1,
+      "latencyMs": 28477,
+      "topScore": 0.15416376292705536,
+      "boxes": [
+        {
+          "xmin": 42,
+          "ymin": 132,
+          "xmax": 141,
+          "ymax": 281,
+          "score": 0.15416376292705536
+        }
+      ]
+    },
+    {
+      "id": "img-20261218-11",
+      "file": "img-20261218-11.png",
+      "bayId": "B3",
+      "cereal": 1,
+      "found": true,
+      "kept": 2,
+      "latencyMs": 28284,
+      "topScore": 0.14278461039066315,
+      "boxes": [
+        {
+          "xmin": -8,
+          "ymin": 153,
+          "xmax": 195,
+          "ymax": 291,
+          "score": 0.14278461039066315
+        },
+        {
+          "xmin": 32,
+          "ymin": 157,
+          "xmax": 112,
+          "ymax": 284,
+          "score": 0.10807955265045166
+        }
+      ]
+    },
+    {
+      "id": "img-20261218-12",
+      "file": "img-20261218-12.png",
+      "bayId": "A1",
+      "cereal": 0,
+      "found": true,
+      "kept": 1,
+      "latencyMs": 28622,
+      "topScore": 0.11019647121429443,
+      "boxes": [
+        {
+          "xmin": 36,
+          "ymin": 107,
+          "xmax": 267,
+          "ymax": 283,
+          "score": 0.11019647121429443
+        }
+      ]
+    },
+    {
+      "id": "img-20261218-13",
+      "file": "img-20261218-13.png",
+      "bayId": "A2",
+      "cereal": 0,
       "found": false,
       "kept": 0,
-      "latencyMs": 2074,
-      "topScore": 0.08430249243974686,
+      "latencyMs": 28643,
+      "topScore": 0.09936311841011047,
       "boxes": []
     },
     {
-      "id": "b3-mixed",
-      "file": "b3-mixed.png",
-      "bayId": "B3",
-      "cereal": 1,
+      "id": "img-20261218-14",
+      "file": "img-20261218-14.png",
+      "bayId": "A3",
+      "cereal": 0,
       "found": false,
       "kept": 0,
-      "latencyMs": 2075,
-      "topScore": 0.0446804016828537,
+      "latencyMs": 28298,
+      "topScore": 0.09866641461849213,
       "boxes": []
+    },
+    {
+      "id": "img-20261218-15",
+      "file": "img-20261218-15.png",
+      "bayId": "B1",
+      "cereal": 0,
+      "found": false,
+      "kept": 0,
+      "latencyMs": 28269,
+      "topScore": 0.08497965335845947,
+      "boxes": []
+    },
+    {
+      "id": "img-20261218-16",
+      "file": "img-20261218-16.png",
+      "bayId": "B2",
+      "cereal": 0,
+      "found": false,
+      "kept": 0,
+      "latencyMs": 28744,
+      "topScore": 0.09231951087713242,
+      "boxes": []
+    },
+    {
+      "id": "img-20261218-17",
+      "file": "img-20261218-17.png",
+      "bayId": "B3",
+      "cereal": 0,
+      "found": true,
+      "kept": 1,
+      "latencyMs": 28427,
+      "topScore": 0.1270095258951187,
+      "boxes": [
+        {
+          "xmin": 25,
+          "ymin": 155,
+          "xmax": 106,
+          "ymax": 281,
+          "score": 0.1270095258951187
+        }
+      ]
+    },
+    {
+      "id": "img-20261218-18",
+      "file": "img-20261218-18.png",
+      "bayId": "A1",
+      "cereal": 0,
+      "found": false,
+      "kept": 0,
+      "latencyMs": 28581,
+      "topScore": 0.0886378288269043,
+      "boxes": []
+    },
+    {
+      "id": "img-20261218-19",
+      "file": "img-20261218-19.png",
+      "bayId": "A2",
+      "cereal": 0,
+      "found": false,
+      "kept": 0,
+      "latencyMs": 28585,
+      "topScore": 0.09082173556089401,
+      "boxes": []
+    },
+    {
+      "id": "img-20261218-20",
+      "file": "img-20261218-20.png",
+      "bayId": "A3",
+      "cereal": 0,
+      "found": false,
+      "kept": 0,
+      "latencyMs": 28397,
+      "topScore": 0.09783397614955902,
+      "boxes": []
+    },
+    {
+      "id": "img-20261218-21",
+      "file": "img-20261218-21.png",
+      "bayId": "B1",
+      "cereal": 0,
+      "found": false,
+      "kept": 0,
+      "latencyMs": 28482,
+      "topScore": 0.08380331844091415,
+      "boxes": []
+    },
+    {
+      "id": "img-20261218-22",
+      "file": "img-20261218-22.png",
+      "bayId": "B2",
+      "cereal": 0,
+      "found": true,
+      "kept": 3,
+      "latencyMs": 29448,
+      "topScore": 0.1464354544878006,
+      "boxes": [
+        {
+          "xmin": 448,
+          "ymin": 228,
+          "xmax": 475,
+          "ymax": 270,
+          "score": 0.1464354544878006
+        },
+        {
+          "xmin": 115,
+          "ymin": 134,
+          "xmax": 214,
+          "ymax": 283,
+          "score": 0.13085198402404785
+        },
+        {
+          "xmin": 26,
+          "ymin": 129,
+          "xmax": 124,
+          "ymax": 284,
+          "score": 0.13009776175022125
+        }
+      ]
+    },
+    {
+      "id": "img-20261218-23",
+      "file": "img-20261218-23.png",
+      "bayId": "B3",
+      "cereal": 0,
+      "found": true,
+      "kept": 1,
+      "latencyMs": 29545,
+      "topScore": 0.1368314027786255,
+      "boxes": [
+        {
+          "xmin": 13,
+          "ymin": 152,
+          "xmax": 119,
+          "ymax": 284,
+          "score": 0.1368314027786255
+        }
+      ]
     }
-  ]
+  ],
+  "latencyAvgMs": 28757,
+  "latencyMinMs": 28269,
+  "latencyMaxMs": 29643
 }

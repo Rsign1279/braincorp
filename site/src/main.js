@@ -7,8 +7,9 @@ import { mountLab } from "./lab.js";
 import { mountStory, resetStory, storyKey } from "./story.js";
 import { mountInspect } from "./inspect.js";
 import { mountRestock } from "./restock.js";
+import { mountFool } from "./fool.js";
 
-const VIEWS = ["story", "shelf", "twin", "lab", "inspect", "restock"];
+const VIEWS = ["story", "fool", "shelf", "twin", "lab", "inspect", "restock"];
 
 bootEngine();
 const twin = mountTwin(document.getElementById("twin-canvas"), document.getElementById("twin-fallback"));
@@ -17,6 +18,12 @@ mountLab();
 mountStory(twin);
 mountInspect();
 mountRestock();
+mountFool();
+document.getElementById("tour-btn").addEventListener("click", () => {
+  twin.follow();
+  const play = document.getElementById("story-play");
+  if (play.textContent !== "Pause") play.click();
+});
 
 const main = document.getElementById("main");
 
@@ -50,6 +57,7 @@ subscribe((state) => {
   const checks = checksFromState(state);
   renderLamps(document.getElementById("story-lamps"), checks);
   renderLamps(document.getElementById("twin-lamps"), checks);
+  twin.setChecks(checks);
 });
 
 document.getElementById("reset-btn").addEventListener("click", () => {
@@ -81,7 +89,7 @@ document.addEventListener("keydown", (event) => {
   }
   if (typing) return;
   const key = event.key.toLowerCase();
-  if (key >= "1" && key <= "6") {
+  if (key >= "1" && key <= "7") {
     location.hash = VIEWS[Number(key) - 1];
     event.preventDefault();
     return;

@@ -31,6 +31,7 @@ export function mountShelf() {
     chips.append(button);
   }
   $("load-detector").addEventListener("click", () => startDetector());
+  $("own-photo").addEventListener("click", () => $("upload").click());
   $("use-camera").addEventListener("click", () => startCamera());
   $("stop-camera").addEventListener("click", () => stopCamera());
   $("upload").addEventListener("change", (ev) => onUpload(ev.target.files?.[0]));
@@ -79,6 +80,16 @@ function setProgress(value) {
   bar.value = value;
 }
 
+async function detectorConfig() {
+  try {
+    const pack = await loadSamples();
+    if (pack?.model?.kind === "LIVE") return pack.model;
+  } catch {
+    /* recorded samples still work */
+  }
+  return null;
+}
+
 async function startDetector() {
   if (detector) {
     setProgress(null);
@@ -91,13 +102,14 @@ async function startDetector() {
   setProgress(0);
   setStatus("Loading the detector library from a public CDN. No key is used. Sample photos still show recorded boxes.");
   try {
+    const config = await detectorConfig();
     detector = await loadDetector((update) => {
       const raw = Number(update?.progress);
       const pct = Number.isFinite(raw) ? Math.round(raw <= 1 ? raw * 100 : raw) : null;
       const file = update?.file || update?.status || "weights";
       if (pct != null) setProgress(pct);
       setStatus(`Loading ${file}${pct == null ? "" : ` ${pct}%`}. Recorded sample boxes still work while this runs.`);
-    });
+    }, config?.modelId || MODEL);
     setProgress(null);
     setTag(runtime === "graphics processor" ? "Live · graphics" : "Live · portable", "live");
     setStatus(`Live detector ready on the ${runtime}. Weights came from a public CDN.`);
@@ -114,9 +126,9 @@ async function startDetector() {
   }
 }
 
-function loadDetector(onProgress) {
+function loadDetector(onProgress, modelId) {
   if (!loader) {
-    loader = actuallyLoad(onProgress).catch((err) => {
+    loader = actuallyLoad(onProgress, modelId).catch((err) => {
       loader = null;
       throw err;
     });
@@ -124,7 +136,7 @@ function loadDetector(onProgress) {
   return loader;
 }
 
-async function actuallyLoad(onProgress) {
+async function actuallyLoad(onProgress, modelId) {
   const mod = await import(/* @vite-ignore */ MODEL_URL);
   mod.env.allowLocalModels = false;
   mod.env.useBrowserCache = true;
@@ -136,7 +148,7 @@ async function actuallyLoad(onProgress) {
   let last = null;
   for (const [device, dtype, label] of attempts) {
     try {
-      const pipe = await mod.pipeline("zero-shot-object-detection", MODEL, {
+      const pipe = await mod.pipeline("zero-shot-object-detection", modelId, {
         device,
         dtype,
         progress_callback: onProgress,
@@ -161,12 +173,55 @@ function toCanvas(source) {
   return canvas;
 }
 
+function tileCanvases(canvas) {
+  const regions = [{ canvas, ox: 0, oy: 0 }];
+  const w = canvas.width;
+  const h = canvas.height;
+  for (let row = 0; row < 2; row++) {
+    for (let col = 0; col < 2; col++) {
+      const cw = Math.round(w * 0.62);
+      const ch = Math.round(h * 0.62);
+      const x = Math.min(w - cw, Math.round(col * (w - cw)));
+      const y = Math.min(h - ch, Math.round(row * (h - ch)));
+      const tile = document.createElement("canvas");
+      tile.width = cw;
+      tile.height = ch;
+      tile.getContext("2d").drawImage(canvas, x, y, cw, ch, 0, 0, cw, ch);
+      regions.push({ canvas: tile, ox: x, oy: y });
+    }
+  }
+  return regions;
+}
+
+async function useTiles() {
+  const config = await detectorConfig();
+  return Boolean(config?.tile);
+}
+
 async function detect(source, query) {
   const pipe = detector || await startDetector();
   if (!pipe) return [];
-  const output = await pipe(toCanvas(source), [query], { threshold: 0.02 });
-  const list = Array.isArray(output?.[0]) ? output[0] : output;
-  return Array.isArray(list) ? list : [];
+  const canvas = toCanvas(source);
+  const regions = (await useTiles()) ? tileCanvases(canvas) : [{ canvas, ox: 0, oy: 0 }];
+  const all = [];
+  for (const region of regions) {
+    const output = await pipe(region.canvas, [query], { threshold: 0.02 });
+    const list = Array.isArray(output?.[0]) ? output[0] : output;
+    for (const det of (Array.isArray(list) ? list : [])) {
+      const box = det.box || det;
+      all.push({
+        score: det.score,
+        label: det.label || query,
+        box: {
+          xmin: (box.xmin ?? 0) + region.ox,
+          ymin: (box.ymin ?? 0) + region.oy,
+          xmax: (box.xmax ?? 0) + region.ox,
+          ymax: (box.ymax ?? 0) + region.oy,
+        },
+      });
+    }
+  }
+  return all;
 }
 
 function renderSamples(pack) {
@@ -187,13 +242,16 @@ function renderSamples(pack) {
   }
   const card = $("eval-card");
   const model = pack.model;
-  const drawing = `<p class="fine"><span class="tag sim">Simulated</span> Drawing-script color check: ${pack.found}/${pack.imagesWithProduct} found, ${pack.falsePositives} false positives. Seed ${pack.seed}. Sample size ${pack.sampleSize}. This is not the model's accuracy.</p>`;
+  if (model?.query) $("query").value = model.query;
+  if (typeof model?.threshold === "number") $("threshold").value = Number(model.threshold).toFixed(2);
+  const drawing = `<p class="fine"><span class="tag sim">Simulated</span> Generator rectangles: ${pack.found}/${pack.imagesWithProduct} images where the script placed a cereal box, ${pack.falsePositives} false positives. Seed ${pack.seed}. Sample size ${pack.sampleSize}. This is not the model's accuracy.</p>`;
   if (model?.kind === "LIVE") {
+    const frame = model.tile ? "Overlapping tiles." : "Full frame.";
     card.innerHTML = `
       <p><span class="tag live">Live</span> measured detector result on these generated images.</p>
       <p><strong>${model.found}/${model.imagesWithProduct}</strong> images with the product had a box kept.</p>
       <p><strong>${model.falsePositives}</strong> false positives on ${model.imagesWithoutProduct} images without it.</p>
-      <p class="fine">Query “${model.query}”. Threshold ${model.threshold}. Sample size ${model.sampleSize}. Seed ${model.seed}. ${model.note}</p>
+      <p class="fine">Query “${model.query}”. Threshold ${model.threshold}. ${frame} Sample size ${model.sampleSize}. Test seed ${model.seed}. Validation seed ${model.validationSeed ?? "n/a"}, ${model.validationSize ?? "n/a"} images. Average ${model.latencyAvgMs ?? "n/a"} ms per image after a ${model.warmupMs ?? "n/a"} ms warmup on the desktop CPU that scored them. ${model.note}</p>
       ${drawing}
     `;
   } else {
@@ -314,7 +372,9 @@ async function onUpload(file) {
       setStatus("The uploaded photo was not scored. The detector failed to load, and an upload has no recorded boxes.");
       return;
     }
-    setStatus("Running the live detector on the uploaded photo.");
+    const published = await detectorConfig();
+    const pace = published?.latencyAvgMs ? ` The published desktop run averaged ${published.latencyAvgMs} ms per image.` : "";
+    setStatus(`Running the live detector on the uploaded photo.${pace} Nothing is drawn until it returns.`);
     const raw = await detect(img, $("query").value.trim() || "cereal box");
     repaintLive(raw, "B3", img);
   } catch (err) {
@@ -415,7 +475,10 @@ async function scoreLive() {
   let falsePositives = 0;
   let without = 0;
   let scored = 0;
-  const query = "cereal box";
+  const published = await detectorConfig();
+  const query = published?.query || "cereal box";
+  if (published?.query) $("query").value = published.query;
+  if (typeof published?.threshold === "number") $("threshold").value = Number(published.threshold).toFixed(2);
   for (const image of pack.images) {
     try {
       const img = await loadImage(`/samples/${image.file}`);
@@ -442,5 +505,5 @@ async function scoreLive() {
       return;
     }
   }
-  out.textContent = `LIVE this session, ${runtime}. Query “${query}”. Found ${found}/${withProduct} images that contain it. False positives ${falsePositives}/${without}. Sample size ${scored}. Threshold ${threshold()}. These drawn pictures are a weak test of a detector trained on photographs.`;
+  out.textContent = `LIVE this session, ${runtime}. Query “${query}”. Found ${found}/${withProduct} images that contain it. False positives ${falsePositives}/${without}. Sample size ${scored}. Threshold ${threshold()}. ${published?.tile ? "Tiling on." : "Full frame."}`;
 }

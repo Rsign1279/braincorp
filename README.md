@@ -67,7 +67,7 @@ On a bench computer with real hardware, flash from the notes in `firmware/WIRING
 | --- | --- |
 | [`SPEC.md`](SPEC.md) | System spec: layout, QR payloads, evidence rules, disconnect rules |
 | [`app/`](app/) | Local console: picker, stocker, twin view, scenario runner |
-| [`site/`](site/) | Public demo (story, shelf check, 3D twin, lab, inspect) |
+| [`site/`](site/) | Public demo (story, try-to-fool-it, shelf check, 3D twin, lab, inspect) |
 | [`tests/`](tests/) · [`scripts/`](scripts/) | Rule and scenario tests, milestone runner, local server, static build |
 | [`firmware/`](firmware/) | Cart sketch, serial protocol, wiring. Source only. |
 | [`cad/`](cad/) | Parametric CAD, exports, and previews. Not a built cart. |

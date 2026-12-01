@@ -1,14 +1,14 @@
 {
   "kind": "SIMULATED",
-  "detector": "geometric-color-blocks",
-  "seed": 20261204,
-  "sampleSize": 8,
+  "detector": "generator-ground-truth",
+  "seed": 20261218,
+  "sampleSize": 24,
   "query": "cereal box",
-  "imagesWithProduct": 5,
-  "found": 5,
+  "imagesWithProduct": 12,
+  "found": 12,
   "falsePositives": 0,
-  "imagesWithoutProduct": 3,
-  "note": "This score reruns a color-block detector on images this script drew. It is not the open-vocabulary model, and a high score only means the color rule matches the drawing.",
+  "imagesWithoutProduct": 12,
+  "note": "These rectangles are the boxes the generator placed. They are not a detector score and not the model's accuracy.",
   "images": [
     {
       "id": "b3-two",
@@ -17,36 +17,37 @@
       "cereal": 2,
       "lookalike": 0,
       "oats": 0,
+      "difficulty": 0,
       "stripe": false,
-      "width": 640,
-      "height": 480,
+      "width": 512,
+      "height": 384,
       "boxes": [
         {
-          "xmin": 48,
-          "ymin": 140,
-          "xmax": 165,
-          "ymax": 327
+          "xmin": 34,
+          "ymin": 113,
+          "xmax": 138,
+          "ymax": 275
         },
         {
-          "xmin": 216,
-          "ymin": 140,
-          "xmax": 333,
-          "ymax": 327
+          "xmin": 140,
+          "ymin": 113,
+          "xmax": 244,
+          "ymax": 275
         }
       ],
       "recorded": {
         "cereal box": [
           {
-            "xmin": 48,
-            "ymin": 140,
-            "xmax": 165,
-            "ymax": 327
+            "xmin": 34,
+            "ymin": 113,
+            "xmax": 138,
+            "ymax": 275
           },
           {
-            "xmin": 216,
-            "ymin": 140,
-            "xmax": 333,
-            "ymax": 327
+            "xmin": 140,
+            "ymin": 113,
+            "xmax": 244,
+            "ymax": 275
           }
         ],
         "lookalike box": [],
@@ -54,73 +55,31 @@
       }
     },
     {
-      "id": "b3-two-shift",
-      "file": "b3-two-shift.png",
-      "bayId": "B3",
-      "cereal": 2,
-      "lookalike": 0,
-      "oats": 0,
-      "stripe": false,
-      "width": 640,
-      "height": 480,
-      "boxes": [
-        {
-          "xmin": 64,
-          "ymin": 140,
-          "xmax": 181,
-          "ymax": 327
-        },
-        {
-          "xmin": 232,
-          "ymin": 140,
-          "xmax": 349,
-          "ymax": 327
-        }
-      ],
-      "recorded": {
-        "cereal box": [
-          {
-            "xmin": 64,
-            "ymin": 140,
-            "xmax": 181,
-            "ymax": 327
-          },
-          {
-            "xmin": 232,
-            "ymin": 140,
-            "xmax": 349,
-            "ymax": 327
-          }
-        ],
-        "lookalike box": [],
-        "oats box": []
-      }
-    },
-    {
-      "id": "b3-one",
-      "file": "b3-one.png",
-      "bayId": "B3",
+      "id": "img-20261218-01",
+      "file": "img-20261218-01.png",
+      "bayId": "A2",
       "cereal": 1,
       "lookalike": 0,
       "oats": 0,
+      "difficulty": 1,
       "stripe": false,
-      "width": 640,
-      "height": 480,
+      "width": 512,
+      "height": 384,
       "boxes": [
         {
-          "xmin": 48,
-          "ymin": 140,
-          "xmax": 165,
-          "ymax": 327
+          "xmin": 30,
+          "ymin": 136,
+          "xmax": 119,
+          "ymax": 275
         }
       ],
       "recorded": {
         "cereal box": [
           {
-            "xmin": 48,
-            "ymin": 140,
-            "xmax": 165,
-            "ymax": 327
+            "xmin": 30,
+            "ymin": 136,
+            "xmax": 119,
+            "ymax": 275
           }
         ],
         "lookalike box": [],
@@ -128,153 +87,721 @@
       }
     },
     {
-      "id": "b3-empty",
-      "file": "b3-empty.png",
-      "bayId": "B3",
-      "cereal": 0,
+      "id": "img-20261218-02",
+      "file": "img-20261218-02.png",
+      "bayId": "A3",
+      "cereal": 1,
+      "lookalike": 1,
+      "oats": 0,
+      "difficulty": 2,
+      "stripe": false,
+      "width": 512,
+      "height": 384,
+      "boxes": [
+        {
+          "xmin": 28,
+          "ymin": 159,
+          "xmax": 102,
+          "ymax": 275
+        }
+      ],
+      "recorded": {
+        "cereal box": [
+          {
+            "xmin": 28,
+            "ymin": 159,
+            "xmax": 102,
+            "ymax": 275
+          }
+        ],
+        "lookalike box": [
+          {
+            "xmin": 104,
+            "ymin": 159,
+            "xmax": 178,
+            "ymax": 275
+          }
+        ],
+        "oats box": []
+      }
+    },
+    {
+      "id": "img-20261218-03",
+      "file": "img-20261218-03.png",
+      "bayId": "B1",
+      "cereal": 2,
       "lookalike": 0,
       "oats": 0,
+      "difficulty": 0,
       "stripe": false,
-      "width": 640,
-      "height": 480,
-      "boxes": [],
+      "width": 512,
+      "height": 384,
+      "boxes": [
+        {
+          "xmin": 28,
+          "ymin": 113,
+          "xmax": 132,
+          "ymax": 275
+        },
+        {
+          "xmin": 134,
+          "ymin": 113,
+          "xmax": 238,
+          "ymax": 275
+        }
+      ],
       "recorded": {
-        "cereal box": [],
+        "cereal box": [
+          {
+            "xmin": 28,
+            "ymin": 113,
+            "xmax": 132,
+            "ymax": 275
+          },
+          {
+            "xmin": 134,
+            "ymin": 113,
+            "xmax": 238,
+            "ymax": 275
+          }
+        ],
         "lookalike box": [],
         "oats box": []
       }
     },
     {
-      "id": "b3-lookalike",
-      "file": "b3-lookalike.png",
+      "id": "img-20261218-04",
+      "file": "img-20261218-04.png",
+      "bayId": "B2",
+      "cereal": 1,
+      "lookalike": 0,
+      "oats": 0,
+      "difficulty": 1,
+      "stripe": false,
+      "width": 512,
+      "height": 384,
+      "boxes": [
+        {
+          "xmin": 40,
+          "ymin": 136,
+          "xmax": 129,
+          "ymax": 275
+        }
+      ],
+      "recorded": {
+        "cereal box": [
+          {
+            "xmin": 40,
+            "ymin": 136,
+            "xmax": 129,
+            "ymax": 275
+          }
+        ],
+        "lookalike box": [],
+        "oats box": []
+      }
+    },
+    {
+      "id": "img-20261218-05",
+      "file": "img-20261218-05.png",
       "bayId": "B3",
+      "cereal": 1,
+      "lookalike": 1,
+      "oats": 0,
+      "difficulty": 2,
+      "stripe": false,
+      "width": 512,
+      "height": 384,
+      "boxes": [
+        {
+          "xmin": 37,
+          "ymin": 159,
+          "xmax": 111,
+          "ymax": 275
+        }
+      ],
+      "recorded": {
+        "cereal box": [
+          {
+            "xmin": 37,
+            "ymin": 159,
+            "xmax": 111,
+            "ymax": 275
+          }
+        ],
+        "lookalike box": [
+          {
+            "xmin": 113,
+            "ymin": 159,
+            "xmax": 187,
+            "ymax": 275
+          }
+        ],
+        "oats box": []
+      }
+    },
+    {
+      "id": "img-20261218-06",
+      "file": "img-20261218-06.png",
+      "bayId": "A1",
+      "cereal": 2,
+      "lookalike": 0,
+      "oats": 0,
+      "difficulty": 0,
+      "stripe": false,
+      "width": 512,
+      "height": 384,
+      "boxes": [
+        {
+          "xmin": 42,
+          "ymin": 113,
+          "xmax": 146,
+          "ymax": 275
+        },
+        {
+          "xmin": 148,
+          "ymin": 113,
+          "xmax": 252,
+          "ymax": 275
+        }
+      ],
+      "recorded": {
+        "cereal box": [
+          {
+            "xmin": 42,
+            "ymin": 113,
+            "xmax": 146,
+            "ymax": 275
+          },
+          {
+            "xmin": 148,
+            "ymin": 113,
+            "xmax": 252,
+            "ymax": 275
+          }
+        ],
+        "lookalike box": [],
+        "oats box": []
+      }
+    },
+    {
+      "id": "img-20261218-07",
+      "file": "img-20261218-07.png",
+      "bayId": "A2",
+      "cereal": 1,
+      "lookalike": 0,
+      "oats": 0,
+      "difficulty": 1,
+      "stripe": false,
+      "width": 512,
+      "height": 384,
+      "boxes": [
+        {
+          "xmin": 50,
+          "ymin": 136,
+          "xmax": 139,
+          "ymax": 275
+        }
+      ],
+      "recorded": {
+        "cereal box": [
+          {
+            "xmin": 50,
+            "ymin": 136,
+            "xmax": 139,
+            "ymax": 275
+          }
+        ],
+        "lookalike box": [],
+        "oats box": []
+      }
+    },
+    {
+      "id": "img-20261218-08",
+      "file": "img-20261218-08.png",
+      "bayId": "A3",
+      "cereal": 1,
+      "lookalike": 1,
+      "oats": 0,
+      "difficulty": 2,
+      "stripe": false,
+      "width": 512,
+      "height": 384,
+      "boxes": [
+        {
+          "xmin": 36,
+          "ymin": 159,
+          "xmax": 110,
+          "ymax": 275
+        }
+      ],
+      "recorded": {
+        "cereal box": [
+          {
+            "xmin": 36,
+            "ymin": 159,
+            "xmax": 110,
+            "ymax": 275
+          }
+        ],
+        "lookalike box": [
+          {
+            "xmin": 112,
+            "ymin": 159,
+            "xmax": 186,
+            "ymax": 275
+          }
+        ],
+        "oats box": []
+      }
+    },
+    {
+      "id": "img-20261218-09",
+      "file": "img-20261218-09.png",
+      "bayId": "B1",
+      "cereal": 2,
+      "lookalike": 0,
+      "oats": 0,
+      "difficulty": 0,
+      "stripe": false,
+      "width": 512,
+      "height": 384,
+      "boxes": [
+        {
+          "xmin": 50,
+          "ymin": 113,
+          "xmax": 154,
+          "ymax": 275
+        },
+        {
+          "xmin": 156,
+          "ymin": 113,
+          "xmax": 260,
+          "ymax": 275
+        }
+      ],
+      "recorded": {
+        "cereal box": [
+          {
+            "xmin": 50,
+            "ymin": 113,
+            "xmax": 154,
+            "ymax": 275
+          },
+          {
+            "xmin": 156,
+            "ymin": 113,
+            "xmax": 260,
+            "ymax": 275
+          }
+        ],
+        "lookalike box": [],
+        "oats box": []
+      }
+    },
+    {
+      "id": "img-20261218-10",
+      "file": "img-20261218-10.png",
+      "bayId": "B2",
+      "cereal": 1,
+      "lookalike": 0,
+      "oats": 0,
+      "difficulty": 1,
+      "stripe": false,
+      "width": 512,
+      "height": 384,
+      "boxes": [
+        {
+          "xmin": 53,
+          "ymin": 136,
+          "xmax": 142,
+          "ymax": 275
+        }
+      ],
+      "recorded": {
+        "cereal box": [
+          {
+            "xmin": 53,
+            "ymin": 136,
+            "xmax": 142,
+            "ymax": 275
+          }
+        ],
+        "lookalike box": [],
+        "oats box": []
+      }
+    },
+    {
+      "id": "img-20261218-11",
+      "file": "img-20261218-11.png",
+      "bayId": "B3",
+      "cereal": 1,
+      "lookalike": 1,
+      "oats": 0,
+      "difficulty": 2,
+      "stripe": false,
+      "width": 512,
+      "height": 384,
+      "boxes": [
+        {
+          "xmin": 35,
+          "ymin": 159,
+          "xmax": 109,
+          "ymax": 275
+        }
+      ],
+      "recorded": {
+        "cereal box": [
+          {
+            "xmin": 35,
+            "ymin": 159,
+            "xmax": 109,
+            "ymax": 275
+          }
+        ],
+        "lookalike box": [
+          {
+            "xmin": 111,
+            "ymin": 159,
+            "xmax": 185,
+            "ymax": 275
+          }
+        ],
+        "oats box": []
+      }
+    },
+    {
+      "id": "img-20261218-12",
+      "file": "img-20261218-12.png",
+      "bayId": "A1",
       "cereal": 0,
       "lookalike": 2,
       "oats": 0,
+      "difficulty": 0,
       "stripe": false,
-      "width": 640,
-      "height": 480,
+      "width": 512,
+      "height": 384,
       "boxes": [],
       "recorded": {
         "cereal box": [],
         "lookalike box": [
           {
-            "xmin": 48,
-            "ymin": 140,
-            "xmax": 165,
-            "ymax": 327
+            "xmin": 46,
+            "ymin": 113,
+            "xmax": 150,
+            "ymax": 275
           },
           {
-            "xmin": 216,
-            "ymin": 140,
-            "xmax": 333,
-            "ymax": 327
+            "xmin": 152,
+            "ymin": 113,
+            "xmax": 256,
+            "ymax": 275
           }
         ],
         "oats box": []
       }
     },
     {
-      "id": "b3-stripe",
-      "file": "b3-stripe.png",
-      "bayId": "B3",
+      "id": "img-20261218-13",
+      "file": "img-20261218-13.png",
+      "bayId": "A2",
       "cereal": 0,
       "lookalike": 0,
       "oats": 1,
-      "stripe": true,
-      "width": 640,
-      "height": 480,
+      "difficulty": 1,
+      "stripe": false,
+      "width": 512,
+      "height": 384,
       "boxes": [],
       "recorded": {
         "cereal box": [],
         "lookalike box": [],
         "oats box": [
           {
-            "xmin": 48,
-            "ymin": 140,
-            "xmax": 165,
-            "ymax": 327
+            "xmin": 52,
+            "ymin": 136,
+            "xmax": 141,
+            "ymax": 275
           }
         ]
       }
     },
     {
-      "id": "a2-two",
-      "file": "a2-two.png",
-      "bayId": "A2",
-      "cereal": 2,
-      "lookalike": 0,
+      "id": "img-20261218-14",
+      "file": "img-20261218-14.png",
+      "bayId": "A3",
+      "cereal": 0,
+      "lookalike": 2,
       "oats": 0,
+      "difficulty": 2,
       "stripe": false,
-      "width": 640,
-      "height": 480,
-      "boxes": [
-        {
-          "xmin": 48,
-          "ymin": 140,
-          "xmax": 165,
-          "ymax": 327
-        },
-        {
-          "xmin": 216,
-          "ymin": 140,
-          "xmax": 333,
-          "ymax": 327
-        }
-      ],
+      "width": 512,
+      "height": 384,
+      "boxes": [],
       "recorded": {
-        "cereal box": [
+        "cereal box": [],
+        "lookalike box": [
           {
-            "xmin": 48,
-            "ymin": 140,
-            "xmax": 165,
-            "ymax": 327
+            "xmin": 41,
+            "ymin": 159,
+            "xmax": 115,
+            "ymax": 275
           },
           {
-            "xmin": 216,
-            "ymin": 140,
-            "xmax": 333,
-            "ymax": 327
+            "xmin": 117,
+            "ymin": 159,
+            "xmax": 191,
+            "ymax": 275
           }
         ],
-        "lookalike box": [],
         "oats box": []
       }
     },
     {
-      "id": "b3-mixed",
-      "file": "b3-mixed.png",
-      "bayId": "B3",
-      "cereal": 1,
+      "id": "img-20261218-15",
+      "file": "img-20261218-15.png",
+      "bayId": "B1",
+      "cereal": 0,
       "lookalike": 0,
       "oats": 1,
+      "difficulty": 0,
       "stripe": false,
-      "width": 640,
-      "height": 480,
-      "boxes": [
-        {
-          "xmin": 48,
-          "ymin": 140,
-          "xmax": 165,
-          "ymax": 327
-        }
-      ],
+      "width": 512,
+      "height": 384,
+      "boxes": [],
       "recorded": {
-        "cereal box": [
-          {
-            "xmin": 48,
-            "ymin": 140,
-            "xmax": 165,
-            "ymax": 327
-          }
-        ],
+        "cereal box": [],
         "lookalike box": [],
         "oats box": [
           {
-            "xmin": 216,
-            "ymin": 140,
-            "xmax": 333,
-            "ymax": 327
+            "xmin": 52,
+            "ymin": 113,
+            "xmax": 156,
+            "ymax": 275
+          }
+        ]
+      }
+    },
+    {
+      "id": "img-20261218-16",
+      "file": "img-20261218-16.png",
+      "bayId": "B2",
+      "cereal": 0,
+      "lookalike": 2,
+      "oats": 0,
+      "difficulty": 1,
+      "stripe": false,
+      "width": 512,
+      "height": 384,
+      "boxes": [],
+      "recorded": {
+        "cereal box": [],
+        "lookalike box": [
+          {
+            "xmin": 43,
+            "ymin": 136,
+            "xmax": 132,
+            "ymax": 275
+          },
+          {
+            "xmin": 134,
+            "ymin": 136,
+            "xmax": 223,
+            "ymax": 275
+          }
+        ],
+        "oats box": []
+      }
+    },
+    {
+      "id": "img-20261218-17",
+      "file": "img-20261218-17.png",
+      "bayId": "B3",
+      "cereal": 0,
+      "lookalike": 0,
+      "oats": 1,
+      "difficulty": 2,
+      "stripe": false,
+      "width": 512,
+      "height": 384,
+      "boxes": [],
+      "recorded": {
+        "cereal box": [],
+        "lookalike box": [],
+        "oats box": [
+          {
+            "xmin": 29,
+            "ymin": 159,
+            "xmax": 103,
+            "ymax": 275
+          }
+        ]
+      }
+    },
+    {
+      "id": "img-20261218-18",
+      "file": "img-20261218-18.png",
+      "bayId": "A1",
+      "cereal": 0,
+      "lookalike": 2,
+      "oats": 0,
+      "difficulty": 0,
+      "stripe": false,
+      "width": 512,
+      "height": 384,
+      "boxes": [],
+      "recorded": {
+        "cereal box": [],
+        "lookalike box": [
+          {
+            "xmin": 52,
+            "ymin": 113,
+            "xmax": 156,
+            "ymax": 275
+          },
+          {
+            "xmin": 158,
+            "ymin": 113,
+            "xmax": 262,
+            "ymax": 275
+          }
+        ],
+        "oats box": []
+      }
+    },
+    {
+      "id": "img-20261218-19",
+      "file": "img-20261218-19.png",
+      "bayId": "A2",
+      "cereal": 0,
+      "lookalike": 0,
+      "oats": 1,
+      "difficulty": 1,
+      "stripe": false,
+      "width": 512,
+      "height": 384,
+      "boxes": [],
+      "recorded": {
+        "cereal box": [],
+        "lookalike box": [],
+        "oats box": [
+          {
+            "xmin": 55,
+            "ymin": 136,
+            "xmax": 144,
+            "ymax": 275
+          }
+        ]
+      }
+    },
+    {
+      "id": "img-20261218-20",
+      "file": "img-20261218-20.png",
+      "bayId": "A3",
+      "cereal": 0,
+      "lookalike": 2,
+      "oats": 0,
+      "difficulty": 2,
+      "stripe": false,
+      "width": 512,
+      "height": 384,
+      "boxes": [],
+      "recorded": {
+        "cereal box": [],
+        "lookalike box": [
+          {
+            "xmin": 31,
+            "ymin": 159,
+            "xmax": 105,
+            "ymax": 275
+          },
+          {
+            "xmin": 107,
+            "ymin": 159,
+            "xmax": 181,
+            "ymax": 275
+          }
+        ],
+        "oats box": []
+      }
+    },
+    {
+      "id": "img-20261218-21",
+      "file": "img-20261218-21.png",
+      "bayId": "B1",
+      "cereal": 0,
+      "lookalike": 0,
+      "oats": 1,
+      "difficulty": 0,
+      "stripe": false,
+      "width": 512,
+      "height": 384,
+      "boxes": [],
+      "recorded": {
+        "cereal box": [],
+        "lookalike box": [],
+        "oats box": [
+          {
+            "xmin": 44,
+            "ymin": 113,
+            "xmax": 148,
+            "ymax": 275
+          }
+        ]
+      }
+    },
+    {
+      "id": "img-20261218-22",
+      "file": "img-20261218-22.png",
+      "bayId": "B2",
+      "cereal": 0,
+      "lookalike": 2,
+      "oats": 0,
+      "difficulty": 1,
+      "stripe": false,
+      "width": 512,
+      "height": 384,
+      "boxes": [],
+      "recorded": {
+        "cereal box": [],
+        "lookalike box": [
+          {
+            "xmin": 30,
+            "ymin": 136,
+            "xmax": 119,
+            "ymax": 275
+          },
+          {
+            "xmin": 121,
+            "ymin": 136,
+            "xmax": 210,
+            "ymax": 275
+          }
+        ],
+        "oats box": []
+      }
+    },
+    {
+      "id": "img-20261218-23",
+      "file": "img-20261218-23.png",
+      "bayId": "B3",
+      "cereal": 0,
+      "lookalike": 0,
+      "oats": 1,
+      "difficulty": 2,
+      "stripe": false,
+      "width": 512,
+      "height": 384,
+      "boxes": [],
+      "recorded": {
+        "cereal box": [],
+        "lookalike box": [],
+        "oats box": [
+          {
+            "xmin": 35,
+            "ymin": 159,
+            "xmax": 109,
+            "ymax": 275
           }
         ]
       }

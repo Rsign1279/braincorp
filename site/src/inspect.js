@@ -1,10 +1,11 @@
 import rules from "../../config/rules.json";
+import { DEFAULT_ASSUMPTIONS } from "../../app/lib/sim-lab.mjs";
 import { runMilestoneBar } from "../../app/lib/scenarios.mjs";
 import { emit, store, subscribe } from "./store.js";
 
 export function mountInspect() {
   const notes = document.getElementById("inspect-notes");
-  notes.append(rulesCard(), protocolCard(), flashCard(), diagram());
+  notes.append(diagram(), rulesCard(), protocolCard(), testCard(), labCard(), visionCard(), limitsCard(), flashCard());
   document.getElementById("run-bar").addEventListener("click", () => {
     const out = document.getElementById("bar-result");
     out.textContent = "Running 10 scripted restocks on the simulated cradle…";
@@ -39,15 +40,102 @@ function renderLog() {
 
 function rulesCard() {
   const card = document.createElement("article");
-  card.innerHTML = `<h3>Rules in force</h3>
+  const table = document.createElement("table");
+  const rows = [
+    ["Location trust", `${rules.r1MaxAgeMs / 60000} minutes, and the map revision must match.`],
+    ["Lift", `At least ${Math.round(rules.r5MinDropFraction * 100)}% of the tote, ${rules.r5StableSampleCount} samples inside ±${rules.r5StableWindowG} g.`],
+    ["Shelf check", `Within ${rules.r6MaxAfterRemovalMs / 1000} seconds after the lift.`],
+    ["Quantity", `${rules.r8TargetQty} closes the task. ${rules.r8PartialQty} stays partial.`],
+    ["Empty scale", `Within ±${rules.scaleTareToleranceG} g of tare.`],
+  ];
+  table.innerHTML = "<caption>Rules in force</caption><tbody></tbody>";
+  const body = table.querySelector("tbody");
+  for (const [name, detail] of rows) {
+    const tr = document.createElement("tr");
+    const th = document.createElement("th");
+    th.scope = "row";
+    th.textContent = name;
+    const td = document.createElement("td");
+    td.textContent = detail;
+    tr.append(th, td);
+    body.append(tr);
+  }
+  const note = document.createElement("p");
+  note.className = "fine";
+  note.textContent = "These are the proposed defaults in the rules file. They are not a measured store policy.";
+  const title = document.createElement("h3");
+  title.textContent = "Rules in force";
+  card.append(title, table, note);
+  return card;
+}
+
+function testCard() {
+  const card = document.createElement("article");
+  const title = document.createElement("h3");
+  title.textContent = "Last recorded test run";
+  const body = document.createElement("p");
+  body.textContent = "Loading the recorded count…";
+  card.append(title, body);
+  fetch("/test-run.json")
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      if (!data || data.kind !== "RECORDED") {
+        body.textContent = "No recorded test count is published.";
+        return;
+      }
+      body.textContent = `RECORDED. ${data.passed} passed, ${data.failed} failed, ${data.total} tests. Command: ${data.command}. Recorded ${data.recordedAt}.`;
+    })
+    .catch(() => {
+      body.textContent = "The recorded test count could not be read.";
+    });
+  return card;
+}
+
+function labCard() {
+  const card = document.createElement("article");
+  const title = document.createElement("h3");
+  title.textContent = "How the lab is run";
+  const body = document.createElement("p");
+  const a = DEFAULT_ASSUMPTIONS;
+  body.textContent = `SIMULATED. A seeded generator (seed ${a.seed}) draws ${a.trials} restocks. Each trial can include a wrong tote (${a.pWrongTote}), a lookalike (${a.pLookalike}), a short lift (${a.pPartialLift}), a dropped reading (${a.pHardwareDrop}), a wrong bay (${a.pMisplacedBay}), a missed shelf (${a.pShelfMiss}), or a shelf false pass (${a.pShelfFalsePass}). Scan-only closes every trial. Three-check closes only when identity, lift, bay, and shelf agree. The form on the lab page edits these assumptions and reruns the same function. The rates are not store measurements.`;
+  card.append(title, body);
+  return card;
+}
+
+function visionCard() {
+  const card = document.createElement("article");
+  const title = document.createElement("h3");
+  title.textContent = "How the shelf detector was measured";
+  const body = document.createElement("p");
+  body.textContent = "Loading the published measurement…";
+  card.append(title, body);
+  fetch("/model-eval.json")
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      if (!data || data.kind !== "LIVE") {
+        body.textContent = "No held-out detector measurement is published.";
+        return;
+      }
+      body.textContent = `LIVE measurement, recorded here. Open-vocabulary detector, ${data.runtime} runtime, ${data.device}, ${data.dtype}. Query “${data.query}”. Threshold ${data.threshold}. ${data.tile ? "Overlapping tiles." : "Full frame."} Validation seed ${data.validationSeed}, ${data.validationSize} images, used only to choose the query, tiling, and threshold. Test seed ${data.seed}, ${data.sampleSize} images, scored once: ${data.found}/${data.imagesWithProduct} found, ${data.falsePositives} false positives on ${data.imagesWithoutProduct} images without the product. Average ${data.latencyAvgMs} ms per image, warmup ${data.warmupMs} ms, on that desktop CPU. ${data.rule || ""} ${data.note || ""}`;
+    })
+    .catch(() => {
+      body.textContent = "The published measurement could not be read.";
+    });
+  return card;
+}
+
+function limitsCard() {
+  const card = document.createElement("article");
+  card.innerHTML = `<h3>Limits</h3>
     <ul>
-      <li>Location trust: ${rules.r1MaxAgeMs / 60000} minutes, and the map revision must match.</li>
-      <li>Lift: at least ${Math.round(rules.r5MinDropFraction * 100)}% of the tote, ${rules.r5StableSampleCount} samples inside ±${rules.r5StableWindowG} g.</li>
-      <li>Shelf check: within ${rules.r6MaxAfterRemovalMs / 1000} seconds after the lift.</li>
-      <li>Quantity: ${rules.r8TargetQty} closes, ${rules.r8PartialQty} stays partial.</li>
-      <li>Empty scale: within ±${rules.scaleTareToleranceG} g of tare.</li>
-    </ul>
-    <p class="fine">These are the proposed defaults in the rules file. They are not a measured store policy.</p>`;
+      <li>The shelf photos are generated. They are not pictures from a store.</li>
+      <li>The query, tiling, and threshold were chosen on a separate validation seed, then the test seed was scored once.</li>
+      <li>A miss keeps the restock open. A box on the wrong bay does not close it.</li>
+      <li>A phone camera works only after permission. If the detector fails to load, this page does not invent boxes.</li>
+      <li>The aisle, the robot, the picker, and the scale readout are simulated.</li>
+      <li>The cart in the drawings has not been built or flashed. This page does not open a USB port.</li>
+      <li>No partnership, endorsement, or deployment is claimed.</li>
+    </ul>`;
   return card;
 }
 

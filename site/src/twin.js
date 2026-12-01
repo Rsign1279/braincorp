@@ -28,11 +28,17 @@ export function mountTwin(canvas, fallback) {
       phase = name || "idle";
       live?.setPhase(phase);
       paintFallback(fallback, phase);
+      const read = document.getElementById("scale-read");
+      const lifted = phase === "lift" || phase === "shelf" || phase === "verified";
+      if (read && !live?.setChecks) read.textContent = `Scale ${lifted ? 180 : 2500} g · simulated`;
+      const flash = document.getElementById("qr-flash");
+      if (flash && !live?.setChecks) flash.hidden = !(phase === "pick" || phase === "reject" || phase === "lift");
     },
     follow() { live?.follow(); },
     resize() { live?.resize(); },
     wake() { live?.wake(); },
     dispose() { live?.dispose(); },
+    setChecks(checks) { live?.setChecks(checks); },
   };
   paintFallback(fallback, phase);
   import("three")
@@ -83,6 +89,9 @@ function createScene(THREE, OrbitControls, canvas, fallback) {
   }
   renderer.setClearColor(0x0c1412, 1);
   if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const phone = window.matchMedia("(max-width: 800px)").matches;
+  const shadows = !phone && !reducedMotion();
+  renderer.shadowMap.enabled = shadows;
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0x0c1412, 7, 16);
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 40);
@@ -94,8 +103,18 @@ function createScene(THREE, OrbitControls, canvas, fallback) {
   controls.target.set(0, 0.85, 0.2);
 
   scene.add(new THREE.HemisphereLight(0xc5ddd4, 0x1a1410, 1.15));
-  const sun = new THREE.DirectionalLight(0xfff4e0, 1.35);
+  const sun = new THREE.DirectionalLight(0xfff4e0, 1.55);
   sun.position.set(4, 7, 3);
+  if (shadows) {
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.camera.near = 0.4;
+    sun.shadow.camera.far = 16;
+    sun.shadow.camera.left = -6;
+    sun.shadow.camera.right = 6;
+    sun.shadow.camera.top = 6;
+    sun.shadow.camera.bottom = -6;
+  }
   scene.add(sun);
   const fill = new THREE.DirectionalLight(0x8fd0c6, 0.35);
   fill.position.set(-4, 3, -2);
@@ -106,6 +125,7 @@ function createScene(THREE, OrbitControls, canvas, fallback) {
     new THREE.MeshStandardMaterial({ color: 0x17211e, roughness: 0.92, metalness: 0.02 }),
   );
   floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = shadows;
   scene.add(floor);
   const grid = new THREE.GridHelper(10, 20, 0x2c403a, 0x20302c);
   grid.position.y = 0.002;
@@ -142,15 +162,26 @@ function createScene(THREE, OrbitControls, canvas, fallback) {
       new THREE.BoxGeometry(0.92, 0.5, 0.02),
       id === "A2" ? freshMat : plainMat,
     );
-    face.position.set(0, 0.32, 0.18);
+    face.position.set(0, 0.32, -0.16);
+    const goods = [];
+    for (let n = 0; n < 4; n++) {
+      const mat = id === "A2" ? freshMat : n % 3 === 0 ? blueMat : cerealMat;
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.12), mat);
+      box.position.set(-0.3 + n * 0.2, 0.19, 0.08);
+      box.castShadow = shadows;
+      box.receiveShadow = shadows;
+      group.add(box);
+      goods.push(box);
+    }
     const label = new THREE.Mesh(
       new THREE.PlaneGeometry(0.34, 0.16),
       new THREE.MeshBasicMaterial({ map: labelTexture(THREE, id) }),
     );
     label.position.set(0, 0.08, 0.22);
+    shelf.receiveShadow = shadows;
     group.add(shelf, uprightL, uprightR, face, label);
     scene.add(group);
-    bayMeshes[id] = { group, face };
+    bayMeshes[id] = { group, face, goods };
   });
 
   const display = new THREE.Group();
@@ -201,6 +232,38 @@ function createScene(THREE, OrbitControls, canvas, fallback) {
   cart.add(deck, handle, toteA, toteB);
   scene.add(cart);
 
+  const picker = new THREE.Group();
+  const shirt = new THREE.MeshStandardMaterial({ color: 0x245c86, roughness: 0.6 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xe6c2a2, roughness: 0.7 });
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.48, 0.16), shirt);
+  torso.position.y = 0.86;
+  const headP = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), skin);
+  headP.position.y = 1.22;
+  picker.add(torso, headP);
+  picker.position.set(-1.6, 0, 2.2);
+  scene.add(picker);
+
+  const flag = new THREE.Mesh(
+    new THREE.ConeGeometry(0.07, 0.18, 8),
+    new THREE.MeshStandardMaterial({ color: 0xd4554a, emissive: 0x5a2018, emissiveIntensity: 0.6 }),
+  );
+  flag.position.set(bayMeshes.A2.group.position.x, 2.2, 0.15);
+  flag.visible = false;
+  scene.add(flag);
+
+  const bulbMat = {
+    qr: new THREE.MeshStandardMaterial({ color: 0x163028, emissive: 0x3ee0c2, emissiveIntensity: 0.05 }),
+    weight: new THREE.MeshStandardMaterial({ color: 0x163028, emissive: 0x8ee7b4, emissiveIntensity: 0.05 }),
+    shelf: new THREE.MeshStandardMaterial({ color: 0x163028, emissive: 0xf6d98a, emissiveIntensity: 0.05 }),
+  };
+  const bulbs = {};
+  ["qr", "weight", "shelf"].forEach((key, index) => {
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), bulbMat[key]);
+    bulb.position.set(-0.3 + index * 0.3, 2.05, -0.3);
+    scene.add(bulb);
+    bulbs[key] = bulb;
+  });
+
   const goal = {
     robotX: -2.2,
     display: new THREE.Vector3(0, 0.72, 0.72),
@@ -209,6 +272,9 @@ function createScene(THREE, OrbitControls, canvas, fallback) {
     look: new THREE.Vector3(...POSES.idle.look),
     beam: 0,
     a2: "home",
+    robotZ: 1.55,
+    picker: new THREE.Vector3(-1.6, 0, 2.2),
+    grams: 2500,
   };
   const displayPos = goal.display.clone();
   const cartPos = goal.cart.clone();
@@ -221,6 +287,15 @@ function createScene(THREE, OrbitControls, canvas, fallback) {
     goal.look.set(...pose.look);
     goal.beam = name === "scan" ? 0.85 : 0;
     goal.robotX = name === "idle" || name === "moved" ? -2.2 : name === "scan" ? 2.05 : 1.35;
+    goal.robotZ = name === "scan" ? 0.9 : 1.55;
+    goal.grams = name === "lift" || name === "shelf" || name === "verified" ? 180 : 2500;
+    goal.picker.set(
+      name === "lift" || name === "shelf" || name === "verified" ? 1.55 : name === "pick" || name === "reject" ? 0.55 : -1.6,
+      0,
+      name === "idle" || name === "moved" || name === "scan" ? 2.35 : 1.9,
+    );
+    const flash = document.getElementById("qr-flash");
+    if (flash) flash.hidden = !(name === "pick" || name === "reject" || name === "lift");
     if (name === "idle") {
       goal.display.set(0, 1.55, 0.62);
       goal.a2 = "home";
@@ -232,8 +307,17 @@ function createScene(THREE, OrbitControls, canvas, fallback) {
     else if (name === "pick") goal.cart.set(0.2, 0, 2.15);
     else if (name === "lift" || name === "shelf" || name === "verified") goal.cart.set(1.15, 0, 1.75);
     else goal.cart.set(-1.25, 0, 1.65);
-    const face = bayMeshes.A2.face;
-    face.material = goal.a2 === "stale" ? staleMat : freshMat;
+    const bay = bayMeshes.A2;
+    bay.face.material = goal.a2 === "stale" ? staleMat : freshMat;
+    for (const box of bay.goods) box.material = goal.a2 === "stale" ? staleMat : freshMat;
+    flag.visible = goal.a2 === "stale";
+  }
+
+  let shownGrams = 2500;
+  function setChecks(checks) {
+    for (const key of ["qr", "weight", "shelf"]) {
+      bulbs[key].material.emissiveIntensity = checks?.[key] ? 1.5 : 0.05;
+    }
   }
 
   let running = false;
@@ -246,11 +330,17 @@ function createScene(THREE, OrbitControls, canvas, fallback) {
     const t = clock.elapsedTime;
     robot.position.x = damp(robot.position.x, goal.robotX, delta, 1.6);
     robot.position.y = Math.sin(t * 2.2) * 0.012;
-    robot.position.z = 1.45;
+    robot.position.z = damp(robot.position.z, goal.robotZ, delta, 1.4);
+    picker.position.x = damp(picker.position.x, goal.picker.x, delta, 1.5);
+    picker.position.z = damp(picker.position.z, goal.picker.z, delta, 1.5);
+    shownGrams = damp(shownGrams, goal.grams, delta, 1.2);
+    const read = document.getElementById("scale-read");
+    if (read) read.textContent = `Scale ${Math.round(shownGrams)} g · simulated`;
     displayPos.lerp(goal.display, reducedMotion() ? 1 : 1 - Math.exp(-delta * 1.8));
     display.position.copy(displayPos);
     cartPos.lerp(goal.cart, reducedMotion() ? 1 : 1 - Math.exp(-delta * 1.5));
     cart.position.copy(cartPos);
+    toteA.position.y = 0.3 + (1 - shownGrams / 2500) * 0.42;
     beam.material.opacity = damp(beam.material.opacity, goal.beam, delta, 3);
     beam.rotation.y = Math.sin(t * 1.4) * 0.25;
     if (!userMoved) {
@@ -280,6 +370,7 @@ function createScene(THREE, OrbitControls, canvas, fallback) {
 
   return {
     setPhase,
+    setChecks,
     follow() { userMoved = false; },
     resize,
     wake() {

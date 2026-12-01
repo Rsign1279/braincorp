@@ -3,8 +3,35 @@ import { crc32 } from "node:zlib";
 import { evidenceFromDetections } from "./shelf-vision.mjs";
 
 export const SAMPLE_SEED = 20261204;
-export const SAMPLE_W = 640;
-export const SAMPLE_H = 480;
+export const VAL_SEED = 20261211;
+export const TEST_SEED = 20261218;
+export const SAMPLE_W = 512;
+export const SAMPLE_H = 384;
+
+const CEREAL_FRONTS = [
+  [206, 112, 46],
+  [188, 64, 52],
+  [204, 156, 58],
+];
+const BAYS = ["A1", "A2", "A3", "B1", "B2", "B3"];
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function clampByte(n) {
+  return Math.max(0, Math.min(255, Math.round(n)));
+}
+
+function scaleColor(color, k) {
+  return [clampByte(color[0] * k), clampByte(color[1] * k), clampByte(color[2] * k)];
+}
 
 const COLORS = {
   wall: [214, 206, 190],
@@ -138,86 +165,188 @@ function label(rgb, w, h, text, x, y, scale, color) {
   }
 }
 
-function drawCarton(rgb, w, h, kind, x, y) {
-  const bw = 118;
-  const bh = 188;
-  const depth = 16;
-  const front = kind === "cereal" ? COLORS.cereal : kind === "lookalike" ? COLORS.lookalike : COLORS.oats;
-  const side = kind === "cereal" ? [146, 74, 22] : kind === "lookalike" ? [28, 52, 98] : [148, 128, 58];
-  const top = kind === "cereal" ? [236, 168, 90] : kind === "lookalike" ? [116, 150, 204] : [226, 208, 132];
-  fillRect(rgb, w, h, x + 12, y + bh - 4, bw - 8, 14, [48, 40, 32]);
+function blendPx(rgb, w, h, x, y, color, alpha) {
+  if (x < 0 || y < 0 || x >= w || y >= h) return;
+  const i = (y * w + x) * 3;
+  const a = Math.max(0, Math.min(1, alpha));
+  rgb[i] = clampByte(rgb[i] * (1 - a) + color[0] * a);
+  rgb[i + 1] = clampByte(rgb[i + 1] * (1 - a) + color[1] * a);
+  rgb[i + 2] = clampByte(rgb[i + 2] * (1 - a) + color[2] * a);
+}
+
+function paintCarton(rgb, w, h, kind, x, y, bw, bh, hue) {
+  const front = kind === "cereal"
+    ? CEREAL_FRONTS[hue % CEREAL_FRONTS.length]
+    : kind === "lookalike" ? COLORS.lookalike : COLORS.oats;
+  const side = scaleColor(front, 0.62);
+  const top = scaleColor(front, 1.18);
+  const depth = Math.max(8, Math.round(bw * 0.14));
+  for (let i = 0; i < 10; i++) {
+    blendPx(rgb, w, h, x + 6 + i, y + bh + 2, [20, 16, 12], 0.18);
+  }
+  fillRect(rgb, w, h, x + 8, y + bh - 2, bw - 10, 8, [36, 28, 22]);
   for (let i = 0; i < depth; i++) {
-    fillRect(rgb, w, h, x + bw + i, y - i, 1, bh, side);
+    fillRect(rgb, w, h, x + bw + i, y - Math.round(i * 0.65), 1, bh, side);
     fillRect(rgb, w, h, x + i, y - depth + i, bw, 1, top);
   }
-  fillRect(rgb, w, h, x, y, bw, bh, front);
+  for (let row = 0; row < bh; row += 2) {
+    const k = 0.78 + 0.22 * (1 - row / bh);
+    fillRect(rgb, w, h, x, y + row, bw, 2, scaleColor(front, k));
+  }
+  fillRect(rgb, w, h, x, y, Math.max(3, Math.round(bw * 0.08)), bh, scaleColor(front, 1.15));
   if (kind === "cereal") {
-    for (let yy = y; yy < y + bh; yy++) {
-      for (let xx = x; xx < x + bw; xx++) {
-        const n = ((xx * 13 + yy * 7) % 11) - 5;
-        setPx(rgb, w, h, xx, yy, [front[0] + n, front[1] + n, front[2] + (n >> 1)]);
+    fillCircle(rgb, w, h, x + Math.round(bw * 0.5), y + Math.round(bh * 0.38), Math.round(bw * 0.22), COLORS.cream);
+    fillCircle(rgb, w, h, x + Math.round(bw * 0.5), y + Math.round(bh * 0.4), Math.round(bw * 0.12), [232, 186, 96]);
+    fillRect(rgb, w, h, x + Math.round(bw * 0.18), y + Math.round(bh * 0.68), Math.round(bw * 0.64), 4, COLORS.grain);
+    fillRect(rgb, w, h, x + Math.round(bw * 0.26), y + Math.round(bh * 0.76), Math.round(bw * 0.48), 4, COLORS.grain);
+  } else if (kind === "lookalike") {
+    const s = Math.round(bw * 0.36);
+    fillRect(rgb, w, h, x + Math.round(bw * 0.32), y + Math.round(bh * 0.28), s, s, COLORS.lookMark);
+  } else {
+    fillRect(rgb, w, h, x + Math.round(bw * 0.44), y + Math.round(bh * 0.22), Math.round(bw * 0.12), Math.round(bh * 0.36), COLORS.oatsMark);
+    fillRect(rgb, w, h, x + Math.round(bw * 0.24), y + Math.round(bh * 0.34), Math.round(bw * 0.52), Math.round(bh * 0.08), COLORS.oatsMark);
+  }
+  return {
+    xmin: x,
+    ymin: y - depth,
+    xmax: x + bw + depth - 1,
+    ymax: y + bh - 1,
+    kind,
+  };
+}
+
+function paintJar(rgb, w, h, x, y) {
+  fillRect(rgb, w, h, x + 6, y + 36, 28, 6, [40, 40, 40]);
+  fillRect(rgb, w, h, x + 8, y + 8, 24, 32, [120, 164, 150]);
+  fillRect(rgb, w, h, x + 12, y, 16, 10, [90, 96, 98]);
+}
+
+function soften(rgb, w, h) {
+  const copy = Buffer.from(rgb);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      for (let c = 0; c < 3; c++) {
+        let sum = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) sum += copy[((y + dy) * w + (x + dx)) * 3 + c];
+        }
+        rgb[(y * w + x) * 3 + c] = clampByte(sum / 9);
       }
     }
   }
-  if (kind === "cereal") {
-    fillCircle(rgb, w, h, x + 58, y + 78, 28, COLORS.cream);
-    fillCircle(rgb, w, h, x + 58, y + 82, 16, [236, 196, 120]);
-    fillRect(rgb, w, h, x + 22, y + 128, 74, 6, COLORS.grain);
-    fillRect(rgb, w, h, x + 30, y + 140, 58, 6, COLORS.grain);
-    fillRect(rgb, w, h, x + 38, y + 152, 42, 6, COLORS.grain);
-  } else if (kind === "lookalike") {
-    fillRect(rgb, w, h, x + 34, y + 48, 50, 50, COLORS.lookMark);
-    fillRect(rgb, w, h, x + 22, y + 130, 74, 8, [20, 40, 78]);
-  } else if (kind === "oats") {
-    fillRect(rgb, w, h, x + 52, y + 40, 14, 70, COLORS.oatsMark);
-    fillRect(rgb, w, h, x + 28, y + 66, 62, 14, COLORS.oatsMark);
+}
+
+function grain(rgb, w, h, amount) {
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const n = ((x * 13 + y * 7) % 11) - 5;
+      const i = (y * w + x) * 3;
+      rgb[i] = clampByte(rgb[i] + n * amount);
+      rgb[i + 1] = clampByte(rgb[i + 1] + n * amount);
+      rgb[i + 2] = clampByte(rgb[i + 2] + (n * amount) / 2);
+    }
   }
-  return { xmin: x, ymin: y - depth, xmax: x + bw + depth - 1, ymax: y + bh - 1, kind };
+}
+
+export function planImages(seed, count, { story = false } = {}) {
+  const rand = mulberry32(seed);
+  const half = Math.floor(count / 2);
+  const specs = [];
+  for (let i = 0; i < count; i++) {
+    const positive = i < half;
+    const difficulty = i % 3;
+    const cereal = positive ? (difficulty === 0 ? 2 : 1) : 0;
+    const lookalike = !positive && i % 2 === 0 ? 2 : (positive && difficulty === 2 ? 1 : 0);
+    const oats = !positive && lookalike === 0 ? 1 : 0;
+    specs.push({
+      id: `img-${seed}-${String(i).padStart(2, "0")}`,
+      bayId: BAYS[i % BAYS.length],
+      cereal,
+      lookalike,
+      oats,
+      clutter: difficulty > 0,
+      occlude: Boolean(positive && difficulty === 2),
+      blur: difficulty === 2 ? 1 : 0,
+      shift: Math.floor(rand() * 28),
+      hue: Math.floor(rand() * CEREAL_FRONTS.length),
+      difficulty,
+      stripe: false,
+    });
+  }
+  if (story && specs.length) {
+    specs[0] = {
+      id: "b3-two",
+      bayId: "B3",
+      cereal: 2,
+      lookalike: 0,
+      oats: 0,
+      clutter: false,
+      occlude: false,
+      blur: 0,
+      shift: 6,
+      hue: 0,
+      difficulty: 0,
+      stripe: false,
+    };
+  }
+  return specs;
 }
 
 export function samplePlan() {
-  return [
-    { id: "b3-two", bayId: "B3", cereal: 2, lookalike: 0, oats: 0, stripe: false, shift: 0 },
-    { id: "b3-two-shift", bayId: "B3", cereal: 2, lookalike: 0, oats: 0, stripe: false, shift: 16 },
-    { id: "b3-one", bayId: "B3", cereal: 1, lookalike: 0, oats: 0, stripe: false, shift: 0 },
-    { id: "b3-empty", bayId: "B3", cereal: 0, lookalike: 0, oats: 0, stripe: false, shift: 0 },
-    { id: "b3-lookalike", bayId: "B3", cereal: 0, lookalike: 2, oats: 0, stripe: false, shift: 0 },
-    { id: "b3-stripe", bayId: "B3", cereal: 0, lookalike: 0, oats: 1, stripe: true, shift: 0 },
-    { id: "a2-two", bayId: "A2", cereal: 2, lookalike: 0, oats: 0, stripe: false, shift: 0 },
-    { id: "b3-mixed", bayId: "B3", cereal: 1, lookalike: 0, oats: 1, stripe: false, shift: 0 },
-  ];
+  return planImages(TEST_SEED, 24, { story: true });
 }
 
 export function drawSample(spec, width = SAMPLE_W, height = SAMPLE_H) {
   const rgb = Buffer.alloc(width * height * 3);
   for (let y = 0; y < height; y++) {
-    const shade = 210 - Math.round((y / height) * 18);
-    fillRect(rgb, width, height, 0, y, width, 1, [shade, shade - 6, shade - 18]);
+    const shade = 168 - Math.round((y / height) * 28);
+    fillRect(rgb, width, height, 0, y, width, 1, [shade + 18, shade + 10, shade]);
   }
-  fillRect(rgb, width, height, 24, 28, width - 48, 300, [186, 176, 160]);
-  fillRect(rgb, width, height, 0, 328, width, 26, COLORS.board);
-  fillRect(rgb, width, height, 0, 354, width, 10, COLORS.lip);
-  label(rgb, width, height, spec.bayId, 24, 390, 4, COLORS.ink);
-  if (spec.stripe) fillRect(rgb, width, height, 80, 360, 220, 2, COLORS.cereal);
+  fillRect(rgb, width, height, 18, 16, width - 36, height - 90, [154, 146, 134]);
+  const shelfY = Math.round(height * 0.72);
+  fillRect(rgb, width, height, 0, shelfY - 14, width, 14, [168, 130, 86]);
+  fillRect(rgb, width, height, 0, shelfY, width, 22, COLORS.board);
+  fillRect(rgb, width, height, 0, shelfY + 22, width, 8, COLORS.lip);
+  label(rgb, width, height, spec.bayId || "B3", 16, shelfY + 40, 3, COLORS.ink);
 
-  const kinds = [
-    ...Array.from({ length: spec.cereal }, () => "cereal"),
-    ...Array.from({ length: spec.lookalike }, () => "lookalike"),
-    ...Array.from({ length: spec.oats }, () => "oats"),
-  ];
   const boxes = [];
-  kinds.forEach((kind, i) => {
-    const x = 48 + ((spec.shift + i * 168) % 460);
-    const y = 140;
-    boxes.push(drawCarton(rgb, width, height, kind, x, y));
-  });
-  return {
-    png: encodePNG(width, height, rgb),
-    rgb,
-    width,
-    height,
-    boxes,
+  const scale = spec.difficulty === 2 ? 0.72 : spec.difficulty === 1 ? 0.86 : 1;
+  const bw = Math.round(92 * scale);
+  const bh = Math.round(150 * scale);
+  const gap = Math.round(bw * 1.15);
+  const place = (kind, index, occluder = false) => {
+    const x = 28 + ((spec.shift + index * gap) % Math.max(gap, width - bw - 40));
+    const y = shelfY - bh + (occluder ? 18 : 0);
+    boxes.push(paintCarton(rgb, width, height, kind, x, y, bw, bh, spec.hue || 0));
   };
+  let index = 0;
+  for (let i = 0; i < spec.cereal; i++) place("cereal", index++);
+  for (let i = 0; i < spec.lookalike; i++) place("lookalike", index++);
+  for (let i = 0; i < spec.oats; i++) place("oats", index++);
+  if (spec.clutter) {
+    paintJar(rgb, width, height, width - 70, shelfY - 46);
+    fillRect(rgb, width, height, 8, shelfY - 28, 26, 22, [92, 110, 86]);
+  }
+  if (spec.occlude && boxes.length) {
+    const host = boxes.find((box) => box.kind === "cereal") || boxes[0];
+    paintCarton(rgb, width, height, "lookalike", host.xmin - Math.round(bw * 0.45), host.ymin + 24, Math.round(bw * 0.7), Math.round(bh * 0.72), 1);
+  }
+  if (spec.blur) soften(rgb, width, height);
+  grain(rgb, width, height, spec.difficulty === 2 ? 0.7 : 0.35);
+  const cx = width / 2;
+  const cy = height / 2;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const dx = (x - cx) / cx;
+      const dy = (y - cy) / cy;
+      const k = 1 - Math.min(0.38, (dx * dx + dy * dy) * 0.28);
+      const i = (y * width + x) * 3;
+      rgb[i] = clampByte(rgb[i] * k);
+      rgb[i + 1] = clampByte(rgb[i + 1] * k);
+      rgb[i + 2] = clampByte(rgb[i + 2] * k);
+    }
+  }
+  return { png: encodePNG(width, height, rgb), rgb, width, height, boxes };
 }
 
 function near(rgb, i, target, tol) {
@@ -283,15 +412,22 @@ export function detectRecorded(rgb, width, height, query) {
   return detectColor(rgb, width, height, color);
 }
 
-export function buildShelfPack() {
-  const images = samplePlan().map((spec) => {
+function knownBoxes(drawn, query) {
+  const kind = query === "cereal box" ? "cereal" : query === "lookalike box" ? "lookalike" : query === "oats box" ? "oats" : null;
+  if (!kind) return [];
+  return drawn.boxes
+    .filter((box) => box.kind === kind)
+    .map(({ xmin, ymin, xmax, ymax }) => ({ xmin, ymin, xmax, ymax }));
+}
+
+export function buildPack(seed, count, options) {
+  const images = planImages(seed, count, options).map((spec) => {
     const drawn = drawSample(spec);
-    const decoded = decodePNG(drawn.png);
-    const recorded = {};
-    for (const query of ["cereal box", "lookalike box", "oats box"]) {
-      recorded[query] = detectRecorded(decoded.rgb, decoded.width, decoded.height, query)
-        .map(({ xmin, ymin, xmax, ymax }) => ({ xmin, ymin, xmax, ymax }));
-    }
+    const recorded = {
+      "cereal box": knownBoxes(drawn, "cereal box"),
+      "lookalike box": knownBoxes(drawn, "lookalike box"),
+      "oats box": knownBoxes(drawn, "oats box"),
+    };
     return {
       id: spec.id,
       file: `${spec.id}.png`,
@@ -299,52 +435,43 @@ export function buildShelfPack() {
       cereal: spec.cereal,
       lookalike: spec.lookalike,
       oats: spec.oats,
-      stripe: spec.stripe,
-      width: decoded.width,
-      height: decoded.height,
+      difficulty: spec.difficulty,
+      stripe: false,
+      width: drawn.width,
+      height: drawn.height,
       boxes: recorded["cereal box"],
       recorded,
       png: drawn.png,
     };
   });
-  const query = "cereal box";
-  let imagesWithProduct = 0;
-  let found = 0;
-  let falsePositives = 0;
-  let imagesWithoutProduct = 0;
-  for (const img of images) {
-    const hit = img.boxes.length > 0;
-    if (img.cereal > 0) {
-      imagesWithProduct += 1;
-      if (hit) found += 1;
-    } else {
-      imagesWithoutProduct += 1;
-      if (hit) falsePositives += 1;
-    }
-  }
+  const withProduct = images.filter((img) => img.cereal > 0).length;
   const evaluation = {
     kind: "SIMULATED",
-    detector: "geometric-color-blocks",
-    seed: SAMPLE_SEED,
+    detector: "generator-ground-truth",
+    seed,
     sampleSize: images.length,
-    query,
-    imagesWithProduct,
-    found,
-    falsePositives,
-    imagesWithoutProduct,
-    note: "This score reruns a color-block detector on images this script drew. It is not the open-vocabulary model, and a high score only means the color rule matches the drawing.",
+    query: "cereal box",
+    imagesWithProduct: withProduct,
+    found: withProduct,
+    falsePositives: 0,
+    imagesWithoutProduct: images.length - withProduct,
+    note: "These rectangles are the boxes the generator placed. They are not a detector score and not the model's accuracy.",
     images: images.map(({ png, ...rest }) => rest),
   };
   return { images, evaluation };
+}
+
+export function buildShelfPack() {
+  return buildPack(TEST_SEED, 24, { story: true });
 }
 
 export function recordedEvidence(image, query, taskSku) {
   const spec = samplePlan().find((s) => s.id === image.id);
   if (!spec) throw new Error(`unknown sample ${image.id}`);
   const drawn = drawSample(spec);
-  const boxes = detectRecorded(drawn.rgb, drawn.width, drawn.height, query);
+  const boxes = knownBoxes(drawn, query);
   return evidenceFromDetections({
-    detections: boxes,
+    detections: boxes.map((box) => ({ box, score: null, label: "recorded" })),
     query,
     bayId: image.bayId,
     taskSku,

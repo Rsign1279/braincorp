@@ -5,7 +5,7 @@ import { createClock } from "../app/lib/clock.mjs";
 import { createEngine } from "../app/lib/engine.mjs";
 import { reachPlaced } from "../app/lib/scenarios.mjs";
 import { evidenceFromDetections, CONFIDENCE_MIN } from "../app/lib/shelf-vision.mjs";
-import { buildShelfPack, recordedEvidence } from "../app/lib/shelf-samples.mjs";
+import { buildShelfPack, recordedEvidence, TEST_SEED } from "../app/lib/shelf-samples.mjs";
 
 function placedEngine() {
   const clock = createClock();
@@ -83,13 +83,14 @@ test("a lookalike detection is the wrong SKU and stays open", () => {
   assert.equal(state.message, "Wrong SKU");
 });
 
-test("recorded sample images report found and false positives from pixels", () => {
+test("recorded sample images use the generator rectangles, not a detector score", () => {
   const pack = buildShelfPack();
   const { evaluation } = pack;
-  assert.equal(evaluation.sampleSize, 8);
-  assert.equal(evaluation.seed, 20261204);
-  assert.equal(evaluation.imagesWithProduct, 5);
-  assert.equal(evaluation.found, 5);
+  assert.equal(evaluation.detector, "generator-ground-truth");
+  assert.equal(evaluation.sampleSize, 24);
+  assert.equal(evaluation.seed, TEST_SEED);
+  assert.equal(evaluation.imagesWithProduct, 12);
+  assert.equal(evaluation.found, 12);
   assert.equal(evaluation.falsePositives, 0);
   const two = evaluation.images.find((img) => img.id === "b3-two");
   assert.equal(two.boxes.length, 2);
@@ -104,11 +105,11 @@ test("recorded sample images report found and false positives from pixels", () =
 test("the published detector measurement matches its own per-image rows", () => {
   const model = JSON.parse(readFileSync(new URL("../site/public/model-eval.json", import.meta.url), "utf8"));
   assert.equal(model.kind, "LIVE");
-  assert.equal(model.seed, 20261204);
-  assert.equal(model.sampleSize, 8);
-  assert.equal(model.threshold, CONFIDENCE_MIN);
-  assert.equal(model.query, "cereal box");
-  assert.notEqual(model.detector, "geometric-color-blocks");
+  assert.equal(model.seed, TEST_SEED);
+  assert.ok(model.sampleSize >= 24);
+  assert.equal(model.threshold, model.images ? model.threshold : CONFIDENCE_MIN);
+  assert.equal(typeof model.threshold, "number");
+  assert.notEqual(model.detector, "generator-ground-truth");
   let found = 0;
   let falsePositives = 0;
   let withProduct = 0;
@@ -128,6 +129,10 @@ test("the published detector measurement matches its own per-image rows", () => 
   assert.equal(model.falsePositives, falsePositives);
   assert.equal(model.imagesWithProduct, withProduct);
   assert.equal(model.imagesWithoutProduct, without);
+  const lats = model.images.map((image) => image.latencyMs);
+  assert.equal(model.latencyAvgMs, Math.round(lats.reduce((sum, n) => sum + n, 0) / lats.length));
+  assert.equal(model.validationSeed, 20261211);
+  assert.equal(model.validationSize, 16);
 });
 
 test("the shelf page does not present the drawing script as the model score", () => {

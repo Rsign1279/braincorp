@@ -15,6 +15,7 @@
     <a class="mark" href="#story">StockTrace</a>
     <nav aria-label="Demo sections">
       <a href="#story" data-view="story">Story</a>
+      <a href="#fool" data-view="fool">Try it</a>
       <a href="#shelf" data-view="shelf">Shelf check</a>
       <a href="#twin" data-view="twin">Twin</a>
       <a href="#lab" data-view="lab">Lab</a>
@@ -33,7 +34,7 @@
     <span class="tag live">Live</span> this browser, this session: the detector, the camera, or a bar you just ran.
     <span class="tag recorded">Recorded</span> a result computed ahead of time and replayed.
     <span class="tag proposed">Proposed</span> not built. The cart has not been flashed.
-    <p class="keys">Keys: 1–6 sections, S story, arrows step, P present, R reset, Q code, H tags, Esc closes.</p>
+    <p class="keys">Keys: 1–7 sections, S story, arrows step, P present, R reset, Q code, H tags, Esc closes.</p>
   </div>
   <p class="offline" id="offline" role="status"></p>
   <main id="main">
@@ -42,6 +43,17 @@
         <p class="kicker"><span class="tag sim">Simulated aisle</span></p>
         <h1>Watch a restock get checked.</h1>
         <p class="lede" id="story-pitch">StockTrace keeps a restock open until a code, a weight, and a fresh look at the shelf agree.</p>
+        <p class="what">What is this? A practice aisle. The task stays open until the right bin, a real lift on the scale, and cereal on the right shelf all agree.</p>
+        <details class="tips">
+          <summary>Plain words</summary>
+          <ul>
+            <li><strong>Tote</strong> the bin on the cart.</li>
+            <li><strong>Bay</strong> one opening on the shelf, such as B3.</li>
+            <li><strong>Lift</strong> the scale number falls when that bin is picked up.</li>
+            <li><strong>Lookalike</strong> a similar box that is not the product on the task.</li>
+            <li><strong>Scan-only</strong> a weaker rule that would finish the task on the first code.</li>
+          </ul>
+        </details>
         <button type="button" class="primary play-cta" id="story-play">Play the 60-second story</button>
         <div class="lamps" id="story-lamps" aria-label="Three checks">
           <span data-lamp="qr">QR</span>
@@ -58,16 +70,28 @@
       </div>
     </section>
 
+    <section id="fool" hidden aria-label="Try to fool it">
+      <div class="section-head">
+        <p class="kicker"><span class="tag sim">Simulated</span> the rules engine, not a store</p>
+        <h2>Try to fool it</h2>
+        <p>Pick a mistake. Scan-only would mark the restock done. The three checks run the same rules engine as the tests, on a fresh task.</p>
+      </div>
+      <p id="fool-score" class="score" role="status"></p>
+      <div id="fool-picks" class="row"></div>
+      <div id="fool-result"></div>
+    </section>
+
     <section id="shelf" hidden aria-label="Fresh shelf check">
       <div class="section-head">
         <p class="kicker"><span class="tag" id="detector-tag">Detector idle</span></p>
         <h2>Fresh shelf check</h2>
-        <p>Pick a sample, upload a photo, or use the camera. Recorded boxes are labeled recorded. Live boxes appear only after the detector runs.</p>
+        <p>Use a sample, or test a photo from this phone. Recorded boxes are the rectangles the drawing script placed. Live boxes appear only after the detector runs.</p>
+        <button type="button" class="primary play-cta" id="own-photo">Test with your own photo</button>
       </div>
       <div class="split shelf-split">
         <div class="panel shelf-stage">
           <div class="photo-frame">
-            <canvas id="shelf-canvas" width="640" height="480" aria-label="Shelf photo with detection boxes"></canvas>
+            <canvas id="shelf-canvas" width="512" height="384" aria-label="Shelf photo with detection boxes"></canvas>
           </div>
           <p id="detector-status" class="status" role="status">Detector is idle. Sample photos can show recorded boxes before it loads.</p>
           <progress id="detector-progress" max="100" value="0" hidden aria-label="Detector download"></progress>
@@ -83,7 +107,7 @@
             <button type="button" class="primary" id="load-detector">Load live detector</button>
             <button type="button" id="use-camera">Use camera</button>
             <button type="button" id="stop-camera" hidden>Stop camera</button>
-            <label class="file">Upload photo<input id="upload" type="file" accept="image/*"></label>
+            <label class="file">Upload another<input id="upload" type="file" accept="image/*" capture="environment"></label>
           </div>
           <label for="threshold">Keep a box when confidence is at least</label>
           <input id="threshold" type="number" min="0" max="1" step="0.01" value="0.10">
@@ -101,13 +125,18 @@
       <div class="section-head">
         <p class="kicker"><span class="tag sim">Simulated</span></p>
         <h2>Store twin</h2>
-        <p>Drag to look around. The same aisle the story uses: six bays, a display that moves, a scrubber-style robot, and a cart. Nothing here is a live store.</p>
+        <p>Drag to look around. Shelves, a moving display, a scrubber that flags the stale bay, and a picker whose cart scale falls as the tote lifts. Nothing here is a live store.</p>
       </div>
+      <button type="button" class="primary" id="tour-btn">Play the auto-tour</button>
       <div class="lamps" id="twin-lamps" aria-label="Three checks"></div>
       <p class="fine">On a phone, one finger orbits. The scene stays low-detail so it can keep moving.</p>
     </section>
     <div id="world" class="stage-frame">
-      <canvas id="twin-canvas" aria-label="Three-dimensional aisle. A simulated robot, cart, and six shelf bays."></canvas>
+      <canvas id="twin-canvas" aria-label="Three-dimensional aisle. A simulated robot, picker, cart, and six shelf bays."></canvas>
+      <div id="twin-hud" class="twin-hud">
+        <span id="scale-read">Scale 2500 g · simulated</span>
+        <span id="qr-flash" hidden>Code scanned</span>
+      </div>
       <div id="twin-fallback" class="bay-grid" hidden></div>
     </div>
 

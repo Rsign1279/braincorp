@@ -1,0 +1,10 @@
+{
+  "kind": "RECORDED",
+  "command": "node --test tests/*.test.mjs",
+  "passed": 186,
+  "failed": 0,
+  "skipped": 0,
+  "total": 186,
+  "durationMs": 1556,
+  "recordedAt": "2026-12-01T10:23:49Z"
+}

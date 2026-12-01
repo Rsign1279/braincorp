@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { inflateSync } from "node:zlib";
 import { join, extname } from "node:path";
 
 const root = new URL("..", import.meta.url).pathname;
@@ -46,11 +47,34 @@ function hitsInBuffer(buf, words) {
   return words.filter((word) => lower.includes(word));
 }
 
+function pngBytes(buf) {
+  const parts = [];
+  const idat = [];
+  let offset = 8;
+  while (offset + 8 <= buf.length) {
+    const len = buf.readUInt32BE(offset);
+    const type = buf.toString("latin1", offset + 4, offset + 8);
+    const data = buf.subarray(offset + 8, offset + 8 + len);
+    if (type === "IDAT") idat.push(data);
+    else parts.push(data);
+    offset += 12 + len;
+    if (type === "IEND") break;
+  }
+  if (idat.length) {
+    try {
+      parts.push(inflateSync(Buffer.concat(idat)));
+    } catch {
+      parts.push(Buffer.concat(idat));
+    }
+  }
+  return Buffer.concat(parts);
+}
+
 function scanFile(abs, words) {
   const ext = extname(abs).toLowerCase();
   if (!TEXT_EXT.has(ext) && !BINARY_EXT.has(ext)) return [];
   const buf = readFileSync(abs);
-  if (TEXT_EXT.has(ext)) return hitsInBuffer(buf, words);
+  if (ext === ".png") return hitsInBuffer(pngBytes(buf), words);
   return hitsInBuffer(buf, words);
 }
 

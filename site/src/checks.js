@@ -15,14 +15,15 @@ export function checksFromState(state) {
 export function renderLamps(el, checks) {
   if (!el) return;
   const items = [
-    ["qr", "QR"],
-    ["weight", "Weight"],
-    ["shelf", "Shelf"],
+    ["qr", "QR", "The product code matched the task."],
+    ["weight", "Weight", "The scale saw a full lift."],
+    ["shelf", "Shelf", "A fresh look agreed with the bay and the product."],
   ];
-  el.replaceChildren(...items.map(([key, label]) => {
+  el.replaceChildren(...items.map(([key, label, tip]) => {
     const span = document.createElement("span");
     span.dataset.lamp = key;
     span.textContent = label;
+    span.title = tip;
     if (checks[key]) span.classList.add("on");
     if (key === "shelf" && checks.partial) span.classList.add("partial");
     return span;

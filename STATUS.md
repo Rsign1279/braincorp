@@ -19,7 +19,7 @@ Updated by Alfred. Pitch Dec 4, 2026 (confirmed by Rahul Nov 19). Full rehearsal
 ## Decided (Nov 19)
 - Name: keep StockTrace
 - Pitch date: Dec 4, 2026
-- Repo: private. The public demo is this working tree. No partner repository is named here.
+- Repo: private https://github.com/Rsign1279/braincorp (main + forge/jsqr pushed, verified)
 
 ## Waiting on Rahul's team
 - Real build: table (as in concept image) or cart (as in spec)?
@@ -27,5 +27,5 @@ Updated by Alfred. Pitch Dec 4, 2026 (confirmed by Rahul Nov 19). Full rehearsal
 - USB QR scanner on hand? If not, yes/no on jsQR (parked on `forge/jsqr`)
 - Which parts are in hand or borrowable
 - Cart slot lights only, or shelf lights too?
-- Delete the duplicate project rooms
-- Interview coach: clear the leftover test sessions named for the old tool host
+- Delete the duplicate Braincorp rooms
+- Interview coach: clear test sessions Groq Test Sentinel 01, Groq Test Forge 01, Groq Test 02, Groq Test 03, Scout Test 02, Groq Test Forge 02, Groq Test 04

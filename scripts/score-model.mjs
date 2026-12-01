@@ -439,7 +439,7 @@ async function test() {
     tile: Boolean(choice.tile),
   });
   const result = publish(raw, manifest, choice);
-  const outDir = new URL("../site/public/", import.meta.url).pathname;
+  const outDir = new URL("../web/public/", import.meta.url).pathname;
   await rm(join(outDir, "samples"), { recursive: true, force: true });
   await mkdir(join(outDir, "samples"), { recursive: true });
   const pack = buildPack(TEST_SEED, 24, { story: true });

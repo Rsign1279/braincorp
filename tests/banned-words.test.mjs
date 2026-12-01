@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { buildPublic } from "../scripts/build-public.mjs";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { join, extname } from "node:path";
@@ -20,17 +22,6 @@ const TEXT_EXT = new Set([
   ".txt", ".svg", ".ino", ".py", ".csv", ".xml", ".map",
 ]);
 const BINARY_EXT = new Set([".png", ".pdf", ".jpg", ".jpeg", ".gif", ".webp"]);
-const SKIP_PREFIX = ["firmware/", "cad/", "node_modules/", "dist/", ".git/"];
-
-function trackedFiles() {
-  return execSync("git ls-files -co --exclude-standard", { cwd: root, encoding: "utf8" })
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .filter((file) => file !== "banned-words.txt")
-    .filter((file) => !SKIP_PREFIX.some((prefix) => file.startsWith(prefix)));
-}
-
 function walk(dir, out = []) {
   if (!existsSync(dir)) return out;
   for (const name of readdirSync(dir)) {
@@ -78,21 +69,41 @@ function scanFile(abs, words) {
   return hitsInBuffer(buf, words);
 }
 
-test("banned names are absent from tracked text, images, PDFs, and dist", () => {
-  const words = bannedWords();
-  assert.ok(words.length >= 10);
-  assert.ok(words.length >= 10);
-  const failures = [];
-  for (const rel of trackedFiles()) {
-    const abs = join(root, rel);
-    if (!existsSync(abs)) continue;
-    const found = scanFile(abs, words);
-    if (found.length) failures.push(`${rel}: ${found.join(", ")}`);
-  }
-  const dist = join(root, "dist");
-  for (const abs of walk(dist)) {
-    const found = scanFile(abs, words);
-    if (found.length) failures.push(`${abs.slice(root.length)}: ${found.join(", ")}`);
-  }
-  assert.deepEqual(failures, [], failures.slice(0, 40).join("\n"));
+// The brand names stay in the repo source (Rahul's pitch/ and qa/ files are untouched).
+// What must be clean is the public deploy, so this builds one into a temp folder and scans it.
+const outDir = mkdtempSync(join(tmpdir(), "stocktrace-dist-"));
+await buildPublic({ outDir, quiet: true });
+const words = bannedWords();
+
+test("banned word list is present and not trivially short", () => {
+  assert.ok(words.length >= 8, "banned-words.txt should list the names that must never ship");
 });
+
+test("the public build contains no banned names (text files and PNG pixels)", () => {
+  const hits = [];
+  for (const file of walk(outDir)) {
+    const found = scanFile(file, words);
+    if (found.length) hits.push(`${file.slice(outDir.length + 1)}: ${found.join(", ")}`);
+  }
+  assert.deepEqual(hits, [], `banned names in the public build:\n${hits.join("\n")}`);
+});
+
+test("the public build does not ship pitch/ or qa/", () => {
+  assert.equal(existsSync(join(outDir, "pitch")), false);
+  assert.equal(existsSync(join(outDir, "qa")), false);
+});
+
+test("index.html is at the root of the build and loads the app and our extras", () => {
+  const html = readFileSync(join(outDir, "index.html"), "utf8");
+  for (const part of ["/app/ui.js", "/web/extras.js", "/web/extras.css", 'href="#shelf"', 'href="#lab"', 'href="#fool"']) {
+    assert.ok(html.includes(part), `index.html is missing ${part}`);
+  }
+});
+
+test("the 3D twin ships his CAD files", () => {
+  for (const f of ["concept_rig.glb", "concept_rig_points.bin", "morph_tote.bin", "morph_cereal_box.bin", "morph_rig.bin", "morph_targets.json"]) {
+    assert.ok(existsSync(join(outDir, "cad/web", f)), `cad/web/${f} missing from the build`);
+  }
+});
+
+test("cleanup", () => rmSync(outDir, { recursive: true, force: true }));

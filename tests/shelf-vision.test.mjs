@@ -103,7 +103,7 @@ test("recorded sample images use the generator rectangles, not a detector score"
 });
 
 test("the published detector measurement matches its own per-image rows", () => {
-  const model = JSON.parse(readFileSync(new URL("../site/public/model-eval.json", import.meta.url), "utf8"));
+  const model = JSON.parse(readFileSync(new URL("../web/public/model-eval.json", import.meta.url), "utf8"));
   assert.equal(model.kind, "LIVE");
   assert.equal(model.seed, TEST_SEED);
   assert.ok(model.sampleSize >= 24);
@@ -136,13 +136,13 @@ test("the published detector measurement matches its own per-image rows", () => 
 });
 
 test("the shelf page does not present the drawing script as the model score", () => {
-  const source = readFileSync(new URL("../site/src/vision.js", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../web/shelf.js", import.meta.url), "utf8");
   assert.match(source, /not the model's accuracy/);
   assert.match(source, /measured detector result/);
 });
 
 test("the published shelf score matches a fresh run of the drawing script", () => {
-  const published = JSON.parse(readFileSync(new URL("../site/public/shelf-eval.json", import.meta.url), "utf8"));
+  const published = JSON.parse(readFileSync(new URL("../web/public/shelf-eval.json", import.meta.url), "utf8"));
   const fresh = buildShelfPack().evaluation;
   for (const key of [
     "kind", "detector", "seed", "sampleSize", "query",

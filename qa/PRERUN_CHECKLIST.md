@@ -15,7 +15,7 @@ Do every box before starting the clock. One unticked box for the mode you are ru
 - [ ] Pass bar: 10 consecutive runs, 3 with the wrong-tote step, zero false closes, observer match every run (5 only if Rahul picks 5)
 - [ ] Roles named: picker ________ stocker ________ observer ________ timer ________
 - [ ] Observer cannot see either app screen from their spot
-- [ ] Honesty labels visible where shown: simulated data, proposed robot re-check, powered cart = CAD concept only, recorded video or shelf fallback = recorded, not a live detector
+- [ ] Honesty labels visible where shown: simulated data, proposed robot re-check, powered cart = CAD concept only, recorded video, LocateAnything = research evaluation
 
 ### Labels and aisle
 - [ ] `labels/stocktrace_labels.pdf` printed at 100% scale

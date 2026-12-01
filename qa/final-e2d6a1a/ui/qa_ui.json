@@ -6,12 +6,13 @@
    "imgs": [
     "VIDEO:webcam hidden"
    ],
+   "hasWalmart": true,
    "wm": [
-    "NOT LIVE STORE DATA",
-    "SIMULATED \u2014 aisle, SKUs, totes, and observations are a seeded fixture. Not live store data."
+    "NOT LIVE WALMART OR BRAINOS DATA",
+    "SIMULATED — aisle, SKUs, totes, observations, and BrainOS/Walmart data are simulated. Not live store data."
    ],
    "bc": [
-    "LAPTOP-ONLY DEMO \u00b7 CLASS PITCH"
+    "LAPTOP-ONLY DEMO · IGNITE BRAIN CORP PITCH"
    ],
    "sim": 11,
    "proposed": 1,
@@ -24,8 +25,7 @@
    },
    "gl": true,
    "overflowX": false,
-   "sw": 1430,
-   "hasOutsideName": false
+   "sw": 1430
   },
   "errs": []
  },
@@ -36,13 +36,12 @@
    "imgs": [
     "VIDEO:webcam hidden"
    ],
+   "hasWalmart": true,
    "wm": [
-    "NOT LIVE STORE DATA",
-    "SIMULATED \u2014 aisle, SKUs, totes, and observations are a seeded fixture. Not live store data."
+    "NOT LIVE WALMART OR BRAINOS DATA",
+    "SIMULATED — aisle, SKUs, totes, observations, and BrainOS/Walmart data are simulated. Not live store data."
    ],
-   "bc": [
-    "LAPTOP-ONLY DEMO \u00b7 CLASS PITCH"
-   ],
+   "bc": [],
    "sim": 10,
    "proposed": 1,
    "cad": false,
@@ -54,8 +53,7 @@
    },
    "gl": true,
    "overflowX": false,
-   "sw": 390,
-   "hasOutsideName": false
+   "sw": 390
   },
   "errs": []
  },
@@ -66,12 +64,13 @@
    "imgs": [
     "VIDEO:webcam hidden"
    ],
+   "hasWalmart": true,
    "wm": [
-    "NOT LIVE STORE DATA",
-    "SIMULATED \u2014 aisle, SKUs, totes, and observations are a seeded fixture. Not live store data."
+    "NOT LIVE WALMART OR BRAINOS DATA",
+    "SIMULATED — aisle, SKUs, totes, observations, and BrainOS/Walmart data are simulated. Not live store data."
    ],
    "bc": [
-    "LAPTOP-ONLY DEMO \u00b7 CLASS PITCH"
+    "LAPTOP-ONLY DEMO · IGNITE BRAIN CORP PITCH"
    ],
    "sim": 11,
    "proposed": 1,
@@ -84,8 +83,7 @@
    },
    "gl": true,
    "overflowX": false,
-   "sw": 1430,
-   "hasOutsideName": false
+   "sw": 1430
   },
   "errs": []
  }

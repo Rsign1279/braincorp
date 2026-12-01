@@ -3,7 +3,7 @@
 A printable, parametric **mini demo cart — PROTOTYPE** that carries the real StockTrace electronics: Raspberry Pi 5 with
 Active Cooler, ESP32-DevKitC V4, two SparkFun HX711 boards (SEN-13879), two TAL220B bar load cells (TAL220 also builds),
 two plain 5 mm LEDs with 330 Ω resistors, two mini totes (T01, T02) and a bay QR stand. It's a desk demo, not a product.
-No logos and no retailer or partner marks. Every part is labelled PROTOTYPE.
+No logos and no retailer or Brain Corp marks. Every part is labelled PROTOTYPE.
 
 ```
 ./cad/build_mini.sh              # STLs -> cad/stl/mini/ (+ TAL220/ variant), PNGs -> cad/previews/mini/, manifest.json

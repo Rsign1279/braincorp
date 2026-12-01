@@ -16,7 +16,7 @@ const $ = (s, el = document) => el.querySelector(s);
 
 function view() {
   const h = (location.hash || "#twin").slice(1);
-  return views.includes(h) ? h : "twin";
+  return views.includes(h) || globalThis.StockTraceViews?.[h] ? h : "twin";
 }
 
 async function api(path, opts) {
@@ -310,8 +310,12 @@ function render() {
   nav();
   hardwareBadge();
   const v = view();
-  const fn = { picker, stocker, twin, runner }[v] ?? twin;
+  // Extension point: web/extras.js registers extra tabs here (render(state), mount(el, state)).
+  const ext = globalThis.StockTraceViews?.[v];
+  const fn = ext ? () => ext.render(state) : ({ picker, stocker, twin, runner }[v] ?? twin);
   $("#main").innerHTML = fn();
+  ext?.mount?.($("#main"), state);
+  globalThis.StockTraceHooks?.afterRender?.(v, $("#main"), state);
 }
 
 async function flushSerial() {
@@ -523,4 +527,5 @@ function initCartSerial() {
 }
 
 initCartSerial();
+globalThis.StockTraceUI = { refresh };
 refresh();

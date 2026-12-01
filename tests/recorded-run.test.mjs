@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 test("the published test count comes from a recorded run", () => {
-  const run = JSON.parse(readFileSync(new URL("../site/public/test-run.json", import.meta.url), "utf8"));
+  const run = JSON.parse(readFileSync(new URL("../web/public/test-run.json", import.meta.url), "utf8"));
   assert.equal(run.kind, "RECORDED");
   assert.match(run.command, /node --test/);
   assert.equal(run.failed, 0);

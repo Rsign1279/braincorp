@@ -118,7 +118,7 @@ Checked: script, deck html, deck PDF and script PDF (pdftotext), pitch README, r
 Viewports: desk 1440, phone 390, desk with reduced motion.
 - **0 console errors or warnings.** No logos: the only media element is the hidden webcam `<video>`.
 - SIMULATED labels: 11 on desk and 10 on phone. PROPOSED: 1.
-- The page shows that the aisle is not live store data. The ref script's `notlive=false` is a case artifact: the tag is uppercased by CSS in `innerText`. Names that used to sit in that sentence were removed from this tree.
+- "Not live Walmart or BrainOS data" is shown. The ref script's `notlive=false` is a case artifact: the tag is uppercased by CSS in `innerText`.
 - At 390 px, scrollWidth = 390, so **no horizontal overflow**.
   - The only element past 390 is the decorative, `aria-hidden` `.fx-light <i>` (app/index.html:12), which is clipped.
 - Screenshots kept: `ui/phone-00.png`, `ui/desk-00.png`.

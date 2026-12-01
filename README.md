@@ -4,12 +4,12 @@
 
 **Missing product goes back to the right shelf bay, and a scan proves it.**
 
-A QR-verified backroom-to-shelf handoff for a class pitch.<br>
-Pitch: **Friday, Dec 4, 2026** · Budget $0
+A QR-verified backroom-to-shelf handoff for the Brain Corp IGNITE challenge.<br>
+Pitch: **Friday, Dec 4, 2026** · Scored trials Nov 27 · Freeze Nov 29 · Budget $0
 
-![StockTrace concept rig: two-slot weighing deck with totes T01 and T02, shelf bays, a small computer, and a scanner](cad/previews/concept_rig_iso.png)
+![StockTrace concept rig: two-slot weighing deck with totes T01 and T02, shelf bays, Pi display and scanner](cad/previews/concept_rig_iso.png)
 
-<sub>CAD concept rig. Sizes are placeholders until a real build is measured. Nothing in that picture has been fabricated or flashed.</sub>
+<sub>CAD concept rig. Sizes are placeholders until the real build is measured.</sub>
 
 </div>
 
@@ -30,53 +30,49 @@ flowchart LR
 ```
 
 - **QR identity decides, and weight only confirms.** Totes, SKUs and bays carry `ST:` prefixed codes, and anything else is rejected.
-- **Two cradle slots.** S1 is on the left with tote T01, and S2 is on the right with T02. Each slot has its own load cell and LED.
-- **No store network.** A cart controller can talk to the demo computer over USB serial (Web Serial, 115200 baud). Until that happens, the cradle is simulated.
-- **Honest labels.** Anything simulated, recorded, or proposed is labeled that way on screen. There is no live store data and no partnership.
+- **Two cradle slots.** S1 is on the left with tote T01, and S2 is on the right with T02. Each slot has its own TAL220 load cell and LED.
+- **No network.** The ESP32 talks to a Raspberry Pi 5 running Chromium over USB serial (Web Serial, 115200 baud).
+- **Honest labels.** Anything simulated, recorded or proposed is labeled that way on screen. There is no Walmart or BrainOS data.
 
 <p align="center">
   <img src="screenshots/picker.png" width="49%" alt="Picker screen">
   <img src="screenshots/twin.png" width="49%" alt="Two-bay twin view">
 </p>
 
-## Public demo
-
-The pitch site is a static build. It runs the same rules engine in the browser, plus a shelf check, a 3D aisle, and a simulation lab.
+## Quick start
 
 ```bash
-npm install
-npm run build     # writes the site to dist/
-npm run preview   # http://127.0.0.1:4173
-```
-
-Deploy `dist/` as a static site. `vercel.json` sets `outputDirectory` to `dist` and `buildCommand` to `npm run build`. No server, no secrets, no API keys. Detector weights download in the browser from a public CDN the first time someone asks for the live model.
-
-`npm start` is still the local console (loopback only) with the USB cart button:
-
-```bash
-npm start      # http://localhost:8080
-npm test       # node --test
+npm start      # http://localhost:8080, Node 20+, no dependencies, works offline
+npm test       # 160 tests
 node scripts/run-milestone.mjs bar   # 10-run milestone bar
 ```
 
-On a bench computer with real hardware, flash from the notes in `firmware/WIRING.md`, then calibrate. Those notes name the parts. This public page does not. Nothing has been flashed.
+On the Pi with real hardware, flash the cradle without the Arduino toolchain, then calibrate:
+
+```bash
+firmware/dist/flash-pi.sh /dev/ttyUSB0                       # keeps saved calibration
+python3 firmware/tools/stserial.py '{"cmd":"zero_report"}'  # both bays within ±15 g
+```
+
+The full steps are in [`firmware/WIRING.md`](firmware/WIRING.md).
 
 ## What's in here
 
-| Folder | What it holds |
-| --- | --- |
-| [`SPEC.md`](SPEC.md) | System spec: layout, QR payloads, evidence rules, disconnect rules |
-| [`app/`](app/) | Local console: picker, stocker, twin view, scenario runner |
-| [`site/`](site/) | Public demo (story, try-to-fool-it, shelf check, 3D twin, lab, inspect) |
-| [`tests/`](tests/) · [`scripts/`](scripts/) | Rule and scenario tests, milestone runner, local server, static build |
-| [`firmware/`](firmware/) | Cart sketch, serial protocol, wiring. Source only. |
-| [`cad/`](cad/) | Parametric CAD, exports, and previews. Not a built cart. |
-| [`qa/`](qa/) | Test plan, runs, and checklists |
-| [`pitch/`](pitch/) · [`labels/`](labels/) | Pitch script, QR label sheet, props checklist |
-| [`STATUS.md`](STATUS.md) | Status board |
+| Folder | What it holds | Owner |
+| --- | --- | --- |
+| [`SPEC.md`](SPEC.md) | System spec: layout, QR payloads, evidence rules, disconnect rules | Scout |
+| [`app/`](app/) | Picker, stocker, twin view and scenario runner (plain HTML and JS) | Forge |
+| [`tests/`](tests/) · [`scripts/`](scripts/) | Rule and scenario tests, milestone runner, local server | Forge · Pulse |
+| [`firmware/`](firmware/) | ESP32 + 2× HX711 sketch, serial protocol, wiring, Pi flash bundle | Pulse |
+| [`cad/`](cad/) | Parametric CAD, STL exports and previews | Scout |
+| [`qa/`](qa/) | Test plan, runs 1–9, CAD checks, pre-run checklist, observer record | Sentinel |
+| [`pitch/`](pitch/) · [`labels/`](labels/) | Pitch script, QR label sheet, props checklist ([printable PDFs](pitch/print/)) | Signal |
+| [`STATUS.md`](STATUS.md) | Live status board and open decisions | Alfred |
 
-## Honesty
+## Status
 
-Simulated aisle data, a simulated scale, and a simulated robot are tagged **SIMULATED**. The in-browser detector is **LIVE** only after it loads in that browser; otherwise the sample boxes are **RECORDED**. A future robot re-check and a flashed cart are **PROPOSED**. Outside statistics from an older slide deck are not repeated here. Numbers on the public site come from code that just ran, and they show the seed and the sample size.
+Everything that can be done without hardware is finished and verified. The laptop milestone passes, QA runs 7–9 pass, and the firmware compiles. Next is bench bring-up with the real ESP32 and load cells, then the scored trials. The open decisions are listed in [`STATUS.md`](STATUS.md).
 
-<sub>The license is not finalized.</sub>
+The `forge/jsqr` branch adds webcam QR scanning. It stays unmerged until we decide between it and a USB scanner.
+
+<sub>Private repository. The license is not finalized, and pitch claims aren't approved for publication.</sub>

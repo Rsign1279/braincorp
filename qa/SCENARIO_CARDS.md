@@ -252,8 +252,8 @@ Skip this whole section if electronics are not in hand by Sunday, Nov 22. Laptop
 ### ST-LABELS — Honesty labels are visible on screen
 
 **Mode:** all  
-**Action:** Walk the picker, stocker, and twin screens, including any simulated store data, a robot re-check, and a shelf overlay if it is shown.  
-**Expected:** Simulated data is labeled **simulated**. Robot re-check is labeled **proposed**. A precomputed shelf fallback, if shown, is labeled **recorded** and is not a live detector result. No outside affiliation is claimed. A judge cannot reasonably take a simulated, proposed, or recorded item as live.  
+**Action:** Walk the picker, stocker, and twin screens, including any BrainOS data, robot re-check, and LocateAnything overlay if it is shown.  
+**Expected:** Simulated data is labeled **simulated**. Robot re-check is labeled **proposed**. LocateAnything, if shown, is labeled **recorded** and **research evaluation, not part of the product**. No Tesla affiliation is claimed. A judge cannot reasonably take a simulated, proposed, or recorded item as live.  
 **Laptop-only backup:** same screens.
 
 ### ST-COMPARE — Ordinary vs QR vs QR + cradle

@@ -376,8 +376,8 @@ export function runCard(engine, cardId, opts = {}) {
         const blob = s.honesty.join(" ").toLowerCase();
         if (!blob.includes("simulated")) throw new Error("missing SIMULATED label");
         if (!blob.includes("proposed")) throw new Error("missing PROPOSED label");
-        if (!blob.includes("not a live detector")) {
-          throw new Error("missing recorded-fallback honesty label");
+        if (!blob.includes("research evaluation, not part of the product")) {
+          throw new Error("missing LocateAnything honesty label");
         }
         break;
       }

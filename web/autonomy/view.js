@@ -199,6 +199,7 @@ export function buildAutonomy() {
     read("play", running ? "Pause" : state.done ? "Run again" : state.elapsed ? "Resume" : "Start mission");
     play.dataset.running = String(running);
     mapLegend.dataset.running = String(running);
+    root.dataset.completed = String(count);
     if (state.phase !== lastPhase) {
       read("announce", state.phase);
       lastPhase = state.phase;
@@ -265,7 +266,7 @@ export function buildAutonomy() {
       if (mission.state.done && next && now >= next) reset();
       mission.advance(delta * Number(option("speed").value));
       if (mission.state.done && !next) {
-        count++;
+        if (mission.state.engine.restockTask.status === "VERIFIED") count++;
         if (option("repeat").checked) next = now + 1800;
         else running = false;
         refresh();
@@ -305,6 +306,7 @@ export function buildAutonomy() {
   });
   option("scenario").addEventListener("change", () => {
     running = false;
+    count = 0;
     reset();
   });
   option("repeat").addEventListener("change", () => {
@@ -319,7 +321,7 @@ export function buildAutonomy() {
     const { state } = mission;
     const record = {
       mode: "simulated", scenario: state.scenario, status: state.engine.restockTask.status,
-      elapsedMs: Math.floor(state.elapsed), completedRuns: count, replans: state.replans,
+      elapsedMs: Math.floor(state.elapsed), verifiedRuns: count, replans: state.replans,
       travelled: state.travelled, route: state.trail, events: state.engine.events,
       latestQr: state.frame?.detections.map(({ value }) => value) ?? [],
     };

@@ -1,0 +1,10 @@
+{
+  "mode": "browser wall clock",
+  "scenario": "detour",
+  "wallMs": 94685,
+  "completed": 6,
+  "errors": [],
+  "webglContextLosses": 0,
+  "peakJsHeapBytes": 8938368,
+  "passed": true
+}

@@ -36,8 +36,10 @@ node qa/autonomy/soak.mjs
 node qa/autonomy/soak.mjs --realtime --out=soak-results.json
 ```
 
-The accelerated command runs three hours of simulation time. The wall-clock command runs for three real hours and prints five-minute progress checkpoints. Both check each finished mission's verification outcome, route, replan count, scale and LED state. The **StockTrace three-hour soak** GitHub workflow runs the wall-clock test and publishes its JSON report.
+The accelerated command runs three hours of simulation time. The wall-clock command runs for three real hours and prints five-minute progress checkpoints. Both check each finished mission's verification outcome, route, replan count, scale and LED state. The **StockTrace three-hour soak** GitHub workflow can run the engine test and the Chromium loop in parallel and publishes JSON reports. The Chromium test loops the blocked-aisle mission, checks for completed verifications, page errors and WebGL context loss, and samples JS heap use.
 
 For a desktop and phone browser check, run the preview and install Playwright locally using `npm i --no-save playwright` and `npx playwright install chromium`. Then run `node qa/autonomy/browser.mjs`. Optionally set `STOCKTRACE_URL` to the deployed simulator, `STOCKTRACE_CHROMIUM` to a system browser, and `STOCKTRACE_BROWSER_OUTPUT` to save screenshots and the downloaded frame.
 
 [Three-hour accelerated test data](three-hours-accelerated.json)
+
+[Pitched restock view](restock-preview.png) · [Exploded cart render](exploded-cart.png) · [Browser loop smoke test](browser-smoke.json)

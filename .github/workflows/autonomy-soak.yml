@@ -2,12 +2,22 @@ name: StockTrace three-hour soak
 
 on:
   workflow_dispatch:
+    inputs:
+      suite:
+        type: choice
+        description: Test runner
+        options:
+          - engine
+          - browser
+          - both
+        default: both
 
 permissions:
   contents: read
 
 jobs:
   soak:
+    if: inputs.suite != 'browser'
     runs-on: ubuntu-latest
     timeout-minutes: 195
     steps:
@@ -29,3 +39,38 @@ jobs:
         with:
           name: stocktrace-soak-results
           path: soak-results.json
+
+  browser:
+    if: inputs.suite != 'engine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: |
+          npm run preview > preview.log 2>&1 &
+          for attempt in {1..20}; do
+            if curl --silent --fail http://127.0.0.1:4173/ > /dev/null; then break; fi
+            sleep 1
+          done
+          node qa/autonomy/browser-soak.mjs
+      - run: |
+          echo '### StockTrace browser results' >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          cat browser-soak-results.json >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+        if: always() && hashFiles('browser-soak-results.json') != ''
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stocktrace-browser-soak-results
+          path: |
+            browser-soak-results.json
+            preview.log

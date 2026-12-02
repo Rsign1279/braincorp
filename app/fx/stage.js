@@ -221,7 +221,7 @@ function start() {
   }
 
   function schedule() {
-    if (running || document.hidden) return;
+    if (running || document.hidden || location.hash === "#autonomy") return;
     const ct = consoleEl ? consoleEl.getBoundingClientRect().top : innerHeight;
     // Hold the last frame while the console fills the screen (saves the Pi 5's CPU).
     if ((ct < -40 || reduce) && !dirty) return;
@@ -230,6 +230,7 @@ function start() {
   }
 
   addEventListener("resize", () => { resize(); schedule(); });
+  addEventListener("hashchange", schedule);
   addEventListener("scroll", () => { dirty = true; schedule(); }, { passive: true });
   addEventListener("pointermove", (ev) => { mx = ev.clientX / innerWidth - 0.5; my = ev.clientY / innerHeight - 0.5; if (!reduce) schedule(); }, { passive: true });
   document.addEventListener("visibilitychange", () => { last = performance.now(); schedule(); });

@@ -39,6 +39,10 @@ flowchart LR
   <img src="screenshots/twin.png" width="49%" alt="Two-bay twin view">
 </p>
 
+## 3D simulator
+
+Run an autonomous restock through a synthetic store, watch the simulated cart and cradle evidence, and inspect the printable cart in an exploded CAD view. [Simulator](https://stocktrace-mu.vercel.app/#autonomy) · [Run instructions and test evidence](qa/autonomy/README.md)
+
 ## Quick start
 
 ```bash

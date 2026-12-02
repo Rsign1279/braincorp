@@ -1,6 +1,6 @@
 // Entry for the public build. It adds our tabs to Rahul's app without replacing any of it:
 //  1. serves his /api/* from the in-browser engine (static-api.js), so app/ui.js runs unchanged;
-//  2. registers three extra views (Shelf check, Simulation lab, Try to fool it) through the small hook in ui.js;
+//  2. registers extra public views through the small hook in ui.js;
 //  3. mounts the 3D twin, built from his CAD files, at the top of his Twin view.
 import { installStaticApi } from "./static-api.js";
 import { buildShelfRoot, wireShelf } from "./shelf.js";
@@ -23,7 +23,28 @@ function mountPersistent(name, main, build, wire) {
 }
 const slot = (name) => `<div data-ext="${name}"></div>`;
 
+let autonomy;
+let autonomyLoading;
+function mountAutonomy(main) {
+  const placeholder = main.querySelector('[data-ext="autonomy"]');
+  if (!placeholder) return;
+  if (autonomy) {
+    placeholder.replaceWith(autonomy);
+    autonomy.resumeRendering();
+    return;
+  }
+  autonomyLoading ??= import("./autonomy/view.js").then(({ buildAutonomy }) => {
+    autonomy = buildAutonomy();
+    mountAutonomy(main);
+  }).catch(() => {
+    autonomyLoading = null;
+    const el = main.querySelector('[data-ext="autonomy"]');
+    if (el) el.textContent = "The simulator could not load. Reload the page to try again.";
+  });
+}
+
 globalThis.StockTraceViews = {
+  autonomy: { render: () => '<p data-ext="autonomy" role="status">Loading the 3D simulator…</p>', mount: mountAutonomy },
   shelf: { render: () => slot("shelf"), mount: (main) => mountPersistent("shelf", main, buildShelfRoot, wireShelf) },
   lab: { render: () => slot("lab"), mount: (main) => mountPersistent("lab", main, buildLabRoot) },
   fool: { render: () => slot("fool"), mount: (main) => mountPersistent("fool", main, buildFoolRoot) },
@@ -143,6 +164,7 @@ async function mountTwin(main, state) {
 }
 
 const VIEW_COPY = {
+  autonomy: ["3D Simulator", ""],
   picker: ["Picker", "Where the case was last seen, which sighting is stale, and where to look now."],
   stocker: ["Stocker", "Claim the task, scan the tote and the bay, put the tote on the cart, then confirm the count on the shelf."],
   twin: ["Twin view", "The cart, the rack and the bays, with the weights and lights the engine reports."],
@@ -162,6 +184,8 @@ const VIEW_NOTE = {
 };
 
 function frame(view) {
+  if (view === "autonomy") document.body.classList.remove("on-landing");
+  document.body.dataset.currentView = view;
   const [title, lede] = VIEW_COPY[view] ?? VIEW_COPY.twin;
   const t = document.getElementById("view-title");
   const l = document.getElementById("view-lede");
@@ -190,7 +214,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 {
   const sync = () => {
     const c = document.getElementById("console");
-    if (c) document.body.classList.toggle("on-landing", scrollY + innerHeight * 0.4 < c.offsetTop);
+    if (c) document.body.classList.toggle("on-landing", document.body.dataset.currentView !== "autonomy" && scrollY + innerHeight * 0.4 < c.offsetTop);
   };
   addEventListener("scroll", sync, { passive: true });
   addEventListener("resize", sync);

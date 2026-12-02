@@ -44,6 +44,7 @@ async function bannedWords() {
 }
 
 const ADD_TABS = `
+        <a href="#autonomy" data-view="autonomy">3D Simulator</a>
         <a href="#shelf" data-view="shelf">Shelf check</a>
         <a href="#lab" data-view="lab">Simulation lab</a>
         <a href="#fool" data-view="fool">Try to fool it</a>`;
@@ -71,10 +72,11 @@ const LIVE_QR = `<section id="live-qr" class="live-qr" aria-label="Scanner input
 // Each entry is [from, to]. A missing "from" fails the build, so a change to app/ is noticed.
 const INDEX_COPY = [
   ["<title>StockTrace — laptop-only demo (simulated)</title>", "<title>StockTrace</title>\n  <meta name=\"description\" content=\"StockTrace closes a restock only when the QR code, the scale, and a fresh look at the shelf agree. Simulated, live, recorded and proposed parts are labeled.\">\n  <meta name=\"theme-color\" content=\"#11151a\">"],
-  ['<link rel="stylesheet" href="/app/styles.css">', '<link rel="preload" href="/web/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>\n  <link rel="preload" href="/web/fonts/atkinson.woff2" as="font" type="font/woff2" crossorigin>\n  <link rel="stylesheet" href="/app/styles.css">\n  <link rel="stylesheet" href="/web/theme.css">\n  <link rel="stylesheet" href="/web/extras.css">'],
+  ['<link rel="stylesheet" href="/app/styles.css">', '<link rel="preload" href="/web/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>\n  <link rel="preload" href="/web/fonts/atkinson.woff2" as="font" type="font/woff2" crossorigin>\n  <link rel="stylesheet" href="/app/styles.css">\n  <link rel="stylesheet" href="/web/theme.css">\n  <link rel="stylesheet" href="/web/extras.css">\n  <link rel="stylesheet" href="/web/autonomy.css">'],
   ['<a href="#runner" data-view="runner">Scenario runner</a>', (m) => m + ADD_TABS],
   ['<script src="/app/ui.js" type="module"></script>', (m) => `<script src="/web/extras.js" type="module"></script>\n  ${m}`],
   ['data-go="twin">See how it works</button>', 'data-go="twin">Open the aisle</button>'],
+  ['data-go="twin">Open the aisle</button>', (m) => m + '\n            <a class="cta ghost" href="#autonomy">Open 3D simulator</a>'],
   ["<dt>160</dt><dd>automated tests</dd>", "<dt>__TESTS__</dt><dd>automated tests in the recorded run</dd>"],
   [`<div class="console-head">
         <h2 class="display">The restock,<br>step by step</h2>
@@ -130,9 +132,13 @@ export async function buildPublic({ outDir = join(root, "dist"), quiet = false }
   await cp(join(root, "cad/web"), join(outDir, "cad/web"), { recursive: true });
 
   // Our additions.
+  await mkdir(join(outDir, "web/licenses"), { recursive: true });
+  await cp(join(root, "node_modules/jsqr/LICENSE"), join(outDir, "web/licenses/jsqr.txt"));
+  await cp(join(root, "web/autonomy/QR-CODE-LICENSE.txt"), join(outDir, "web/licenses/qrcode-generator.txt"));
   await cp(join(root, "web/public"), join(outDir, "web"), { recursive: true });
   await cp(join(root, "web/extras.css"), join(outDir, "web/extras.css"));
   await cp(join(root, "web/theme.css"), join(outDir, "web/theme.css"));
+  await cp(join(root, "web/autonomy/style.css"), join(outDir, "web/autonomy.css"));
   await mkdir(join(outDir, "web/fonts"), { recursive: true });
   for (const [from, to] of [
     ["node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2", "archivo.woff2"],

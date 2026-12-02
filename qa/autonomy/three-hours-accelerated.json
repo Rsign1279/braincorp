@@ -1,0 +1,24 @@
+{
+  "mode": "accelerated",
+  "simulatedMs": 10800000,
+  "wallMs": 3439,
+  "completed": 432,
+  "falseVerifications": 0,
+  "replans": 87,
+  "outcomes": {
+    "VERIFIED": 174,
+    "LOADED": 86,
+    "PLACED": 86,
+    "PARTIAL": 86
+  },
+  "scenarios": {
+    "routine": 87,
+    "detour": 87,
+    "wrong": 86,
+    "occluded": 86,
+    "partial": 86
+  },
+  "peakHeapBytes": 27412936,
+  "startedAt": "2026-12-02T21:50:32.962Z",
+  "passed": true
+}

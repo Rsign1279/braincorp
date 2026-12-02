@@ -17,7 +17,12 @@ document.addEventListener("click", (ev) => {
     closeMenu();
     return;
   }
-  if (ev.target.closest("#tabs a")) { closeMenu(); setTimeout(toConsole, 0); }
+  const link = ev.target.closest('#tabs a, a[href="#autonomy"]');
+  if (link) {
+    closeMenu();
+    if (link.hash === "#autonomy") requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    else setTimeout(toConsole, 0);
+  }
 });
 
 const menuBtn = document.getElementById("menu-btn");

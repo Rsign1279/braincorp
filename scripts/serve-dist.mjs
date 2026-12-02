@@ -5,6 +5,7 @@ import { extname, join, normalize } from "node:path";
 const root = new URL("../dist/", import.meta.url).pathname;
 const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".glb": "model/gltf-binary", ".bin": "application/octet-stream", ".csv": "text/csv" };
 const port = Number(process.env.PORT || 4173);
+const host = process.env.STOCKTRACE_HOST || "127.0.0.1";
 createServer(async (req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^(\.\.[/\\])+/, "");
   const file = join(root, path === "/" ? "index.html" : path);
@@ -15,4 +16,4 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404).end("not found");
   }
-}).listen(port, "127.0.0.1", () => console.log(`dist preview: http://127.0.0.1:${port}`));
+}).listen(port, host, () => console.log(`dist preview: http://${host}:${port}`));

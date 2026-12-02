@@ -204,6 +204,7 @@ const departmentItems = {
 
 function sweepItem(target) {
   if (target.id === electronics.id) return batteries;
+  if (target.id === "milk") return { sku: "MILK", label: "Milk" };
   if (["checkout", "service"].includes(target.category)) return null;
   const [sku, label] = groceryItems[target.number - 1] ?? departmentItems[target.category] ??
     [target.id.toUpperCase(), targetName(target) + " shelf label"];
@@ -621,7 +622,14 @@ export function createStoreMission({ scenario = "sweep", task, initialPosition, 
             ? { item: observedItem.label, shelf: null, expectedShelf: 2, reserve: evidence.visibleQty }
             : { item: observedItem.label, shelf: evidence.visibleQty, expectedShelf: 2, reserve: null };
         }
-        finish(`Scan complete at ${zoneLabel}. ${state.observation}`);
+        if (observedItem?.sku === "MILK") {
+          const { visibleQty: count } = evidence;
+          finish(count
+            ? `Yes. I found ${count} ${count === 1 ? "carton" : "cartons"} of milk in the cooler.`
+            : "The milk cooler scan confirmed both milk facings are empty.");
+        } else {
+          finish(`Scan complete at ${zoneLabel}. ${state.observation}`);
+        }
       }, target === reserve ? "stock" : "shelf"));
       return;
     }

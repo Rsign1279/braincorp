@@ -9,7 +9,6 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
       <button class="ops-quiet" type="button" data-settings>Provider settings</button>
     </div>
     <div class="ops-chat" role="log" aria-label="Command conversation" aria-relevant="additions" tabindex="0"></div>
-    <div class="ops-proposal" hidden><p></p><button class="ops-primary" type="button">Run proposed task</button></div>
     <form class="ops-command-form">
       <label class="ops-sr" for="ops-command-input">Your message to StockTrace</label>
       <input id="ops-command-input" name="request" type="text" maxlength="240" autocomplete="off" placeholder="Give StockTrace a task…">
@@ -48,21 +47,19 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
   const relay = find("[data-send]");
   const status = find("[data-command-status]");
   const speechStatus = find(".ops-speech-status");
-  const proposal = find(".ops-proposal");
   const dialog = find("dialog");
   const settings = find("[data-settings]");
   const keyForm = find(".ops-key-form");
   const key = keyForm.elements.key;
   const keyStatus = find(".ops-key-status");
-  let source = "typed";
   let muted = false;
   let speakingAllowed = false;
+  let voicePreferenceSet = false;
   let speechState = "idle";
   let hearsSpeech = false;
   let active;
-  let runProposal;
   const history = [];
-  const ready = "Mic uses browser transcription. Review the draft before sending.";
+  const ready = "Use Mic to speak a request. StockTrace sends it when you finish.";
   const unavailable = "Browser dictation is unavailable. You can type a request.";
 
   function activity() {
@@ -107,10 +104,8 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     },
     onTranscript(text) {
       if (!panel.isConnected || muted) return;
-      source = "voice";
-      input.value = text.slice(0, input.maxLength);
-      relay.disabled = false;
-      input.focus();
+      if (!voicePreferenceSet) setSpokenReplies(true);
+      submit(text.slice(0, input.maxLength), "voice");
     },
   });
   mic.disabled = !speech.supported;
@@ -119,27 +114,23 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
   speechStatus.textContent = speech.supported ? ready : unavailable;
   relay.disabled = true;
 
-  function clearProposal() {
-    runProposal = undefined;
-    proposal.hidden = true;
-    proposal.firstElementChild.textContent = "";
+  function remember(...entries) {
+    history.push(...entries);
+    if (history.length > 12) history.splice(0, history.length - 12);
   }
 
   function stopRequest() {
     active?.abort();
     active = undefined;
-    clearProposal();
     activity();
   }
 
-  async function submit(text) {
+  async function submit(text, sender = "typed") {
     const request = text.trim();
     if (!request) return;
     stopRequest();
     stopVoice();
     speech.cancel();
-    const sender = source;
-    source = "typed";
     input.value = "";
     relay.disabled = true;
     if (redactAssistantKeys(request) !== request) {
@@ -155,13 +146,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
       const reply = await onCommand(request, { signal: controller.signal, history: history.slice(-6) });
       if (controller.signal.aborted || !panel.isConnected || !reply) return;
       const text = typeof reply === "string" ? reply : reply.text;
-      history.push({ role: "user", text: request }, { role: "assistant", text });
-      if (history.length > 12) history.splice(0, history.length - 12);
-      if (reply.proposal) {
-        runProposal = reply.proposal;
-        proposal.firstElementChild.textContent = reply.detail || "Confirm to dispatch this simulated task.";
-        proposal.hidden = false;
-      }
+      remember({ role: "user", text: request }, { role: "assistant", text });
       message(text, "assistant", true, reply.provider);
     } catch {
       if (!controller.signal.aborted) message("I couldn’t process that request. Try again or use a mapped store command.");
@@ -173,16 +158,8 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     }
   }
 
-  proposal.lastElementChild.addEventListener("click", () => {
-    const commit = runProposal;
-    clearProposal();
-    if (commit) message(commit(), "assistant", true);
-  });
   form.addEventListener("submit", event => { event.preventDefault(); submit(input.value); });
-  input.addEventListener("input", () => {
-    relay.disabled = !input.value.trim();
-    if (!input.value) source = "typed";
-  });
+  input.addEventListener("input", () => { relay.disabled = !input.value.trim(); });
   mic.addEventListener("click", () => {
     if (muted) return;
     if (speech.status === "listening" || speech.status === "starting") return speech.stop();
@@ -198,11 +175,15 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     speechStatus.textContent = muted ? "Microphone muted. You can still type requests." : ready;
     activity();
   });
+  function setSpokenReplies(enabled) {
+    speakingAllowed = enabled;
+    voice.setAttribute("aria-pressed", String(enabled));
+    if (!enabled) stopVoice();
+  }
   voice.addEventListener("click", () => {
-    speakingAllowed = !speakingAllowed;
-    voice.setAttribute("aria-pressed", String(speakingAllowed));
+    voicePreferenceSet = true;
+    setSpokenReplies(!speakingAllowed);
     if (speakingAllowed) speak("What can I do for you?");
-    else stopVoice();
   });
   function syncConnection() {
     const label = assistantProviderNames[agent.provider];
@@ -252,9 +233,12 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     dialog.close();
   });
 
-  message("What can I do for you? Ask me to scan Aisle 6, drop off oats, or talk to Jordan.");
+  message("What can I do for you? Ask me to check for milk, scan an aisle, or talk to Jordan.");
   return {
-    message,
+    outcome(text, readAloud = true) {
+      remember({ role: "assistant", text });
+      message(text, "assistant", readAloud);
+    },
     get listening() { return ["starting", "listening", "stopping"].includes(speech.status); },
     get voiceEnabled() { return speakingAllowed; },
     setStatus(text) { if (status.textContent !== text) status.textContent = text; },

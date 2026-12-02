@@ -12,7 +12,7 @@ const unavailable = "Microphone transcription is unavailable in this browser. Ty
 const failed = "The browser could not transcribe speech. Try again or type your request here.";
 const handlers = ["onstart", "onresult", "onerror", "onend", "onsoundstart", "onsoundend", "onspeechstart", "onspeechend"];
 
-/** One-shot browser dictation. Final transcripts are drafts for the caller to display. */
+/** One-shot browser dictation. The caller receives one final transcript. */
 export function createSpeechInput({
   browser = globalThis,
   language = browser.navigator?.language || "en-US",
@@ -65,7 +65,7 @@ export function createSpeechInput({
     const session = { recognition, heard: false };
     active = session;
     recognition.onstart = () => {
-      if (active === session && status === "starting") update("listening", "Listening. Speak your request, then review the transcript.");
+      if (active === session && status === "starting") update("listening", "Listening. Speak your request.");
     };
     const activity = hearing => {
       if (active === session && status === "listening") onActivity(hearing);
@@ -92,7 +92,7 @@ export function createSpeechInput({
     recognition.onend = () => {
       if (active !== session) return;
       release(session);
-      update("idle", session.heard ? "Transcript ready. Review it before sending." : "Nothing was transcribed. Try again or type your request here.");
+      update("idle", session.heard ? "Transcript captured." : "Nothing was transcribed. Try again or type your request here.");
     };
     update("starting", "Opening the browser microphone…");
     if (active !== session) return false;

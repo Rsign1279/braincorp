@@ -6,7 +6,7 @@ import { createAssistantOrb } from "./assistant-orb.js";
 import { interpretAssociateAction, validateAssistantIntent } from "./assistant-actions.js";
 import { createProviderAgent, AssistantProviderError } from "./provider-agent.js";
 import { createAssistantVoice } from "./assistant-voice.js";
-import { interpretStoreCommand, storeCommandHelp } from "./commands.js";
+import { interpretStoreCommand, isReadOnlyStoreRequest, storeCommandHelp } from "./commands.js";
 import { matchPitchQuestion } from "./pitch-guide.js";
 import { controlPitchRun, getPitchRun, requestPitchRun } from "./pitch-run.js";
 
@@ -441,41 +441,48 @@ export function buildStore() {
     if (pitch && (result.action === "unsupported" || (result.action === "clarify" && /^(?:what|why|when|where|how|can|is|does|would|did)\b/i.test(text)))) {
       return pitch.answer + (report && ["stale", "wrong-tote", "verification", "fresh-shelf", "partial"].includes(pitch.id) ? " " + pitchStatus(report) : "");
     }
-    const canAskProvider = ["unsupported", "clarify"].includes(result.action) && result.pending?.action !== "associate" && !pending;
-    if (canAskProvider && !agent.configured) await providerStatus;
+    if (["status", "pause", "resume", "cancel"].includes(result.action) || result.mission === "restock"
+        || pending?.action === "associate" || result.pending?.action === "associate") return dispatch(result);
+
+    const readOnly = isReadOnlyStoreRequest(text);
+    const localDispatch = !readOnly && dispatchable.includes(result.action);
+    if (!agent.configured) await providerStatus;
     if (signal?.aborted) return;
-    if (canAskProvider && agent.configured) {
-      const { state } = mission;
-      try {
-        const reply = await agent.ask(text, {
-          signal, history, pending: result.pending,
-          context: {
-            mission: state.scenario, phase: state.phase, zoneId: state.focus?.id,
-            status: currentStatus(), result: state.resultSummary || state.result, ...state.counters,
-          },
-        });
-        if (signal?.aborted) return;
-        const intent = validateAssistantIntent(reply.intent, result.pending);
-        if (intent && dispatchable.includes(intent.action)) {
-          return { text: intent.message, proposal: () => dispatch(intent),
-            detail: intent.action === "associate" ? intent.text : "" };
-        }
-        if (!intent) {
-          return "That proposal doesn’t match a supported simulated task. Give me a mapped destination or ask what I can do.";
-        }
-        if (intent.action === "status") return dispatch(intent);
-        if (intent.action === "clarify") pending = intent.pending;
-        if (!["clarify", "help"].includes(intent.action)) {
-          return { text: intent.message, proposal: () => dispatch(intent) };
-        }
-        return { text: reply.message || intent.message, provider: true };
-      } catch (error) {
-        if (signal?.aborted) return;
-        const reason = error instanceof AssistantProviderError ? error.message : "The assistant provider couldn’t respond.";
-        return `${reason} ${dispatch(result)}`;
-      }
+    if (!agent.configured) {
+      return readOnly && dispatchable.includes(result.action)
+        ? "I’ll keep the cart where it is. Tell me when you want me to run the task."
+        : dispatch(result);
     }
-    return dispatch(result);
+
+    const { state } = mission;
+    const taskContext = result.pending ?? pending;
+    try {
+      const reply = await agent.ask(text, {
+        signal, history, pending: taskContext,
+        context: {
+          mission: state.scenario, phase: state.phase, zoneId: state.focus?.id,
+          status: currentStatus(), result: state.resultSummary || state.result, ...state.counters,
+        },
+      });
+      if (signal?.aborted) return;
+      const intent = validateAssistantIntent(reply.intent, taskContext);
+      if (!intent) {
+        return localDispatch
+          ? dispatch(result)
+          : "I couldn’t match that to a supported store task. Tell me the item you want checked or where the cart should go.";
+      }
+      if (intent.action === "clarify") pending = intent.pending;
+      if (["help", "clarify"].includes(intent.action)) return { text: reply.message || intent.message, provider: true };
+      if (readOnly && intent.action !== "status") {
+        return "I’ll keep the cart where it is. Ask me how the task works or tell me when you want me to run it.";
+      }
+      return { text: dispatch(intent), provider: true };
+    } catch (error) {
+      if (signal?.aborted) return;
+      if (localDispatch) return dispatch(result);
+      const reason = error instanceof AssistantProviderError ? error.message : "The assistant provider couldn’t respond.";
+      return `${reason} ${dispatch(result)}`;
+    }
   }
 
   const dispatchable = ["scan", "navigate", "handoff", "mission", "associate"];
@@ -565,7 +572,7 @@ export function buildStore() {
     const message = pitchStatus(report);
     if (report.id === lastPitchNotice) return;
     lastPitchNotice = report.id;
-    desk.message(message);
+    desk.outcome(message, false);
   }
 
   function tick(now) {
@@ -582,7 +589,7 @@ export function buildStore() {
       if (mission.state.done) {
         running = false;
         refresh();
-        if (fromChat) desk.message(currentStatus(), "assistant", true);
+        if (fromChat) desk.outcome(currentStatus());
       }
     }
     if (!document.hidden && now - lastRender >= 33) {

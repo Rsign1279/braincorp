@@ -16,6 +16,7 @@ test("command catalogs identify every named zone and use canonical sample item I
   assert.equal(items["rolled-oats"], "aisle-08");
   assert.equal(items["rechargeable-aa"], "electronics");
   assert.equal(items.cereal, null);
+  assert.equal(items.milk, "milk");
 });
 
 test("directed scans use the matching sample frame and park at the named zone", () => {
@@ -23,6 +24,7 @@ test("directed scans use the matching sample frame and park at the named zone", 
     ["aisle-08", "rolled-oats", "rolled-oats", "ROLLED-OATS"],
     ["electronics", "batteries", "rechargeable-aa", "RECHARGEABLE-AA"],
     ["stockroom", "oats", "rolled-oats", "ROLLED-OATS"],
+    ["milk", "milk", "milk", "MILK"],
   ]) {
     const mission = createStoreMission({ task: { type: "scan", zoneId, itemId: alias } });
     const state = mission.advance(1_000_000);
@@ -38,6 +40,7 @@ test("directed scans use the matching sample frame and park at the named zone", 
     assert.equal(state.checks.evidence, "passed");
     assert(distance(state.position, state.focus.position) < .6);
     assert.equal(state.payload, null);
+    if (canonical === "milk") assert.match(state.resultSummary, /found 2 cartons of milk in the cooler/);
   }
 });
 

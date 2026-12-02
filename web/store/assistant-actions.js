@@ -82,23 +82,26 @@ export function validateAssistantIntent(intent, pending = null) {
   if (action === "mission") {
     if (!missions.has(mission) || !unused(intent, ["zoneId"])
         || (itemId != null && (mission !== "stock" || itemId !== "rolled-oats"))) return null;
-    if (mission === "stock") return proposal("mission", "Ready to check simulated reserve stock for Whole grain oats.", { mission, itemId: "rolled-oats" });
-    if (mission === "restock") return proposal("mission", "Ready to open the pitch restock demo.", { mission });
-    return proposal("mission", `Ready for ${STORE_MISSIONS[mission].label.toLowerCase()}.`, { mission });
+    if (mission === "stock") return proposal("mission", "I’ll check the shelf and reserve bin for whole grain oats.", { mission, itemId: "rolled-oats" });
+    if (mission === "restock") return proposal("mission", "I’ll open the pitch restock demo.", { mission });
+    return proposal("mission", `I’m starting ${STORE_MISSIONS[mission].label.toLowerCase()}.`, { mission });
   }
 
   if (["scan", "navigate", "handoff"].includes(action)) {
     if (!zones.has(zoneId) || !unused(intent, ["mission"]) || (itemId != null && !items.has(itemId))) return null;
     const zone = zones.get(zoneId);
     if (action === "navigate") {
-      return itemId == null ? proposal(action, `Ready to navigate to ${zone}.`, { zoneId }) : null;
+      return itemId == null ? proposal(action, `I’m heading to ${zone}.`, { zoneId }) : null;
     }
     if (action === "handoff") {
-      return itemId == null ? null : proposal(action, `Ready to simulate a handoff of ${items.get(itemId)} at ${zone}.`, { zoneId, itemId });
+      return itemId == null ? null : proposal(action, `I’ll take a sample of ${items.get(itemId)} to ${zone} for a simulated handoff.`, { zoneId, itemId });
+    }
+    if (zoneId === "milk" && itemId === "milk") {
+      return proposal(action, "I’m heading to the milk cooler. I’ll scan the shelf and tell you what I find.", { zoneId, itemId });
     }
     return itemId == null
-      ? proposal(action, `Ready to scan ${zone}.`, { zoneId })
-      : proposal(action, `Ready to scan ${zone} for ${items.get(itemId)}.`, { zoneId, itemId });
+      ? proposal(action, `I’m heading to ${zone} for a scan.`, { zoneId })
+      : proposal(action, `I’ll go to ${zone} and check the shelf for ${items.get(itemId)}.`, { zoneId, itemId });
   }
 
   if (!unused(intent, ["mission", "zoneId", "itemId"])) return null;

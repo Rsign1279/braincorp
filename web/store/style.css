@@ -215,11 +215,6 @@ body.fx .store-ops .ops-chat-message p { font-size: 13px; margin: 1px 0 0; overf
 .store-ops .ops-mic[aria-pressed="true"] { color: #0c1c22; background: #cdeeff; }
 body.fx .store-ops :is(.ops-speech-status, .ops-scope) { margin: 2px 0 0; color: var(--ops-muted); font-size: 11px; line-height: 1.25; }
 .ops-speech-status:empty { display: none; }
-.ops-proposal {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
-  padding: 6px; margin-bottom: 6px; border: 1px solid #b1b6ef75; border-radius: 7px; background: #1b2337;
-}
-body.fx .store-ops .ops-proposal p { flex: 1 1 110px; margin: 0; overflow-wrap: anywhere; font-size: 13px; }
 .ops-settings {
   width: min(440px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 19px;
   border: 1px solid #759f94; border-radius: 12px; background: #102320; color: var(--ops-white);

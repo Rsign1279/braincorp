@@ -8,6 +8,7 @@ export const storeCommandHelp = [
   "Patrol the pathway",
   "Check reserve stock for oats",
   "Find rechargeable AA batteries",
+  "Check if the milk is in stock",
   "Drop off oats at Customer Service",
   "Assist a customer",
   "Run the pitch restock demo",
@@ -18,6 +19,7 @@ const itemAliases = {
   "rolled-oats": ["oat", "oats", "wholegrain oats", "oatmeal"],
   "rechargeable-aa": ["battery", "batteries", "aa", "aa battery", "aa batteries", "a a batteries", "double a batteries", "rechargeable battery", "rechargeable batteries", "rechargeable aa", "rechargeable aa battery", "rechargeable double a batteries"],
   cereal: ["demo cereal"],
+  milk: ["carton of milk", "milk cartons"],
 };
 
 export const STORE_COMMAND_ITEMS = Object.fromEntries(missionItems.map(({ id, label, zoneId }) => [
@@ -124,6 +126,29 @@ function forZone(action, input) {
   return reply("clarify", message, { pending: { action } });
 }
 
+function scanItem(raw, source = "") {
+  const id = itemId(normalize(raw).replace(/^any /, ""));
+  const item = STORE_COMMAND_ITEMS[id];
+  if (!item) return null;
+  if (!item.zoneId) return reply("unsupported", `${item.label} is available for a simulated handoff. Its shelf is outside this map.`);
+  const generalArea = /^(?:the )?(?:aisle|shelf|store|department)$/.test(source);
+  if (source && !generalArea) {
+    const matches = destination(source);
+    if (matches.length !== 1) return reply("clarify", `Which mapped aisle or department should I check for ${item.label}?`, { pending: { action: "scan", itemId: id } });
+    return reply("scan", `I’ll go to ${zoneLabel(matches[0])} and look for ${item.label}.`, { itemId: id, zoneId: matches[0].id });
+  }
+  const place = id === "milk" ? "the milk cooler" : zoneLabel(byZoneId.get(item.zoneId));
+  return reply("scan", `I’ll go to ${place} and check ${id === "milk" ? "what’s on the shelf" : `for ${item.label}`}.`, {
+    itemId: id, zoneId: item.zoneId,
+  });
+}
+
+export function isReadOnlyStoreRequest(input) {
+  const text = normalize(input).replace(/^(?:hey |ok |okay )?stock\s?trace\s+/, "").replace(/^please /, "");
+  return /^(?:what (?:would|could) happen|what if|suppose|hypothetically|(?:show me|explain) how to|repeat|quote)\b/.test(text)
+    || /^(?:(?:could|would|can|will) you )?(?:dont|do not|never|i dont want you to|i do not want you to) (?:actually )?(?:go|move|drive|navigate|check|scan|find|get|fetch|deliver|bring|take|contact|message|notify|run|start)\b/.test(text);
+}
+
 function delivery(text, previous = {}) {
   let item = Object.hasOwn(STORE_COMMAND_ITEMS, previous.itemId) ? previous.itemId : null;
   let zone = byZoneId.has(previous.zoneId) ? previous.zoneId : null;
@@ -209,22 +234,28 @@ export function interpretStoreCommand(input, pending = null) {
   const plainRoom = /^(?:scan|check|inspect) (?:the )?(?:stockroom|stock room|backroom|back room)$/.test(text);
   if (backroom && !plainRoom && /^(?:check|find|scan|look (?:in|for)|do we have|is there|are there)\b/.test(text)) return reserve(text);
 
+  const stockCheck = /^(?:get|fetch) (.+?)(?: from (.+?))? and (?:check|see|tell me) (?:if|whether) (?:its|it is|theyre|they are) (?:there|available|in stock)$/.exec(text)
+    ?? /^(?:(?:check|see) (?:if|whether)|is|are) (.+?)(?: is| are)? (?:there|available|in stock|on the shelf)$/.exec(text)
+    ?? /^(?:check for|do we have|(?:is|are) there) (.+)$/.exec(text);
+  if (stockCheck) {
+    const item = scanItem(stockCheck[1], stockCheck[2]);
+    if (item) return item;
+  }
   const find = /^(?:(?:find|locate|search for|look for)|where (?:is|are)|where can i find)(?:\s+(.+))?$/.exec(text);
   if (find) {
-    const id = itemId(find[1] ?? "");
-    const item = STORE_COMMAND_ITEMS[id];
-    if (item?.zoneId) return reply("scan", `Checking ${zoneLabel(byZoneId.get(item.zoneId))} for ${item.label}.`, { itemId: id, zoneId: item.zoneId });
-    if (item) return reply("unsupported", `${item.label} has no mapped full-store shelf. It is available as a sample item for a simulated handoff.`);
-    return reply("unsupported", "I couldn't find that item in the simulated catalog. Try whole grain oats, rechargeable AA batteries, or a scan by aisle or department.");
+    return scanItem(find[1] ?? "") ?? reply("unsupported", "I couldn’t find that item in the simulated catalog. Try milk, whole grain oats, or a scan by aisle or department.");
   }
 
   const scan = /^(?:scan|check|inspect)(?:\s+(.+))?$/.exec(text);
   if (scan) {
     const place = (scan[1] ?? "").replace(/^(?:the\s+)?(?:shelves|shelf|labels)\s+(?:in|at|on|by|of)\s+/, "");
-    return forZone("scan", place);
+    return scanItem(place) ?? forZone("scan", place);
   }
 
   if (pending?.action === "handoff") return delivery(text, pending);
+  if (pending?.action === "scan" && STORE_COMMAND_ITEMS[pending.itemId]) {
+    return scanItem(STORE_COMMAND_ITEMS[pending.itemId].label, text);
+  }
   if (pending?.action === "navigate" || pending?.action === "scan") return forZone(pending.action, text);
-  return reply("unsupported", "I couldn’t tell which store task you wanted. Try “Help” to see the supported commands.");
+  return reply("unsupported", "Tell me which product you want checked or where you want the cart to go.");
 }

@@ -50,7 +50,7 @@ test("model intent validates every configured zone and item against mission meta
     action: "mission", mission: "stock", zoneId: null, itemId: null, channel: null, text: null, message: "Actually checked physical reserve inventory.",
   }), {
     action: "mission", mission: "stock", itemId: "rolled-oats", pending: null,
-    message: "Ready to check simulated reserve stock for Whole grain oats.",
+    message: "I’ll check the shelf and reserve bin for whole grain oats.",
   });
 });
 

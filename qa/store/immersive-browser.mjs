@@ -12,6 +12,9 @@ const groqTestKey = "gsk_immersion-test-key-0000";
 const promptProposal = "A short guided relocation to the detergent fixture suits this rehearsal";
 const promptInvalid = "I wonder whether the western battery display would make a scenic waypoint";
 const promptAbort = "Please opine about the current situation";
+const promptMilk = "Could you get the milk from the aisle and check if it's there?";
+const promptMilkFollowup = "Thanks, how many did you see?";
+const readOnlyPrompt = "Don't go to Household Chemicals";
 const results = [];
 let releaseDelayedRequest;
 const browser = await chromium.launch({
@@ -47,7 +50,7 @@ function installBrowserDoubles() {
     stop() {
       activity.stops++;
       queueMicrotask(() => {
-        const line = Object.assign([{ transcript: "Scan aisle eight", confidence: .98 }], { isFinal: true });
+        const line = Object.assign([{ transcript: activity.nextUtterance ?? "Scan aisle eight", confidence: .98 }], { isFinal: true });
         this.onresult?.({ resultIndex: 0, results: [line] });
         this.onend?.();
       });
@@ -177,6 +180,7 @@ try {
     requests.push({
       kind: body?.kind,
       text: body?.text,
+      history: body?.history,
       authorized: request.headers().authorization === `Bearer ${testKey}`,
       authorizedGroq: request.headers().authorization === `Bearer ${groqTestKey}`,
       hasCredentialInBody: [testKey, groqTestKey].some(key => request.postData()?.includes(key)),
@@ -187,6 +191,8 @@ try {
     }
     const payload = { action: "navigate", mission: null, zoneId: "chemicals", itemId: null, channel: null, text: null, message: "Proposed navigation." };
     if (body?.text === promptInvalid) payload.zoneId = "../../unsupported-zone";
+    if (body?.text === promptMilk) Object.assign(payload, { action: "scan", zoneId: "milk", itemId: "milk" });
+    if (body?.text === promptMilkFollowup) Object.assign(payload, { action: "help", zoneId: null, message: "I confirmed two cartons in the milk cooler." });
     if (body?.text === promptAbort) {
       pendingResponse = deferred();
       releaseDelayedRequest = pendingResponse.resolve;
@@ -222,16 +228,23 @@ try {
   await page.evaluate(() => window.__immersiveActivity.activeDictation.onspeechstart?.());
   await orb(page, "hearing");
   await page.getByRole("button", { name: "Stop dictation", exact: true }).click();
-  await page.waitForFunction(() => document.querySelector("#ops-command-input").value === "Scan aisle eight");
-  assert.equal(await chat.locator('[data-sender="voice"]').count(), 0);
+  await chat.locator('[data-sender="voice"]').waitFor();
+  assert.equal(await input.inputValue(), "");
+  await reply(page, /scan.*aisle 8/i);
+  await orb(page, "speaking");
+  assert((await page.evaluate(() => window.__immersiveActivity.spoken)).some(text => /aisle 8/i.test(text)));
+  await spokenToggle(page).click();
+  await send("Cancel");
+  await reply(page, /mission cancelled/i);
+  const previousAborts = await page.evaluate(() => window.__immersiveActivity.aborts);
 
-  await input.fill("");
   await page.getByRole("button", { name: "Start dictation", exact: true }).click();
   await orb(page, "listening");
   await page.getByRole("button", { name: "Mute microphone", exact: true }).click();
   await orb(page, "muted");
-  assert.equal(await input.inputValue(), "", "late transcript cannot populate a muted microphone draft");
-  assert.equal(await page.evaluate(() => window.__immersiveActivity.aborts), 1);
+  assert.equal(await input.inputValue(), "");
+  assert.equal(await chat.locator('[data-sender="voice"]').count(), 1, "a late transcript cannot send a muted command");
+  assert.equal(await page.evaluate(() => window.__immersiveActivity.aborts), previousAborts + 1);
   await page.getByRole("button", { name: "Unmute microphone", exact: true }).click();
   await orb(page, "idle");
   assert.equal(await page.evaluate(() => window.__immersiveActivity.starts), 2, "unmute does not resume capture");
@@ -243,11 +256,14 @@ try {
   await page.locator('#tabs a[href="#store"]').click();
   await page.waitForURL(/#store$/);
   await orb(page, "idle");
-  assert.equal(await page.evaluate(() => window.__immersiveActivity.aborts), 2, "leaving the store stops capture");
+  assert.equal(await page.evaluate(() => window.__immersiveActivity.aborts), previousAborts + 2, "leaving the store stops capture");
   assert.equal(await input.inputValue(), "");
-  results.push("orb follows listening and hearing, dictation stays a draft, and mute and hash changes abort capture");
+  results.push("a final voice transcript dispatches automatically and mute or hash navigation cancels capture");
 
-  assert.deepEqual(await page.evaluate(() => window.__immersiveActivity.spoken), []);
+  const spokenBeforeToggle = await page.evaluate(() => window.__immersiveActivity.spoken.length);
+  await send("How do you verify a restock?");
+  await reply(page, /60 percent/i);
+  assert.equal(await page.evaluate(() => window.__immersiveActivity.spoken.length), spokenBeforeToggle);
   await spokenToggle(page).click();
   await send("How do you verify a restock?");
   await reply(page, /60 percent/i);
@@ -257,7 +273,7 @@ try {
   await page.evaluate(() => window.__immersiveActivity.finishSpeaking());
   await orb(page, "idle");
   await spokenToggle(page).click();
-  results.push("spoken replies are opt-in and drive the speaking orb state");
+  results.push("the spoken replies toggle controls typed responses and the speaking orb");
 
   const settings = page.getByRole("button", { name: "Provider settings", exact: true });
   const dialog = page.locator(".ops-settings");
@@ -284,16 +300,15 @@ try {
   assert(await page.evaluate(url => window.__immersiveActivity.releasedAudio.includes(url), remoteVoice));
   results.push("configured replies play mocked provider audio and release its object URL on mute");
   await send(promptInvalid);
-  await reply(page, /doesn.t match a supported simulated task/i);
-  const run = page.getByRole("button", { name: "Run proposed task", exact: true });
-  assert.equal(await run.count(), 0, "invalid model proposal cannot yield a dispatch button");
+  await reply(page, /couldn.t match that to a supported store task/i);
+  assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "cancelled");
+  await send(readOnlyPrompt);
+  await reply(page, /keep the cart where it is/i);
+  assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "cancelled");
 
   await send(promptProposal);
-  await run.waitFor();
-  assert.equal(await page.locator('[data-field="clock"]').textContent(), "00:00", "proposal remains unstarted before confirmation");
+  await reply(page, /heading to household chemicals/i);
   assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "pending");
-  await run.click();
-  await reply(page, /navigate.*household chemicals|household chemicals.*navigate/i);
   await send("Cancel");
   await reply(page, /mission cancelled/i);
   assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "cancelled");
@@ -311,7 +326,7 @@ try {
   await page.locator('#tabs a[href="#store"]').click();
   await page.waitForURL(/#store$/);
   await orb(page, "idle");
-  assert.equal(await run.count(), 0, "aborted reply cannot become a late confirmation");
+  assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "cancelled", "an aborted reply cannot start a late task");
   assert.match(await page.locator("[data-connection]").textContent(), /Local assistant/,
     "leaving Store Operations clears the provider credential");
   assert(requests.length >= 3);
@@ -321,7 +336,7 @@ try {
     const values = [localStorage, sessionStorage].flatMap(storage => Object.values(storage));
     return [...values, document.cookie, document.body.innerText].some(value => value.includes(keyValue));
   }, testKey), false, "key stays out of persisted storage and visible text");
-  results.push("Grok credentials stay memory-only, invalid intents are rejected, desktop navigation aborts stale responses, and valid intents await confirmation");
+  results.push("Grok dispatches valid tasks automatically and rejects invalid, negated, and stale responses without exposing credentials");
 
   await connect();
   await settings.click();
@@ -330,7 +345,7 @@ try {
   await dialog.waitFor({ state: "hidden" });
   const requestCount = requests.length;
   await send(promptProposal);
-  await reply(page, /couldn.t tell|supported commands/i);
+  await reply(page, /which product you want checked/i);
   assert.equal(requests.length, requestCount, "disconnect clears the remote credential and uses local handling");
 
   await page.getByRole("button", { name: "Mission controls", exact: true }).click();
@@ -348,20 +363,30 @@ try {
   await spokenToggle(page).click();
   await orb(page, "speaking");
   await page.evaluate(() => window.__immersiveActivity.finishSpeaking());
-  await send(promptProposal);
-  await run.waitFor();
-  assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "complete", "Groq proposal remains unstarted");
+  await page.evaluate(text => { window.__immersiveActivity.nextUtterance = text; }, promptMilk);
+  await page.getByRole("button", { name: "Start dictation", exact: true }).click();
+  await orb(page, "listening");
+  await page.getByRole("button", { name: "Stop dictation", exact: true }).click();
+  await reply(page, /heading to the milk cooler/i);
   await orb(page, "speaking");
+  assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "pending");
+  await page.evaluate(() => window.__immersiveActivity.finishSpeaking());
+  await reply(page, /found 2 cartons of milk in the cooler/i);
+  assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "complete");
+  assert.match(await page.locator("[data-field=inventory]").textContent(), /Shelf 2 of 2 expected/);
+  assert((await page.evaluate(() => window.__immersiveActivity.spoken)).some(text => /found 2 cartons of milk/i.test(text)));
+  await send(promptMilkFollowup);
+  await reply(page, /confirmed two cartons/i);
   const groqRequests = requests.slice(groqFirstRequest);
-  assert.equal(groqRequests.length, 1, "Groq spoken replies should require no separate audio request");
+  assert.equal(groqRequests.length, 2, "Groq spoken replies should require no separate audio request");
   assert(groqRequests.every(request => request.kind === "chat" && request.authorizedGroq && !request.hasCredentialInBody));
-  await run.click();
-  await reply(page, /navigate.*household chemicals|household chemicals.*navigate/i);
+  assert(groqRequests[1].history.some(entry => entry.role === "assistant" && /found 2 cartons of milk/.test(entry.text)));
   await send(groqTestKey);
   await dialog.waitFor();
   assert(!await controls(page).chat.textContent().then(content => content.includes(groqTestKey)));
-  assert.equal(requests.length, groqFirstRequest + 1, "a key pasted into chat should never be sent");
-  results.push("Groq credentials select the matching chat provider, keep command confirmation, and use browser speech");
+  assert.equal(requests.length, groqFirstRequest + 2, "a key pasted into chat should never be sent");
+  results.push("spoken Groq request dispatches the cart to the milk cooler, reports a verified count aloud, and answers a follow-up");
+
   assert.deepEqual(errors, []);
   await page.close();
 

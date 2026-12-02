@@ -40,7 +40,7 @@ function result(transcript, isFinal = true) {
   return Object.assign([{ transcript }], { isFinal });
 }
 
-test("browser dictation waits for start and delivers only a final draft", () => {
+test("browser dictation waits for start and delivers only a final transcript", () => {
   const { input, instances, states, drafts } = fixture();
   assert.equal(input.supported, true);
   assert.equal(input.status, "idle");
@@ -60,7 +60,7 @@ test("browser dictation waits for start and delivers only a final draft", () => 
   recognition.onend();
   assert.deepEqual(drafts, ["Where are the batteries?"]);
   assert.deepEqual(states.map(({ state }) => state), ["starting", "listening", "idle"]);
-  assert.match(states.at(-1).message, /review it before sending/i);
+  assert.match(states.at(-1).message, /transcript captured/i);
 });
 
 test("webkit fallback can stop while waiting for the final transcript", () => {

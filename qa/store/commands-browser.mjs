@@ -70,7 +70,7 @@ try {
   results.push("typed clarification, pause/resume, visible route and acknowledged delivery");
 
   await type("Change the payroll");
-  await answer(/couldn.t tell|supported commands/i);
+  await answer(/which product you want checked/i);
   assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "complete");
   await type("How do you verify a restock?");
   await answer(/60 percent/i);
@@ -79,16 +79,13 @@ try {
 
   await page.getByRole("button", { name: "Start dictation" }).click();
   await page.getByRole("button", { name: "Stop dictation" }).click();
-  await page.waitForFunction(() => document.querySelector("#ops-command-input").value === "Scan aisle eight");
-  assert.equal(await chat.locator('[data-sender="voice"]').count(), 0);
-  assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "complete");
-  await input.fill("Scan aisle 8");
-  await send.click();
-  assert.equal(await chat.locator('[data-sender="voice"]').count(), 1);
+  await chat.locator('[data-sender="voice"]').waitFor();
+  assert.match(await chat.locator('[data-sender="voice"]').textContent(), /Scan aisle eight/);
+  assert.equal(await input.inputValue(), "");
   await answer(/aisle 8/i);
   await page.waitForFunction(() => document.querySelector(".store-ops")?.dataset.done === "true");
   await answer(/aisle 8/i);
-  results.push("dictation stub supplies an editable draft and dispatches only on explicit Send");
+  results.push("the final dictated command automatically starts the requested aisle scan");
 
   await type("Run the pitch restock demo");
   await page.waitForURL(/#autonomy$/);

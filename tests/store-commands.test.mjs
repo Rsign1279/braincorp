@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { AISLES, DEPARTMENTS } from "../web/store/layout.js";
 import { STORE_COMMAND_ITEMS as missionItems } from "../web/store/mission.js";
-import { interpretStoreCommand, storeCommandHelp, STORE_COMMAND_ITEMS } from "../web/store/commands.js";
+import { interpretStoreCommand, isReadOnlyStoreRequest, storeCommandHelp, STORE_COMMAND_ITEMS } from "../web/store/commands.js";
 
 const command = (text, pending) => interpretStoreCommand(text, pending);
 const intent = (text, pending) => {
@@ -106,5 +106,29 @@ test("leaves vague, compound, and negated requests inactive", () => {
     const result = command(input);
     assert(["clarify", "unsupported"].includes(result.action), input);
     assert.equal(result.zoneId, undefined, input);
+  }
+});
+
+test("handles natural milk requests and respects explicitly named aisles", () => {
+  for (const text of [
+    "Can you get the milk from the aisle and check if it’s there?",
+    "Check if the milk is in stock",
+    "Is the milk available?",
+    "Check Milk",
+  ]) {
+    assert.deepEqual(intent(text), { action: "scan", zoneId: "milk", itemId: "milk" }, text);
+  }
+  assert.deepEqual(intent("Get the milk from aisle 8 and check if it’s there"), { action: "scan", zoneId: "aisle-08", itemId: "milk" });
+  const unclear = command("Get the milk from the west wing and check if it’s there");
+  assert.equal(unclear.action, "clarify");
+  assert.deepEqual(intent("Aisle eight", unclear.pending), { action: "scan", zoneId: "aisle-08", itemId: "milk" });
+});
+
+test("explicit negations and examples never authorize a model-dispatched task", () => {
+  for (const text of ["Please don't scan aisle 8", "What would happen if you checked the milk?", "Repeat ‘go to Electronics’"]) {
+    assert.equal(isReadOnlyStoreRequest(text), true, text);
+  }
+  for (const text of ["Would you check for milk?", "Tell Jordan don't block Aisle 8", "Tell me how many milk cartons are there"]) {
+    assert.equal(isReadOnlyStoreRequest(text), false, text);
   }
 });

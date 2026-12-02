@@ -1,0 +1,31 @@
+name: StockTrace three-hour soak
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 195
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node qa/autonomy/soak.mjs --realtime --out=soak-results.json
+      - run: |
+          echo '### StockTrace wall-clock results' >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          cat soak-results.json >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+        if: always() && hashFiles('soak-results.json') != ''
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stocktrace-soak-results
+          path: soak-results.json

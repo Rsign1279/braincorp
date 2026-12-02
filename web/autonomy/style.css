@@ -165,3 +165,16 @@ body.fx[data-current-view="autonomy"] .console #main {
 
 .auto button.auton-frame-save { background: transparent; color: var(--auton-mint); border: 0; padding: 2px 0; cursor: pointer; font-size: 12px; }
 .auto button.auton-frame-save:disabled { color: var(--auton-muted); opacity: .6; cursor: default; }
+
+.auton-intro-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.auton-intro-tools a { color: var(--auton-mint); font-size: 13px; }
+.auton-confirm {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 9px 13px; margin: 0 13px 13px;
+  padding: 11px; background: #1b3328; border: 1px solid #63917a; border-radius: 6px;
+}
+.auton-confirm div { flex: 1 1 220px; }
+.auton-confirm p { margin: 3px 0 0; color: #c0d6c8; font-size: 12px; }
+.auton-confirm label { display: grid; gap: 3px; color: #d6e7db; font-size: 12px; }
+.auton-confirm select { padding: 7px; color: #e9f3ec; background: #13241d; border: 1px solid #648573; border-radius: 4px; }
+.auton-confirm [data-field="deadline"], .auton-confirm [role="alert"] { color: #f0cf9d; font: 500 11px ui-monospace, monospace; }
+.auton-confirm [role="alert"]:empty { display: none; }

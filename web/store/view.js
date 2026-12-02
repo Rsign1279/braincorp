@@ -1,6 +1,10 @@
 import { AISLES, DEPARTMENTS, FIXTURES, FLOOR } from "./layout.js";
 import { createStoreMission, STORE_MISSIONS } from "./mission.js";
 import { createStoreScene } from "./scene.js";
+import { createCommandDesk } from "./command-desk.js";
+import { interpretStoreCommand, storeCommandHelp } from "./commands.js";
+import { matchPitchQuestion } from "./pitch-guide.js";
+import { controlPitchRun, getPitchRun, requestPitchRun } from "./pitch-run.js";
 
 const cameras = { overview: "Overview", follow: "Follow", onboard: "Onboard", map: "Map" };
 const hardwareStages = {
@@ -112,9 +116,9 @@ function download(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }
 
-function saveReport(state) {
+function saveReport(state, wasCancelled = false) {
   const { scenario, result, elapsed, visited, counters, checks, dialogue, payload, log, evidence, pathEvidence, mapRevision, inventory } = state;
-  const data = { mode: "simulation", scenario, result, simulatedMs: Math.round(elapsed), visited, counters, checks, evidence, pathEvidence, mapRevision, inventory, dialogue, payload, log };
+  const data = { mode: "simulation", scenario, result: wasCancelled ? "cancelled" : result, simulatedMs: Math.round(elapsed), visited, counters, checks, evidence, pathEvidence, mapRevision, inventory, dialogue, payload, log };
   download(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), `stocktrace-store-${scenario}.json`);
 }
 
@@ -142,7 +146,7 @@ export function buildStore() {
             <canvas class="ops-world" tabindex="0" aria-label="Three-dimensional store. Drag to orbit, scroll to zoom, or use arrow keys to pan in Overview and Map."></canvas>
             <div class="ops-heads-up">
               <div class="ops-unit"><b>ST-01</b><span data-field="phase">Awaiting dispatch</span></div>
-              <div class="ops-focus"><span>Current zone</span><b data-field="focus">Dispatch</b></div>
+              <div class="ops-focus"><span>Destination</span><b data-field="focus">Dispatch</b></div>
             </div>
             <div class="ops-target" aria-hidden="true"></div>
             <div class="ops-viewport-foot">
@@ -170,7 +174,8 @@ export function buildStore() {
         </section>
       </div>
 
-      <aside class="ops-right" aria-label="Mission telemetry">
+      <aside class="ops-right" aria-label="Commands and mission telemetry">
+        <section class="ops-card ops-command" aria-label="StockTrace command console"></section>
         <section class="ops-card ops-map">
           <div class="ops-panel-title"><div><h3>Floor plan</h3><p>Supplied schematic with a simulated stockroom</p></div><span class="ops-chip" data-field="map-version">14 aisles · Rev 1</span></div>
           <canvas width="395" height="242" aria-label="Route map with department footprints, all grocery aisles, cart position, and planned route"></canvas>
@@ -237,6 +242,13 @@ export function buildStore() {
   const dialogue = find(".ops-dialogue");
   const camButtons = [...root.querySelectorAll("[data-camera]")];
   let mission = createStoreMission({ scenario: opt("mission").value });
+  let missionOptions = { scenario: opt("mission").value };
+  let pending = null;
+  let started = false;
+  let cancelled = false;
+  let fromChat = false;
+  let lastPitchNotice = 0;
+  let pitchIsLast = false;
   let scene;
   let animation = null;
   let running = false;
@@ -273,22 +285,23 @@ export function buildStore() {
 
   function refresh() {
     const { state } = mission;
-    put("phase", state.phase);
+    put("phase", cancelled ? "Mission cancelled" : state.phase);
     put("focus", state.focus?.label ?? "Dispatch");
     put("map-version", `14 aisles · Rev ${state.mapRevision}`);
     put("clock", time(state.elapsed));
-    put("summary", STORE_MISSIONS[state.scenario].summary);
-    put("play", running ? "Pause" : state.done ? "Run again" : state.elapsed > 0 ? "Resume" : "Start mission");
+    put("summary", state.summary ?? STORE_MISSIONS[state.scenario]?.summary ?? "Requested store task");
+    put("play", running ? "Pause" : state.done || cancelled ? "Run again" : started ? "Resume" : "Start mission");
+    desk.setStatus(running ? state.phase : cancelled ? "Cancelled" : state.done ? state.result === "complete" ? "Task complete" : "Review required" : started ? "Paused" : "Ready for a task");
     action("play").dataset.running = String(running);
     root.dataset.phase = state.phaseKind;
-    root.dataset.done = String(state.done);
-    root.dataset.result = typeof state.result === "string" ? state.result : state.result?.status ?? "";
+    root.dataset.done = String(state.done || cancelled);
+    root.dataset.result = cancelled ? "cancelled" : state.result;
     if (state.phase !== lastPhase) {
       put("announce", state.phase);
       lastPhase = state.phase;
     }
     const finished = typeof state.result === "string" ? state.result : state.result?.summary ?? state.result?.status;
-    put("outcome", state.done ? (finished === "complete" ? "Mission complete" : finished === "needs-review" ? "Review required" : finished) : state.elapsed ? state.phase : "Run a mission to see its evidence here.");
+    put("outcome", cancelled ? "Mission cancelled. The cart is holding position." : state.done ? (state.resultSummary || (finished === "complete" ? "Mission complete" : finished === "needs-review" ? "Review required" : finished)) : started ? state.phase : "Run a mission to see its evidence here.");
     put("drive-status", statusText(state.checks?.navigation, state.phaseKind === "hold" ? "Holding position" : state.elapsed ? "Simulating" : "Standing by"));
     const activeStage = ({ briefing: "plan", travel: "control", shelf: "sense", path: "sense", hold: "predict", stock: "sense", dock: "control" })[state.phaseKind];
     for (const el of root.querySelectorAll("[data-drive-stage]")) el.dataset.active = String(el.dataset.driveStage === activeStage);
@@ -303,6 +316,10 @@ export function buildStore() {
       if (Number.isFinite(inventory.shelf)) counts.push(`Shelf ${inventory.shelf} of ${inventory.expectedShelf} expected`);
       if (Number.isFinite(inventory.reserve)) counts.push(`Reserve ${inventory.reserve}`);
       put("inventory", counts.join(" · ") || "Awaiting a count");
+    } else if (state.cargo) {
+      find(".ops-inventory").hidden = false;
+      put("item", state.cargo.label);
+      put("inventory", { staged: "Awaiting pickup at the service dock", carrying: "On the simulated cart", delivered: "Simulated delivery acknowledged" }[state.cargo.status]);
     }
     put("npu", hardwareStages[state.hardware.npu] ?? statusText(state.hardware.npu));
     put("grounding", hardwareStages[state.hardware.grounding] ?? statusText(state.hardware.grounding));
@@ -328,7 +345,7 @@ export function buildStore() {
       for (const item of [...state.dialogue].reverse()) {
         if (spoken.has(item.id) || item.channel !== "voice") continue;
         spoken.add(item.id);
-        if (opt("voice").checked && "speechSynthesis" in window) speechSynthesis.speak(new SpeechSynthesisUtterance(item.text));
+        speakReply(item.text);
       }
     }
     const nextMap = [state.position, state.route, state.trail.length, state.obstacle, state.focus];
@@ -346,14 +363,142 @@ export function buildStore() {
     put("camera-hint", { overview: "Drag to orbit · Scroll to zoom", follow: "Tracking ST-01", onboard: "Simulated forward view", map: "Plan view · Drag to pan" }[mode]);
   }
 
-  function reset() {
+  function speakReply(text) {
+    if (opt("voice").checked && !desk.listening && "speechSynthesis" in window) {
+      speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+    }
+  }
+
+  function safePose() {
+    const { from, to, heading } = mission.state;
+    const phase = mission.fraction;
+    return {
+      initialPosition: [from[0] + (to[0] - from[0]) * phase, from[1] + (to[1] - from[1]) * phase],
+      initialHeading: heading,
+    };
+  }
+
+  function prepare(options, autostart = false, requested = false) {
+    const nextMission = createStoreMission(options);
     window.speechSynthesis?.cancel();
     spoken.clear();
-    mission = createStoreMission({ scenario: opt("mission").value });
-    running = false;
+    mission = nextMission;
+    missionOptions = options;
+    running = started = autostart;
+    cancelled = false;
+    fromChat = requested;
+    pitchIsLast = false;
     lastTick = 0;
     lastEvent = lastDialogue = null;
+    if (options.scenario) opt("mission").value = options.scenario;
     refresh();
+  }
+
+  function reset() {
+    prepare({ scenario: opt("mission").value });
+  }
+
+  function currentStatus() {
+    const { state } = mission;
+    if (cancelled) return "I’m holding position after the cancellation. Give me another task when you’re ready.";
+    if (!started) return "I’m ready. Give me a task or ask about StockTrace.";
+    if (state.done) return state.resultSummary ?? state.log[0]?.text ?? "The mission is finished.";
+    return running ? `${state.phase}. You can say “pause” or “cancel.”` : `I’m paused during “${state.phase}.” Say “resume” to continue.`;
+  }
+
+  function pitchStatus(report) {
+    const refused = report.rejections.length ? ` Rejections recorded: ${report.rejections.map(text => text.toLowerCase()).join(" and ")}.` : "";
+    const ending = report.done
+      ? report.status === "VERIFIED" ? "The pitch run verified the restock at B3 after the associate confirmed the count." : `The pitch run ended at ${report.status}.`
+      : `The pitch run is at ${report.status}. ${report.phase}.`;
+    return ending + refused;
+  }
+
+  function command(text) {
+    const report = getPitchRun();
+    if (/\b(?:what (?:just )?happened|last (?:run|result)|pitch (?:result|status)|why did (?:the )?(?:last )?(?:run|demo) (?:hold|pass|fail))\b/i.test(text)) {
+      return report && (pitchIsLast || /\bpitch\b/i.test(text)) ? pitchStatus(report) : currentStatus();
+    }
+    const result = interpretStoreCommand(text, pending);
+    const pitch = matchPitchQuestion(text);
+    if (pitch && (result.action === "unsupported" || (result.action === "clarify" && /^(?:what|why|when|where|how|can|is|does|would|did)\b/i.test(text)))) {
+      return pitch.answer + (report && ["stale", "wrong-tote", "verification", "fresh-shelf", "partial"].includes(pitch.id) ? " " + pitchStatus(report) : "");
+    }
+    if (!["scan", "navigate", "handoff", "mission"].includes(result.action)) pending = result.pending;
+    switch (result.action) {
+      case "help":
+        return "I can run mapped store tasks and answer questions about the pitch. Try: " + storeCommandHelp.join(" · ");
+      case "status":
+        return pitchIsLast && report ? pitchStatus(report) : currentStatus();
+      case "pause":
+        if (pitchIsLast && report && !report.done && controlPitchRun("pause")) return "Pitch proof paused. Say “resume” to reopen it.";
+        if (!running) return "There’s no moving mission to pause.";
+        running = false;
+        window.speechSynthesis?.cancel();
+        refresh();
+        return "Paused. Say “resume” to continue.";
+      case "resume":
+        if (pitchIsLast && report && !report.done && controlPitchRun("resume")) {
+          location.hash = "autonomy";
+          window.scrollTo({ top: 0, behavior: "instant" });
+          return "Resuming the pitch proof.";
+        }
+        if (running || !started || mission.state.done || cancelled) return currentStatus();
+        running = true;
+        lastTick = 0;
+        refresh();
+        return "Resuming. " + mission.state.phase + ".";
+      case "cancel":
+        if (pitchIsLast && report && !report.done && controlPitchRun("cancel")) return "Pitch proof cancelled. Give me another task when you’re ready.";
+        if (!started || mission.state.done || cancelled) return "Request cleared. I’m ready for a new task.";
+        running = false;
+        cancelled = true;
+        mission.state.route = [];
+        window.speechSynthesis?.cancel();
+        refresh();
+        return "Mission cancelled. I’m holding position.";
+      case "scan":
+      case "navigate":
+      case "handoff":
+      case "mission":
+        if (pitchIsLast && report && !report.done) return "The pitch proof is paused. Say “resume” to reopen it or “cancel” to start another task.";
+        if (started && !mission.state.done && !cancelled) return `I’m already on a task. ${currentStatus()} Cancel it before starting another.`;
+        pending = null;
+        if (result.mission === "restock") {
+          pitchIsLast = true;
+          requestPitchRun();
+          location.hash = "autonomy";
+          window.scrollTo({ top: 0, behavior: "instant" });
+          return "Opening the pitch proof. Watch T02 and A2 get refused, then confirm the fresh shelf count at B3.";
+        }
+        try {
+          const options = result.action === "mission"
+            ? { scenario: result.mission }
+            : { task: { type: result.action, zoneId: result.zoneId, itemId: result.itemId }, ...safePose() };
+          prepare(options, true, true);
+          setCamera("follow");
+          return result.message;
+        } catch (error) {
+          return "I couldn’t dispatch that request. " + error.message;
+        }
+      default:
+        return result.message;
+    }
+  }
+
+  const desk = createCommandDesk(find(".ops-command"), {
+    onCommand: command,
+    onListen: () => window.speechSynthesis?.cancel(),
+    speak: speakReply,
+  });
+
+  function updatePitchNotice() {
+    const report = getPitchRun();
+    if (!report || !report.done) return;
+    const message = pitchStatus(report);
+    if (report.id === lastPitchNotice) return;
+    lastPitchNotice = report.id;
+    desk.message(message);
   }
 
   function tick(now) {
@@ -370,6 +515,7 @@ export function buildStore() {
       if (mission.state.done) {
         running = false;
         refresh();
+        if (fromChat) desk.message(currentStatus(), "assistant", true);
       }
     }
     if (!document.hidden && now - lastRender >= 33) {
@@ -392,13 +538,21 @@ export function buildStore() {
   }
 
   action("play").addEventListener("click", () => {
-    if (mission.state.done) reset();
+    if (mission.state.done || cancelled) {
+      const options = missionOptions.task ? { task: missionOptions.task, ...safePose() } : missionOptions;
+      prepare(options, true, fromChat);
+      return;
+    }
     running = !running;
+    if (running) {
+      started = true;
+      lastTick = 0;
+    }
     if (!running) window.speechSynthesis?.cancel();
     refresh();
   });
   action("reset").addEventListener("click", reset);
-  action("report").addEventListener("click", () => saveReport(mission.state));
+  action("report").addEventListener("click", () => saveReport(mission.state, cancelled));
   action("frame").addEventListener("click", () => {
     const { frame, scenario } = mission.state;
     if (!frame) return;
@@ -424,11 +578,15 @@ export function buildStore() {
     if (button.dataset.camera === "overview") scene?.focus("");
   }));
 
-  root.resumeRendering = () => { if (animation === null) animation = requestAnimationFrame(tick); };
+  root.resumeRendering = () => {
+    updatePitchNotice();
+    if (animation === null) animation = requestAnimationFrame(tick);
+  };
   root.pauseRendering = () => {
     if (animation !== null) cancelAnimationFrame(animation);
     animation = null;
     lastTick = 0;
+    desk.pause();
     window.speechSynthesis?.cancel();
   };
   list(events, [], e => e.text, "Ready for dispatch.");

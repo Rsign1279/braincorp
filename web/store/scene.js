@@ -168,7 +168,14 @@ async function cartVisual(parent, shadeMaterial) {
   piece(scannerHead, sphere, lens, [.07, .066, .026], [0, -.001, .066]);
   const lamp = material(0x74e0b4, { emissive: 0x41d4a1, emissiveIntensity: .58, roughness: .36 });
   piece(anchor, cylinder, lamp, [.078, .050, .078], [-.057, .384, .26]);
-  return { group, pivots, lens, lamp, scannerHead, modelSource };
+  const sample = new T.Group();
+  sample.visible = false;
+  sample.position.set(.02, .255, .12);
+  anchor.add(sample);
+  piece(sample, box, material(0xbda674), [.14, .13, .115], [0, .065, 0]);
+  piece(sample, box, material(0xddd6b0), [.04, .132, .116], [0, .065, 0]);
+  piece(sample, box, material(0xf4ecda), [.078, .04, .002], [.002, .078, .059]);
+  return { group, pivots, lens, lamp, scannerHead, sample, modelSource };
 }
 
 function actor(scene, shadeMaterial, role) {
@@ -359,6 +366,9 @@ export async function createStoreScene(canvas) {
   const furniture = buildFixtures(scene);
   const robot = await cartVisual(scene, shadeMaterial);
   const { group } = robot;
+  const deliveredSample = robot.sample.clone();
+  deliveredSample.visible = false;
+  scene.add(deliveredSample);
   const ring = addMarker(group, mint, .65, .585, .93);
   const pulse = addMarker(group, mint, .88, .852, .85);
   const pin = addMarkLabel(group);
@@ -516,6 +526,10 @@ export async function createStoreScene(canvas) {
       furniture.setScenario(lastScenario);
     }
     robot.scannerHead.rotation.x = T.MathUtils.clamp(((state.hardware?.servoUs ?? 1500) - 1500) / 300, -1, 1) * .52;
+    robot.sample.visible = state.cargo?.status === "carrying";
+    const recipient = state.actors?.coworker;
+    deliveredSample.visible = state.cargo?.status === "delivered" && Boolean(recipient);
+    if (deliveredSample.visible) deliveredSample.position.set(recipient.position[0] - .22, .02, recipient.position[1] + .22);
     const phase = state.phaseKind;
     const glow = phase === "hold" ? gold : mint;
     robot.lamp.emissive.setHex(glow);

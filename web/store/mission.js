@@ -210,6 +210,69 @@ function sweepItem(target) {
   return { sku, label };
 }
 
+const commandTargets = new Map([
+  ...publicTargets,
+  reserve,
+  dock,
+  atWaypoint("entrance-west", "West entrance", WAYPOINTS.entranceWest),
+  atWaypoint("entrance-east", "East entrance", WAYPOINTS.entranceEast),
+  atWaypoint("cross-aisle", "Cross-aisle", WAYPOINTS.crossAisle),
+].map(target => [target.id, target]));
+
+function commandZoneLabel(target) {
+  const name = targetName(target);
+  if (target.number && !name.startsWith("Aisle ")) return `Aisle ${target.number} · ${name}`;
+  if (target.id === "mens-north" || target.id === "restrooms-north") return `${name} (north)`;
+  if (target.id === "mens-south" || target.id === "restrooms-south") return `${name} (south)`;
+  return name;
+}
+
+export const STORE_COMMAND_ZONES = [...commandTargets.values()].map(target => ({ id: target.id, label: commandZoneLabel(target) }));
+
+const commandItems = new Map();
+for (const target of publicTargets) {
+  const item = sweepItem(target);
+  if (item && !commandItems.has(item.sku.toLowerCase())) {
+    commandItems.set(item.sku.toLowerCase(), { ...item, zoneId: target.id });
+  }
+}
+commandItems.set("cereal", { sku: "DEMO-CEREAL", label: "Cereal", zoneId: null });
+const itemAliases = { oats: "rolled-oats", batteries: "rechargeable-aa", "demo-cereal": "cereal" };
+
+export const STORE_COMMAND_ITEMS = [...commandItems].map(([id, { label, zoneId }]) => ({ id, label, zoneId }));
+
+const commandVerbs = { scan: "Scan", navigate: "Navigate to", handoff: "Deliver to" };
+
+function resolveCommand(task) {
+  if (!task || !Object.hasOwn(commandVerbs, task.type)) throw new Error("Unknown store command type");
+  const { type, zoneId } = task;
+  const target = commandTargets.get(zoneId);
+  if (!target) throw new Error(`Unknown store zone: ${zoneId}`);
+  const key = typeof task.itemId === "string" ? task.itemId.toLowerCase() : task.itemId;
+  const itemId = (Object.hasOwn(itemAliases, key) ? itemAliases[key] : key) ?? null;
+  const item = itemId === null ? null : commandItems.get(itemId);
+  if (itemId !== null && !item) throw new Error(`Unknown store item: ${task.itemId}`);
+  if (type === "handoff" && !item) throw new Error("Choose a sample item for the simulated delivery");
+  const zoneLabel = commandZoneLabel(target);
+  const detail = item && type !== "navigate" ? ` · ${item.label}` : "";
+  return {
+    target,
+    item,
+    summary: `${commandVerbs[type]} ${zoneLabel}${detail}`,
+    task: { type, zoneId, zoneLabel, itemId, itemLabel: item?.label ?? null },
+  };
+}
+
+function placeAssociate(position, heading) {
+  for (const radius of [1.45, 1.1, .85]) {
+    for (const angle of [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2, Math.PI]) {
+      const point = [position[0] + Math.sin(heading + angle) * radius, position[1] + Math.cos(heading + angle) * radius];
+      if (isStaticFree(point)) return { ...associate, position: point };
+    }
+  }
+  return null;
+}
+
 function patrolHazard(route, goal) {
   for (let index = 7; index < route.length - 5; index++) {
     const obstacle = route[index];
@@ -224,25 +287,38 @@ function patrolHazard(route, goal) {
   return null;
 }
 
-export function createStoreMission({ scenario = "sweep", captureFrame = capture } = {}) {
-  if (!Object.hasOwn(STORE_MISSIONS, scenario)) throw new Error(`Unknown store mission: ${scenario}`);
-  const position = planStoreRoute(dock.approach, dock.approach)?.[0] ?? dock.approach;
+export function createStoreMission({ scenario = "sweep", task, initialPosition, initialHeading = Math.PI, captureFrame = capture } = {}) {
+  const command = task === undefined ? null : resolveCommand(task);
+  if (!command && !Object.hasOwn(STORE_MISSIONS, scenario)) throw new Error(`Unknown store mission: ${scenario}`);
+  if (!Number.isFinite(initialHeading)) throw new Error("Initial cart heading must be finite");
+  const dockPosition = planStoreRoute(dock.approach, dock.approach)?.[0] ?? dock.approach;
+  if (initialPosition !== undefined && !planStoreRoute(initialPosition, initialPosition)) {
+    throw new Error("Initial cart position is outside the accessible route grid");
+  }
+  const position = initialPosition === undefined ? dockPosition : [...initialPosition];
+  const activeScenario = command ? "command" : scenario;
+  const destination = command?.target ?? dock;
+  const taskSummary = command?.summary ?? STORE_MISSIONS[scenario].summary;
   const state = {
-    scenario, phase: "Briefing", phaseKind: "briefing", stage: 0,
-    elapsed: 0, duration: 0, done: false, result: "pending",
-    position, from: position, to: position, heading: Math.PI, travelled: 0, route: [], trail: [position], obstacle: null,
-    focus: { id: dock.id, label: dock.name, position: dock.approach },
+    scenario: activeScenario, summary: taskSummary, task: command?.task ?? null,
+    phase: "Briefing", phaseKind: "briefing", stage: 0,
+    elapsed: 0, duration: 0, done: false, result: "pending", resultSummary: "",
+    position, from: position, to: position, heading: initialHeading, travelled: 0, route: [], trail: [position], obstacle: null,
+    focus: { id: destination.id, label: command?.task.zoneLabel ?? dock.name, position: destination.approach },
     pathEvidence: inspectPath(position, null), mapRevision: 1,
     frame: null, observation: "Waiting for a virtual camera frame.", evidence: [], visited: [],
     actors: {
-      customer: scenario === "assist" ? { id: "customer", name: "Alex", position: customerPose } : null,
-      coworker: scenario === "assist" || scenario === "stock" ? associate : null,
+      customer: activeScenario === "assist" ? { id: "customer", name: "Alex", position: customerPose } : null,
+      coworker: activeScenario === "assist" || activeScenario === "stock" ? associate : null,
     },
     checks: { evidence: "waiting", navigation: "waiting", communication: "waiting" },
     counters: { shelves: 0, path: 0, stock: 0, handoffs: 0, replans: 0 },
-    coverageTotal: scenario === "sweep" ? publicTargets.length : (scenario === "path" ? 0 : 1),
+    coverageTotal: command ? Number(command.task.type === "scan") : scenario === "sweep" ? publicTargets.length : (scenario === "path" ? 0 : 1),
     hardware: { mode: "simulated", npu: "ready", grounding: "idle", servoUs: 1500 },
     inventory: null, payload: null, dialogue: [], log: [],
+    cargo: command?.task.type === "handoff" ? {
+      itemId: command.task.itemId, label: command.item.label, status: "staged", pickedUpAt: null, deliveredAt: null,
+    } : null,
   };
   let remaining = 0;
   let nextAction;
@@ -268,12 +344,13 @@ export function createStoreMission({ scenario = "sweep", captureFrame = capture 
   }
 
   function focus(target) {
-    state.focus = { id: target.id, label: targetName(target), position: target.approach };
+    state.focus = { id: target.id, label: command ? commandZoneLabel(target) : targetName(target), position: target.approach };
   }
 
   function finish(text, result = "complete") {
     state.done = true;
     state.result = result;
+    state.resultSummary = text;
     state.route = [];
     state.duration = remaining = 0;
     state.phase = result === "complete" ? "Mission complete" : "Review needed";
@@ -389,7 +466,7 @@ export function createStoreMission({ scenario = "sweep", captureFrame = capture 
     });
   }
 
-  function notify(item, text, acknowledged) {
+  function notify(item, text, acknowledged, reply = "Got it. I’ll take this task.") {
     wait("Send virtual team alert", "notify", 1050, () => {
       state.payload = {
         id: `alert-${eventId + 1}`, item: item.label, recipient: associate.name,
@@ -404,7 +481,7 @@ export function createStoreMission({ scenario = "sweep", captureFrame = capture 
         state.checks.communication = "passed";
         state.counters.handoffs++;
         state.stage++;
-        say(associate.name, "ST-01", "Got it. I’ll take this task.", "text");
+        say(associate.name, "ST-01", reply, "text");
         acknowledged();
       });
     });
@@ -499,10 +576,62 @@ export function createStoreMission({ scenario = "sweep", captureFrame = capture 
     });
   }
 
+  function runCommand() {
+    const { target, item, task: { type, zoneLabel } } = command;
+    if (type === "navigate") {
+      drive(target, () => {
+        state.visited.push(target.id);
+        finish(`Arrived at ${zoneLabel}. The cart is parked here.`);
+      });
+      return;
+    }
+    if (type === "scan") {
+      const observedItem = target === reserve ? oats : publicTargets.includes(target) ? sweepItem(target) : null;
+      drive(target, () => scan(target, observedItem, 2, evidence => {
+        if (item && item.sku !== observedItem?.sku) {
+          state.checks.evidence = "blocked";
+          finish(`The QR evidence at ${zoneLabel} did not identify ${item.label}.`, "needs-review");
+          return;
+        }
+        if (observedItem) {
+          state.inventory = target === reserve
+            ? { item: observedItem.label, shelf: null, expectedShelf: 2, reserve: evidence.visibleQty }
+            : { item: observedItem.label, shelf: evidence.visibleQty, expectedShelf: 2, reserve: null };
+        }
+        finish(`Scan complete at ${zoneLabel}. ${state.observation}`);
+      }, target === reserve ? "stock" : "shelf"));
+      return;
+    }
+
+    function pickUp() {
+      focus(dock);
+      wait("Load staged sample at the service dock", "dock", 1150, () => {
+        state.cargo.status = "carrying";
+        state.cargo.pickedUpAt = state.elapsed;
+        state.stage++;
+        record(`Simulated pickup: ${item.label} at the service dock.`, "handoff", "good");
+        drive(target, () => {
+          state.actors.coworker = placeAssociate(state.position, state.heading);
+          if (!state.actors.coworker) return finish(`No clear handoff space at ${zoneLabel}. The item is still on the cart.`, "needs-review");
+          notify(item, `I arrived at ${zoneLabel} with a simulated sample of ${item.label}. Please confirm receipt.`, () => {
+            state.cargo.status = "delivered";
+            state.cargo.deliveredAt = state.elapsed;
+            state.visited.push(target.id);
+            finish(`Simulated delivery complete. Jordan acknowledged ${item.label} at ${zoneLabel}.`);
+          }, `I received the simulated sample of ${item.label} at ${zoneLabel}.`);
+        });
+      });
+    }
+
+    if (equal(state.position, dockPosition)) pickUp();
+    else drive(dock, pickUp, "dock");
+  }
+
   const execute = { sweep, stock, path: patrol, assist };
-  wait("Load floor plan and mission", "briefing", 950, () => {
-    record(STORE_MISSIONS[scenario].summary);
-    execute[scenario]();
+  wait(command ? "Prepare store command" : "Load floor plan and mission", "briefing", 950, () => {
+    record(taskSummary);
+    if (command) runCommand();
+    else execute[scenario]();
   });
 
   return {

@@ -1,6 +1,7 @@
 import { AISLES, BAYS, DOCK, HEIGHT, WIDTH } from "./map.js";
 import { createMission, SCENARIOS } from "./mission.js";
 import { createScene } from "./scene.js";
+import { beginPitchRun, registerPitchController, reportPitchRun, takePitchRun } from "../store/pitch-run.js";
 
 const stamp = ms => {
   const secs = Math.floor(ms / 1000);
@@ -86,7 +87,7 @@ export function buildAutonomy() {
         <h2>Autonomous restock</h2>
         <p>Follow a tote from staging to a verified shelf.</p>
       </div>
-      <span class="auton-sim"><i></i> SIMULATED STORE</span>
+      <div class="auton-intro-tools"><a href="#store">Store commands</a><span class="auton-sim"><i></i> SIMULATED STORE</span></div>
     </div>
     <div class="auton-grid">
       <div class="auton-main">
@@ -97,6 +98,16 @@ export function buildAutonomy() {
               ${Object.entries(cameraModes).map(([id, title]) => `<button type="button" data-camera="${id}" aria-pressed="${id === "store"}">${title}</button>`).join("")}
             </div>
           </div>
+          <form class="auton-confirm" aria-label="Associate shelf confirmation" hidden>
+            <div>
+              <b>Confirm the visible shelf count</b>
+              <p>Fresh B3 and cereal codes decoded. Count the cases in the demo shelf and confirm to continue.</p>
+            </div>
+            <label>Visible cases <select name="count"><option value="">Select count</option><option value="0">0</option><option value="1">1</option><option value="2">2</option></select></label>
+            <button type="submit" class="auton-start">Confirm count</button>
+            <span data-field="deadline"></span>
+            <span role="alert" data-field="confirm-error"></span>
+          </form>
           <div class="auton-scene">
             <canvas class="auton-world" aria-label="Interactive 3D store and CAD cart. Drag to orbit and scroll to zoom in Floor and Cart CAD."></canvas>
             <div class="auton-phase"><b>ST-01</b><span></span><strong data-field="phase">Briefing</strong></div>
@@ -156,6 +167,7 @@ export function buildAutonomy() {
   const option = name => root.querySelector(`[data-option="${name}"]`);
   const read = (name, value) => { field(name).textContent = value; };
   const play = root.querySelector('[data-action="play"]');
+  const confirm = root.querySelector(".auton-confirm");
   const world = root.querySelector(".auton-world");
   const map = root.querySelector(".auton-map canvas");
   const evidence = root.querySelector(".auton-evidence canvas");
@@ -193,7 +205,7 @@ export function buildAutonomy() {
     read("s2", Math.round(state.engine.cradle.S2.grams).toLocaleString("en-US"));
     read("tote", `T01 ${state.tote}`);
     read("replans", `${state.replans} ${state.replans === 1 ? "replan" : "replans"}`);
-    read("verdict", status === "LOADED" && state.done ? "HELD · LOADED" : status === "PLACED" && state.done ? "HELD · PLACED" : status.replaceAll("_", " "));
+    read("verdict", state.cancelled ? "CANCELLED" : status === "LOADED" && state.done ? "HELD · LOADED" : status === "PLACED" && state.done ? "HELD · PLACED" : status.replaceAll("_", " "));
     field("verdict").dataset.tone = status === "VERIFIED" ? "good" : state.done ? "warn" : "";
     root.querySelectorAll("[data-led]").forEach(el => { el.dataset.on = String(Boolean(led[el.dataset.led])); });
     read("play", running ? "Pause" : state.done ? "Run again" : state.elapsed ? "Resume" : "Start mission");
@@ -206,10 +218,15 @@ export function buildAutonomy() {
     }
     const passed = [task.slot !== null, status === "AT_BAY" || task.removalAt != null, task.removalAt != null, status === "VERIFIED"];
     indicators.forEach((el, i) => {
-      const held = state.done && !passed[i] && (i === 1 && state.scenario === "wrong" || i === 3 && ["partial", "occluded"].includes(state.scenario));
+      const held = state.done && !passed[i] && (i === 1 && state.scenario === "wrong" || i === 3 && (["partial", "occluded"].includes(state.scenario) || state.scenario === "pitch" && ["PLACED", "PARTIAL"].includes(status)));
       el.dataset.result = passed[i] ? "pass" : held ? "held" : "waiting";
       el.querySelector("small").textContent = passed[i] ? "Passed" : held ? "Held" : "Waiting";
     });
+    confirm.hidden = !state.confirmation;
+    if (state.confirmation) {
+      read("deadline", stamp(state.confirmation.remainingMs + 999) + " remaining · simulated clock");
+    }
+    if (state.scenario === "pitch") reportPitchRun(state);
     minimap(map, state);
     if (state.frame !== lastFrame) {
       lastFrame = state.frame;
@@ -250,7 +267,10 @@ export function buildAutonomy() {
 
   function reset() {
     mission = createMission({ scenario: option("scenario").value });
+    if (mission.state.scenario === "pitch") beginPitchRun();
     next = 0;
+    confirm.reset();
+    read("confirm-error", "");
     refresh();
   }
 
@@ -284,8 +304,31 @@ export function buildAutonomy() {
   }
 
   function resumeRendering() {
+    if (takePitchRun()) {
+      option("scenario").value = "pitch";
+      option("speed").value = "2";
+      option("repeat").checked = false;
+      switchView("cart");
+      reset();
+      running = true;
+      last = 0;
+      refresh();
+    }
     if (animation === null) animation = requestAnimationFrame(tick);
   }
+
+  confirm.addEventListener("submit", event => {
+    event.preventDefault();
+    const count = confirm.elements.count.value;
+    if (count === "" || !mission.confirmShelfCount(Number(count))) {
+      read("confirm-error", "Choose a count supported by the fresh shelf frame.");
+      return;
+    }
+    read("confirm-error", "");
+    running = !mission.state.done;
+    last = 0;
+    refresh();
+  });
 
   play.addEventListener("click", () => {
     if (running) {
@@ -320,7 +363,7 @@ export function buildAutonomy() {
   root.querySelector('[data-action="export"]').addEventListener("click", () => {
     const { state } = mission;
     const record = {
-      mode: "simulated", scenario: state.scenario, status: state.engine.restockTask.status,
+      mode: "simulated", scenario: state.scenario, status: state.cancelled ? "CANCELLED" : state.engine.restockTask.status,
       elapsedMs: Math.floor(state.elapsed), verifiedRuns: count, replans: state.replans,
       travelled: state.travelled, route: state.trail, events: state.engine.events,
       latestQr: state.frame?.detections.map(({ value }) => value) ?? [],
@@ -378,6 +421,15 @@ export function buildAutonomy() {
       graphicsUnavailable();
     }
   }
+  registerPitchController(action => {
+    if (mission.state.scenario !== "pitch" || mission.state.done) return false;
+    if (action === "cancel") mission.cancel();
+    running = action === "resume";
+    next = 0;
+    last = 0;
+    refresh();
+    return true;
+  });
   root.resumeRendering = resumeRendering;
   refresh();
   loadScene();

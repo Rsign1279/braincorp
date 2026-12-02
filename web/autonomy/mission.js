@@ -7,6 +7,7 @@ import { capture, shelfEvidence, SKU } from "./vision.js";
 
 export const SCENARIOS = {
   routine: "Standard restock",
+  pitch: "Pitch proof · A2 to B3",
   detour: "Blocked aisle",
   wrong: "Wrong bay label",
   occluded: "Occluded shelf label",
@@ -14,7 +15,7 @@ export const SCENARIOS = {
 };
 export const EXPECTED = { routine: "VERIFIED", detour: "VERIFIED", wrong: "LOADED", occluded: "PLACED", partial: "PARTIAL" };
 const skuLabel = "ST:SKU:" + SKU;
-const choose = Object.keys(SCENARIOS);
+const choose = ["routine", "detour", "wrong", "occluded", "partial"];
 
 export function createMission({ scenario = "routine", startedAt = Date.now() } = {}) {
   if (!Object.hasOwn(SCENARIOS, scenario)) throw new Error("Unknown scenario");
@@ -25,7 +26,7 @@ export function createMission({ scenario = "routine", startedAt = Date.now() } =
     scenario, phase: "Briefing", position: DOCK, from: DOCK, to: DOCK, heading: Math.PI,
     elapsed: 0, duration: 0, travelled: 0, replans: 0, trail: [DOCK],
     route: [], obstacle: null, frame: null, log: [], done: false, stock: 0, carry: false,
-    tote: "staged", cargoQty: scenario === "partial" ? 1 : 2, observation: "Waiting for a camera frame.", engine: engine.getState(),
+    confirmation: null, cancelled: false, tote: "staged", cargoQty: scenario === "partial" ? 1 : 2, observation: "Waiting for a camera frame.", engine: engine.getState(),
   };
   let action;
   let remaining = 0;
@@ -103,16 +104,45 @@ export function createMission({ scenario = "routine", startedAt = Date.now() } =
           wait("Read fresh shelf frame", 1800, () => {
             scan(["ST:BAY:B3", ...Array(state.stock).fill(skuLabel)], { occluded: scenario === "occluded" });
             const evidence = shelfEvidence(state.frame, engine.now());
-            engine.shelfCheck(evidence);
-            observed();
-            if (state.engine.restockTask.status === "VERIFIED") {
-              note("Fresh image confirmed B3 and both cereal cases.", "good");
-              across(DOCK, "Return to dock", () => finish("Docked. Restock verified."));
-            } else {
-              finish(scenario === "partial" ? "One case visible. Inventory remains partial." : "Bay label unreadable. Verification held.");
-            }
+            if (scenario !== "pitch") return recordShelfCheck(evidence);
+            const removalAt = state.engine.restockTask.removalAt;
+            const deadline = removalAt + rules.r6MaxAfterRemovalMs;
+            state.confirmation = { evidence, deadline, remainingMs: deadline - engine.now() };
+            note("Fresh codes read at B3. Waiting for an associate to confirm the visible count.");
+            wait("Confirm shelf count at B3", deadline - engine.now() + 1, () => {
+              state.confirmation = null;
+              finish("The two-minute shelf confirmation window expired. Restock remains placed.");
+            });
           });
         });
+      });
+    });
+  }
+
+  function recordShelfCheck(evidence) {
+    engine.shelfCheck(evidence);
+    observed();
+    if (state.engine.restockTask.status === "VERIFIED") {
+      note(scenario === "pitch" ? "Associate confirmed two cases at B3. Restock verified." : "Fresh image confirmed B3 and both cereal cases.", "good");
+      across(DOCK, "Return to dock", () => finish("Docked. Restock verified."));
+    } else {
+      finish(state.engine.restockTask.status === "PARTIAL" ? "One confirmed case. Restock remains partial." :
+        scenario === "occluded" ? "Bay label unreadable. Verification held." : "The confirmed count did not meet the restock target.");
+    }
+  }
+
+  function checkOldBay() {
+    across(BAYS.A2, "Approach the old A2 bay", () => {
+      still(Math.PI);
+      wait("Reject the stale A2 bay", 1600, () => {
+        const [hit] = scan(["ST:BAY:A2"]);
+        if (hit) engine.scan(hit.value, { source: "sim" });
+        observed();
+        if (state.engine.message !== "Wrong bay" || state.engine.restockTask.status !== "LOADED" || state.engine.cartLeds.S1) {
+          return finish("The wrong bay did not produce the expected hold.");
+        }
+        note("A2 refused. The task is still loaded and the cart LED is off.", "warn");
+        across(BAYS.B3, "Navigate to the current B3 bay", atBay);
       });
     });
   }
@@ -138,6 +168,8 @@ export function createMission({ scenario = "routine", startedAt = Date.now() } =
               across(BAYS.B3, "Follow detour", atBay);
             });
           });
+        } else if (scenario === "pitch") {
+          checkOldBay();
         } else {
           across(BAYS.B3, "Navigate to B3", atBay);
         }
@@ -151,11 +183,44 @@ export function createMission({ scenario = "routine", startedAt = Date.now() } =
     note(`Map revision ${state.engine.mapRev} points to ${currentBay}. ${staleEndcapFrom} sighting is stale.`);
     engine.claim();
     observed();
-    load();
+    if (scenario !== "pitch") return load();
+    wait("Reject wrong tote T02", 1750, () => {
+      const [hit] = scan(["ST:TOTE:T02"]);
+      if (hit) engine.scan(hit.value, { source: "sim" });
+      observed();
+      if (state.engine.message !== "Wrong tote" || state.engine.restockTask.status !== "CLAIMED") {
+        return finish("The wrong tote did not produce the expected hold.");
+      }
+      note("T02 refused. The task stays claimed until T01 and the case match.", "warn");
+      load();
+    });
   });
 
   return {
     state,
+    cancel() {
+      if (state.done) return false;
+      if (state.engine.restockTask.status !== "VERIFIED") {
+        engine.cancelTask();
+        observed();
+      }
+      state.confirmation = null;
+      state.route = [];
+      state.done = state.cancelled = true;
+      const fraction = state.duration ? 1 - remaining / state.duration : 1;
+      state.from = state.to = state.position = state.from.map((value, index) => value + (state.to[index] - value) * fraction);
+      state.duration = remaining = 0;
+      state.phase = "Cancelled";
+      note("Pitch run cancelled. Shelf confirmation is closed.", "warn");
+      return true;
+    },
+    confirmShelfCount(count) {
+      const pending = state.confirmation;
+      if (!pending || engine.now() > pending.deadline || !Number.isInteger(count) || count < 0 || count > pending.evidence.visibleQty) return false;
+      state.confirmation = null;
+      recordShelfCheck({ ...pending.evidence, visibleQty: count, source: "operator" });
+      return true;
+    },
     advance(ms) {
       while (!state.done && ms >= remaining) {
         ms -= remaining;
@@ -169,6 +234,7 @@ export function createMission({ scenario = "routine", startedAt = Date.now() } =
         state.elapsed += ms;
         clock.advance(ms);
       }
+      if (state.confirmation) state.confirmation.remainingMs = Math.max(0, state.confirmation.deadline - engine.now());
       return state;
     },
     get fraction() { return state.duration ? 1 - remaining / state.duration : 1; },

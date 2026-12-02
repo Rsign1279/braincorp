@@ -205,3 +205,38 @@ body.fx:is([data-current-view="store"], [data-current-view="hardware"]) .console
 }
 
 .store-ops .ops-frame-export { cursor: pointer; border: 0; color: var(--ops-mint); background: transparent; font-size: 12px; margin-top: 6px; padding: 0; }
+
+.ops-command { min-width: 0; }
+.ops-command-link { display: inline-flex; align-items: center; gap: 5px; font: 600 11px/1 ui-monospace, monospace; color: var(--ops-mint); white-space: nowrap; }
+.ops-command-link i { width: 6px; height: 6px; background: var(--ops-mint); border-radius: 50%; }
+.ops-command-status {
+  background: #172e26; color: #d5ecde; padding: 7px 10px; margin: 0 11px 9px;
+  border: 1px solid #3a6251; border-radius: 5px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 10px; font-size: 12px;
+}
+.ops-command-status span { color: #b9d8c8; overflow-wrap: anywhere; }
+.ops-chat { min-height: 105px; max-height: 196px; overflow-y: auto; overscroll-behavior: contain; padding: 0 11px 1px; }
+.ops-chat-message { padding: 8px 9px; border: 1px solid #2c463c; border-radius: 6px; background: #172923; margin: 0 16px 6px 0; }
+.ops-chat-message[data-sender="typed"], .ops-chat-message[data-sender="voice"] { margin: 0 0 6px 16px; background: #1d352c; }
+.ops-chat-message small { display: block; color: var(--ops-mint); font: 600 10px/1.25 ui-monospace, monospace; letter-spacing: .03em; }
+.ops-chat-message p { font-size: 13px; margin: 3px 0 0; overflow-wrap: anywhere; line-height: 1.35; }
+.ops-command-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 3px 11px 3px; }
+.ops-command-form input {
+  flex: 1 1 130px; min-width: 0; height: 44px; padding: 6px 8px; color: var(--ops-white);
+  background: #0b1714; border: 1px solid #476a5a; border-radius: 5px; font-size: 13px;
+}
+.ops-command-form input::placeholder { color: #9ab9a9; }
+.ops-command-buttons { margin-left: auto; display: flex; gap: 5px; }
+.store-ops .ops-command-buttons button { padding: 6px 8px; min-width: 44px; min-height: 44px; }
+.store-ops .ops-command-buttons button:disabled { opacity: .6; cursor: default; }
+.ops-mic i { width: 7px; height: 7px; border: 1px solid #a5d3bc; border-radius: 50%; }
+.ops-mic[aria-pressed="true"] i { background: #f5b881; border-color: #f5b881; }
+.ops-speech-status { color: #a2bdaf; font-size: 11px; line-height: 1.35; margin: 5px 11px 7px; }
+.ops-command-examples { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 11px 11px; }
+.ops-command-examples button { color: #ccedda; font-size: 11px; border: 1px solid #3d5c50; border-radius: 4px; padding: 3px 6px; background: #142821; cursor: pointer; }
+.ops-command-examples button:hover { color: var(--ops-mint); background: #233e32; }
+@media (max-width: 900px) {
+  .ops-grid { display: flex; flex-direction: column; align-items: stretch; }
+  .ops-right { display: contents; }
+  .ops-command { order: -2; }
+  .ops-left { order: -1; }
+}

@@ -178,6 +178,7 @@ function racks(scene, fill) {
   const [ax, az] = toWorld([BAYS.A2[0], 2]);
   sign(scene, .91, .265, bx, 1.78, bz + .386, "B3", "CURRENT BAY", ["#283f36", "#c9f4dc"]);
   sign(scene, .91, .265, ax, 1.78, az + .386, "A2", "FORMER BAY", ["#604e31", "#f0d6a0"]);
+  qrSticker(scene, "ST:BAY:A2", .17, ax + .32, .68, az + .397);
   const sticker = qrSticker(scene, "ST:BAY:B3", .17, bx + .32, .68, bz + .397);
   const misplaced = qrSticker(scene, "ST:BAY:A2", .17, bx + .32, .68, bz + .398);
   const cover = solid(scene, finish.carton, .19, .188, .032, bx + .32, .68, bz + .416);

@@ -28,6 +28,7 @@ body.fx:is([data-current-view="store"], [data-current-view="hardware"]) .console
 body.fx[data-current-view="store"] { overflow: hidden; }
 body.fx[data-current-view="store"] #app { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
 body.fx[data-current-view="store"] .top { z-index: 9; }
+body.fx[data-current-view="store"]:has(.ops-expanded) .top { visibility: hidden; }
 body.fx[data-current-view="store"] .top .say,
 body.fx[data-current-view="store"] .foot { display: none; }
 body.fx[data-current-view="store"] .console {

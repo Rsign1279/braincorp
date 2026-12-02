@@ -354,6 +354,7 @@ async function onClick(ev) {
 }
 
 async function onSubmit(ev) {
+  if (ev.defaultPrevented) return;
   ev.preventDefault();
   if (ev.target.id === "qr-form") {
     const input = $("#qr");

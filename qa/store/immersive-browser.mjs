@@ -8,6 +8,7 @@ const output = process.env.STOCKTRACE_BROWSER_OUTPUT;
 if (output) await mkdir(output, { recursive: true });
 
 const testKey = "xai-immersion-test-key-0000";
+const groqTestKey = "gsk_immersion-test-key-0000";
 const promptProposal = "A short guided relocation to the detergent fixture suits this rehearsal";
 const promptInvalid = "I wonder whether the western battery display would make a scenic waypoint";
 const promptAbort = "Please opine about the current situation";
@@ -149,8 +150,10 @@ function spokenToggle(page) {
     .or(page.getByRole("button", { name: /^(?:Enable |Disable )?Spoken replies/i })).first();
 }
 
-async function openStore(page) {
-  await page.goto(new URL("#store", base).href, { waitUntil: "networkidle" });
+async function openStore(page, { settings = false } = {}) {
+  const url = new URL("#store", base);
+  if (settings) url.searchParams.set("assistant", "settings");
+  await page.goto(url.href, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Store operations" }).waitFor();
   await page.waitForFunction(() => document.querySelector(".ops-world")?.width > 300);
 }
@@ -171,7 +174,8 @@ try {
       kind: body?.kind,
       text: body?.text,
       authorized: request.headers().authorization === `Bearer ${testKey}`,
-      hasCredentialInBody: request.postData()?.includes(testKey) ?? false,
+      authorizedGroq: request.headers().authorization === `Bearer ${groqTestKey}`,
+      hasCredentialInBody: [testKey, groqTestKey].some(key => request.postData()?.includes(key)),
     });
     if (body?.kind === "voice") {
       await route.fulfill({ status: 200, contentType: "audio/mpeg", body: Buffer.from("ID3 fixture") });
@@ -251,17 +255,17 @@ try {
   await spokenToggle(page).click();
   results.push("spoken replies are opt-in and drive the speaking orb state");
 
-  const settings = page.getByRole("button", { name: "Grok settings", exact: true });
+  const settings = page.getByRole("button", { name: "Provider settings", exact: true });
   const dialog = page.locator(".ops-settings");
-  const key = dialog.getByLabel("Grok API key");
-  async function connect() {
+  const key = dialog.getByLabel("API key");
+  async function connect(credential = testKey, label = /Grok enabled/) {
     await settings.click();
     assert.equal(await key.getAttribute("type"), "password", "credential entry is a password field");
-    await key.fill(testKey);
+    await key.fill(credential);
     await dialog.getByRole("button", { name: "Use key", exact: true }).click();
     await dialog.waitFor({ state: "hidden" });
     assert.equal(await key.inputValue(), "", "using the key clears the form field");
-    assert.match(await page.locator("[data-connection]").textContent(), /Grok enabled/);
+    assert.match(await page.locator("[data-connection]").textContent(), label);
   }
   await connect();
   const spokenBeforeProvider = await page.evaluate(() => window.__immersiveActivity.spoken.length);
@@ -317,7 +321,7 @@ try {
 
   await connect();
   await settings.click();
-  await dialog.getByRole("button", { name: "Disconnect Grok", exact: true }).click();
+  await dialog.getByRole("button", { name: "Disconnect", exact: true }).click();
   if (await dialog.isVisible()) await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
   const requestCount = requests.length;
@@ -335,7 +339,27 @@ try {
   assert.match(await page.locator(".ops-dialogue").textContent(), /Jordan.+cereal label|cereal label.+Jordan/i);
   assert.equal(requests.length, requestCount, "associate exchange is local to the simulation");
   results.push("disconnect stops remote requests and simulated Jordan acknowledgement remains local");
+  await connect(groqTestKey, /Groq enabled/);
+  const groqFirstRequest = requests.length;
+  await spokenToggle(page).click();
+  await orb(page, "speaking");
+  await page.evaluate(() => window.__immersiveActivity.finishSpeaking());
+  await send(promptProposal);
+  await run.waitFor();
+  assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "complete", "Groq proposal remains unstarted");
+  await orb(page, "speaking");
+  const groqRequests = requests.slice(groqFirstRequest);
+  assert.equal(groqRequests.length, 1, "Groq spoken replies should require no separate audio request");
+  assert(groqRequests.every(request => request.kind === "chat" && request.authorizedGroq && !request.hasCredentialInBody));
+  await run.click();
+  await reply(page, /navigate.*household chemicals|household chemicals.*navigate/i);
+  await send(groqTestKey);
+  await dialog.waitFor();
+  assert(!await controls(page).chat.textContent().then(content => content.includes(groqTestKey)));
+  assert.equal(requests.length, groqFirstRequest + 1, "a key pasted into chat should never be sent");
+  results.push("Groq credentials select the matching chat provider, keep command confirmation, and use browser speech");
   assert.deepEqual(errors, []);
+  await page.close();
 
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1,
     isMobile: true, hasTouch: true, serviceWorkers: "block" });
@@ -344,7 +368,11 @@ try {
     Object.defineProperty(window, "webkitSpeechRecognition", { value: undefined });
     HTMLElement.prototype.requestFullscreen = () => Promise.reject(new Error("Fullscreen unavailable in this test browser"));
   });
-  await openStore(phone);
+  await openStore(phone, { settings: true });
+  const phoneDialog = phone.getByRole("dialog", { name: "Connect an AI provider" });
+  await phoneDialog.getByLabel("API key").waitFor();
+  assert.equal(await phoneDialog.getByLabel("API key").evaluate(el => el === document.activeElement), true);
+  await phoneDialog.getByRole("button", { name: "Close", exact: true }).click();
   await geometry(phone);
   assert.equal(await phone.getByRole("button", { name: "Start dictation", exact: true }).isDisabled(), true);
   await phone.getByRole("button", { name: "Enter fullscreen", exact: true }).click();

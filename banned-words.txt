@@ -28,7 +28,6 @@ bossa
 tennant
 techcrunch
 fast company
-groq
 ignite
 badger
 focal systems

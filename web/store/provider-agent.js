@@ -1,0 +1,104 @@
+import { assistantProviderNames, identifyAssistantProvider } from "./assistant-provider.js";
+
+const ROUTE = "/api/store-agent";
+const FAILURE_TEXT = {
+  key_required: "Enter a valid Groq or xAI API key to connect.",
+  key_rejected: "rejected this key or its permissions.",
+  credits_required: "Check the API balance for this key.",
+  rate_limited: "is rate limited. Try again shortly.",
+  timed_out: "took too long to respond.",
+  invalid_text: "Enter a short message without API credentials.",
+  invalid_audio: "returned unusable audio.",
+  invalid_intent: "returned an unusable proposal.",
+  provider_error: "is currently unavailable.",
+  disconnected: "The provider connection changed before this reply arrived.",
+  voice_unavailable: "Groq replies use your browser’s voice.",
+};
+
+const labeledFailures = new Set(["key_rejected", "rate_limited", "timed_out", "invalid_audio", "invalid_intent", "provider_error"]);
+
+export class AssistantProviderError extends Error {
+  constructor(code, provider) {
+    const recognizedCode = Object.hasOwn(FAILURE_TEXT, code) ? code : "provider_error";
+    const label = assistantProviderNames[provider] ?? "The assistant provider";
+    super(labeledFailures.has(recognizedCode) ? `${label} ${FAILURE_TEXT[recognizedCode]}` : FAILURE_TEXT[recognizedCode]);
+    this.name = "AssistantProviderError";
+    this.code = recognizedCode;
+  }
+}
+
+export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } = {}) {
+  let key = "";
+  let provider = null;
+  let connection = new AbortController();
+
+  function updateKey(value, nextProvider) {
+    if (key === value) return;
+    connection.abort();
+    connection = new AbortController();
+    key = value;
+    provider = nextProvider;
+  }
+
+  async function post(payload, signal) {
+    if (!key) throw new AssistantProviderError("key_required");
+    const active = connection.signal;
+    const connectedProvider = provider;
+    if (signal?.aborted) throw signal.reason;
+    const browserSignal = signal && typeof AbortSignal.any === "function" ? AbortSignal.any([signal, active]) : active;
+    let response;
+    try {
+      response = await fetchImpl(ROUTE, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: browserSignal,
+        cache: "no-store",
+        redirect: "error",
+      });
+    } catch (error) {
+      if (active.aborted) throw new AssistantProviderError("disconnected");
+      if (signal?.aborted) throw error;
+      throw new AssistantProviderError("provider_error", connectedProvider);
+    }
+    if (active.aborted) throw new AssistantProviderError("disconnected");
+    if (signal?.aborted) throw signal.reason;
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      throw new AssistantProviderError(body?.code, connectedProvider);
+    }
+    return { response, active, connectedProvider };
+  }
+
+  return {
+    get configured() { return provider !== null; },
+    get provider() { return provider; },
+    get remoteVoice() { return provider === "grok"; },
+    setKey(value) {
+      const candidate = typeof value === "string" ? value.trim() : "";
+      const match = identifyAssistantProvider(candidate);
+      if (!match) throw new AssistantProviderError("key_required");
+      updateKey(candidate, match);
+    },
+    clearKey() { updateKey("", null); },
+    async ask(text, { context, pending, history, signal } = {}) {
+      const { response, active, connectedProvider } = await post({ kind: "chat", text, context, pending, history }, signal);
+      const proposal = await response.json().catch(() => null);
+      if (active.aborted) throw new AssistantProviderError("disconnected");
+      if (signal?.aborted) throw signal.reason;
+      if (typeof proposal?.message !== "string" || !proposal.intent || typeof proposal.intent !== "object" || Array.isArray(proposal.intent)) {
+        throw new AssistantProviderError("invalid_intent", connectedProvider);
+      }
+      return proposal;
+    },
+    async voice(text, { signal } = {}) {
+      if (provider === "groq") throw new AssistantProviderError("voice_unavailable");
+      const { response, active, connectedProvider } = await post({ kind: "voice", text }, signal);
+      if (response.headers.get("content-type")?.split(";")[0] !== "audio/mpeg") throw new AssistantProviderError("invalid_audio", connectedProvider);
+      const blob = await response.blob();
+      if (active.aborted) throw new AssistantProviderError("disconnected");
+      if (signal?.aborted) throw signal.reason;
+      return blob;
+    },
+  };
+}

@@ -4,7 +4,7 @@ import { createStoreScene } from "./scene.js";
 import { createCommandDesk } from "./command-desk.js";
 import { createAssistantOrb } from "./assistant-orb.js";
 import { interpretAssociateAction, validateAssistantIntent } from "./assistant-actions.js";
-import { createGrokAgent, GrokAgentError } from "./grok-agent.js";
+import { createProviderAgent, AssistantProviderError } from "./provider-agent.js";
 import { createAssistantVoice } from "./assistant-voice.js";
 import { interpretStoreCommand, storeCommandHelp } from "./commands.js";
 import { matchPitchQuestion } from "./pitch-guide.js";
@@ -237,7 +237,7 @@ export function buildStore() {
   const map = find(".ops-fallback-map");
   const orbElement = find(".ops-orb");
   const orb = createAssistantOrb(find(".ops-orb canvas"));
-  const agent = createGrokAgent();
+  const agent = createProviderAgent();
   let assistantState = "idle";
   let voiceState = false;
   let assistantActivity = 0;
@@ -468,7 +468,7 @@ export function buildStore() {
         return { text: reply.message || intent.message, provider: true };
       } catch (error) {
         if (signal?.aborted) return;
-        const reason = error instanceof GrokAgentError ? error.message : "Grok couldn’t respond.";
+        const reason = error instanceof AssistantProviderError ? error.message : "The assistant provider couldn’t respond.";
         return `${reason} ${dispatch(result)}`;
       }
     }
@@ -679,8 +679,13 @@ export function buildStore() {
       fullscreenLabel();
     }
   });
+  let showProviderSettings = new URLSearchParams(location.search).get("assistant") === "settings";
   root.resumeRendering = () => {
     orb.resume();
+    if (showProviderSettings) {
+      showProviderSettings = false;
+      desk.openSettings();
+    }
     fullscreenLabel();
     updatePitchNotice();
     if (animation === null) animation = requestAnimationFrame(tick);

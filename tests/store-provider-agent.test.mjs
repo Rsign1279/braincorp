@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import test from "node:test";
 import { handleAgentRequest, handleNodeRequest } from "../api/store-agent.mjs";
-import { createGrokAgent, GrokAgentError } from "../web/store/grok-agent.js";
+import { createProviderAgent, AssistantProviderError } from "../web/store/provider-agent.js";
 
 const origin = "https://stocktrace.example";
 const path = "/api/store-agent";
@@ -171,7 +171,7 @@ test("voice uses the provider MP3 endpoint with a fixed original built-in voice"
 });
 
 test("browser stores its key only in memory and sends voice through the same-origin proxy", async () => {
-  const agent = createGrokAgent({
+  const agent = createProviderAgent({
     fetchImpl(url, options) {
       assert.equal(url, path);
       assert.equal(options.redirect, "error");
@@ -202,7 +202,7 @@ test("browser stores its key only in memory and sends voice through the same-ori
 test("disconnecting cancels transport and blocks late model proposals", async () => {
   let answer;
   let requestSignal;
-  const agent = createGrokAgent({
+  const agent = createProviderAgent({
     fetchImpl(_route, options) {
       requestSignal = options.signal;
       return new Promise(resolve => { answer = resolve; });
@@ -215,7 +215,7 @@ test("disconnecting cancels transport and blocks late model proposals", async ()
   assert(requestSignal.aborted);
   answer(Response.json({ message: fullProposal.message, intent: fullProposal }));
   await blocked;
-  assert.equal(new GrokAgentError("unknown").code, "provider_error");
+  assert.equal(new AssistantProviderError("unknown").code, "provider_error");
 });
 
 test("the Node preview adapter rejects anonymous and cross-origin requests without an upstream call", async () => {
@@ -233,4 +233,115 @@ test("the Node preview adapter rejects anonymous and cross-origin requests witho
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
+});
+
+const groqKey = "gsk_mock-provider-key-012345";
+
+function groqOutput(proposal, { finish = "stop", refusal = null } = {}) {
+  return Response.json({
+    choices: [{
+      finish_reason: finish,
+      message: { role: "assistant", content: JSON.stringify(proposal), refusal },
+    }],
+  });
+}
+
+test("Groq credentials route to fixed strict JSON chat with a scrubbed prompt", async () => {
+  const response = await handleAgentRequest(request({
+    kind: "chat",
+    text: "Check the battery shelf",
+    context: { zoneId: "electronics", status: `Old key: ${key}` },
+    history: [{ role: "user", text: `Old key: ${groqKey}` }],
+    endpoint: "https://unexpected.example",
+    model: "user supplied",
+  }, { Authorization: `Bearer ${groqKey}` }), {
+    fetchImpl(url, options) {
+      assert.equal(url, "https://api.groq.com/openai/v1/chat/completions");
+      assert.equal(options.headers.Authorization, `Bearer ${groqKey}`);
+      assert.equal(options.redirect, "error");
+      assert(!options.body.includes(groqKey));
+      assert(!options.body.includes(key));
+      const payload = JSON.parse(options.body);
+      assert.equal(payload.model, "openai/gpt-oss-20b");
+      assert.equal(payload.response_format.type, "json_schema");
+      const { strict, schema } = payload.response_format.json_schema;
+      assert.equal(strict, true);
+      assert.equal(schema.additionalProperties, false);
+      assert(schema.properties.zoneId.enum.includes("electronics"));
+      assert.deepEqual(schema.required, Object.keys(fullProposal));
+      assert.deepEqual(JSON.parse(payload.messages[1].content), {
+        request: "Check the battery shelf",
+        simulator: { status: "Old key: [redacted API key]", zoneId: "electronics" },
+        history: [{ role: "user", text: "Old key: [redacted API key]" }],
+      });
+      assert.equal(payload.tools, undefined);
+      return groqOutput(fullProposal);
+    },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  assert.deepEqual(await response.json(), { message: fullProposal.message, intent: fullProposal });
+});
+
+test("Groq discards invalid outputs and sends the key only to its chat API", async () => {
+  const headers = { Authorization: `Bearer ${groqKey}` };
+  for (const payload of [
+    groqOutput({ ...fullProposal, action: "send-real-sms" }),
+    groqOutput({ ...fullProposal, message: key }),
+    groqOutput({ ...fullProposal, message: groqKey }),
+    groqOutput(fullProposal, { finish: "length" }),
+    groqOutput(fullProposal, { refusal: "refused" }),
+  ]) {
+    const response = await handleAgentRequest(request(undefined, headers), { fetchImpl: () => payload });
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { code: "invalid_intent", message: "Groq returned an unusable proposal." });
+  }
+  const rejected = await handleAgentRequest(request(undefined, headers), {
+    fetchImpl: () => Response.json({ error: groqKey }, { status: 401 }),
+  });
+  assert.equal(rejected.status, 401);
+  assert.deepEqual(await rejected.json(), { code: "key_rejected", message: "Groq rejected this key or its permissions." });
+  for (const [kind, text, code] of [
+    ["voice", "Standing by.", "voice_unavailable"],
+    ["chat", groqKey, "invalid_text"],
+    ["chat", key, "invalid_text"],
+  ]) {
+    const response = await handleAgentRequest(request({ kind, text }, headers), {
+      fetchImpl: () => assert.fail("The request must stop before contacting a provider"),
+    });
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).code, code);
+  }
+});
+
+test("switching providers aborts old requests and Groq only supports browser voice", async () => {
+  let finishOld;
+  let oldSignal;
+  const requests = [];
+  const agent = createProviderAgent({
+    fetchImpl(url, options) {
+      assert.equal(url, path);
+      requests.push(options);
+      if (options.headers.Authorization === authorization) {
+        oldSignal = options.signal;
+        return new Promise(resolve => { finishOld = resolve; });
+      }
+      assert.equal(options.headers.Authorization, `Bearer ${groqKey}`);
+      assert.deepEqual(JSON.parse(options.body), { kind: "chat", text: "Hello" });
+      return Response.json({ intent: fullProposal, message: fullProposal.message });
+    },
+  });
+  agent.setKey(key);
+  assert.equal(agent.remoteVoice, true);
+  const stale = assert.rejects(agent.ask("Hello"), { code: "disconnected" });
+  agent.setKey(groqKey);
+  assert(oldSignal.aborted);
+  finishOld(Response.json({ intent: fullProposal, message: fullProposal.message }));
+  await stale;
+  assert.equal(agent.provider, "groq");
+  assert.equal(agent.remoteVoice, false);
+  await assert.rejects(agent.voice("Hello"), { code: "voice_unavailable" });
+  assert.equal(requests.length, 1);
+  assert.deepEqual((await agent.ask("Hello")).intent, fullProposal);
+  assert.equal(requests.length, 2);
 });

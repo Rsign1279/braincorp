@@ -46,7 +46,7 @@ export function createAssistantVoice(agent, onSpeaking, browser = globalThis) {
   async function play(text) {
     const session = { controller: new AbortController() };
     active = session;
-    if (agent.configured && browser.Audio && browser.URL?.createObjectURL) {
+    if (agent.remoteVoice && browser.Audio && browser.URL?.createObjectURL) {
       try {
         const blob = await agent.voice(text, { signal: session.controller.signal });
         if (active !== session) return;

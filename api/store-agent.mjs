@@ -1,9 +1,12 @@
 import { Readable } from "node:stream";
 import { STORE_COMMAND_ITEMS, STORE_COMMAND_ZONES } from "../web/store/mission.js";
+import { assistantProviderNames, identifyAssistantProvider, redactAssistantKeys } from "../web/store/assistant-provider.js";
 
-const CHAT_URL = "https://api.x.ai/v1/responses";
+const CHAT_URLS = {
+  grok: "https://api.x.ai/v1/responses",
+  groq: "https://api.groq.com/openai/v1/chat/completions",
+};
 const VOICE_URL = "https://api.x.ai/v1/tts";
-const KEY_PATTERN = /^Bearer (xai-[A-Za-z0-9_-]{12,252})$/;
 const ACTIONS = ["mission", "scan", "navigate", "handoff", "associate", "status", "help", "pause", "resume", "cancel", "clarify"];
 const MISSIONS = ["sweep", "stock", "path", "assist", "restock"];
 const CHANNELS = ["voice", "text", "phone"];
@@ -68,15 +71,11 @@ function plain(value, limit) {
   return text.length && text.length <= limit ? text : null;
 }
 
-function redactCredentials(text) {
-  return text.replace(/\bxai-[A-Za-z0-9_-]{12,}/g, "[redacted API key]");
-}
-
 function safeHistory(history) {
   if (!Array.isArray(history)) return [];
   return history.slice(-6).flatMap(entry => {
     if (!record(entry) || !["user", "assistant"].includes(entry.role) || typeof entry.text !== "string") return [];
-    const text = plain(redactCredentials(entry.text).slice(0, 360), 360);
+    const text = plain(redactAssistantKeys(entry.text).slice(0, 360), 360);
     return text ? [{ role: entry.role, text }] : [];
   });
 }
@@ -114,7 +113,7 @@ function safeContext(context, pending) {
   if (record(context)) {
     for (const name of ["phase", "status", "result"]) {
       const value = plain(context[name], 240);
-      if (value) state[name] = redactCredentials(value);
+      if (value) state[name] = redactAssistantKeys(value);
     }
     if (MISSIONS.includes(context.mission)) state.mission = context.mission;
     if (ZONES.includes(context.zoneId)) state.zoneId = context.zoneId;
@@ -133,10 +132,18 @@ function safeContext(context, pending) {
   return state;
 }
 
-function parseIntent(data, key) {
+function assistantOutput(data, provider) {
+  if (provider === "groq") {
+    const choice = Array.isArray(data?.choices) ? data.choices[0] : null;
+    return choice?.finish_reason === "stop" && choice.message?.role === "assistant" && !choice.message.refusal
+      ? choice.message.content : null;
+  }
   if (data?.status !== "completed") return null;
   const message = Array.isArray(data?.output) ? data.output.find(entry => entry?.type === "message" && entry.role === "assistant") : null;
-  const output = Array.isArray(message?.content) ? message.content.find(entry => entry?.type === "output_text")?.text : null;
+  return Array.isArray(message?.content) ? message.content.find(entry => entry?.type === "output_text")?.text : null;
+}
+
+function parseIntent(output, key) {
   if (typeof output !== "string" || output.includes(key)) return null;
   let intent;
   try {
@@ -152,28 +159,40 @@ function parseIntent(data, key) {
   if (intent.channel !== null && !CHANNELS.includes(intent.channel)) return null;
   const summary = plain(intent.message, 360);
   const text = intent.text === null ? null : plain(intent.text, 180);
-  if (!summary || (intent.text !== null && !text) || summary !== redactCredentials(summary) ||
-    (text && text !== redactCredentials(text))) return null;
+  if (!summary || (intent.text !== null && !text) || summary !== redactAssistantKeys(summary) ||
+    (text && text !== redactAssistantKeys(text))) return null;
   return { intent: { ...intent, text, message: summary }, message: summary };
 }
 
-function providerError(status) {
-  if (status === 401 || status === 403) return failure(401, "key_rejected", "Grok rejected this key or its permissions.");
+function providerError(status, label) {
+  if (status === 401 || status === 403) return failure(401, "key_rejected", `${label} rejected this key or its permissions.`);
   if (status === 402) return failure(402, "credits_required", "Check the API balance for this key.");
-  if (status === 429) return failure(429, "rate_limited", "Grok is rate limited. Try again shortly.");
-  if (status === 408 || status === 504) return failure(504, "timed_out", "Grok took too long to respond.");
-  return failure(502, "provider_error", "Grok is currently unavailable.");
+  if (status === 429) return failure(429, "rate_limited", `${label} is rate limited. Try again shortly.`);
+  if (status === 408 || status === 504) return failure(504, "timed_out", `${label} took too long to respond.`);
+  return failure(502, "provider_error", `${label} is currently unavailable.`);
 }
 
-function chatRequest(text, context, history) {
+function chatRequest(provider, text, context, history) {
   const input = { request: text, simulator: context };
   if (history.length) input.history = history;
+  const messages = [
+    { role: "system", content: SYSTEM },
+    { role: "user", content: JSON.stringify(input) },
+  ];
+  if (provider === "groq") {
+    const { name, strict, schema } = INTENT_FORMAT;
+    return {
+      model: "openai/gpt-oss-20b",
+      messages,
+      reasoning_effort: "low",
+      include_reasoning: false,
+      max_completion_tokens: 2048,
+      response_format: { type: "json_schema", json_schema: { name, strict, schema } },
+    };
+  }
   return {
     model: "grok-4.7",
-    input: [
-      { role: "system", content: SYSTEM },
-      { role: "user", content: JSON.stringify(input) },
-    ],
+    input: messages,
     store: false,
     max_output_tokens: 1024,
     reasoning: { effort: "low" },
@@ -204,8 +223,10 @@ export async function handleAgentRequest(request, { fetchImpl = fetch } = {}) {
   if ((origin && origin !== new URL(request.url).origin) || (site && site !== "same-origin" && site !== "none")) {
     return failure(403, "origin", "Open the assistant from the StockTrace app.");
   }
-  const key = KEY_PATTERN.exec(request.headers.get("authorization") ?? "")?.[1];
-  if (!key) return failure(401, "key_required", "Enter a valid Grok API key to connect.");
+  const key = /^Bearer (\S+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
+  const provider = identifyAssistantProvider(key);
+  if (!provider) return failure(401, "key_required", "Enter a valid Groq or xAI API key to connect.");
+  const label = assistantProviderNames[provider];
   if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
     return failure(415, "content_type", "Send a JSON request.");
   }
@@ -222,25 +243,26 @@ export async function handleAgentRequest(request, { fetchImpl = fetch } = {}) {
     return failure(400, "invalid_request", "Choose chat or voice.");
   }
   const voice = input.kind === "voice";
+  if (voice && provider !== "grok") return failure(400, "voice_unavailable", "Groq replies use your browser’s voice.");
   const text = plain(input.text, voice ? 360 : 500);
   const context = voice ? null : safeContext(input.context, input.pending);
-  if (!text || text !== redactCredentials(text)) {
+  if (!text || text !== redactAssistantKeys(text)) {
     return failure(400, "invalid_text", "Enter a short message without API credentials.");
   }
 
   const deadline = AbortSignal.timeout(24000);
   const signal = typeof AbortSignal.any === "function" ? AbortSignal.any([deadline, request.signal]) : deadline;
   try {
-    const response = await fetchImpl(voice ? VOICE_URL : CHAT_URL, {
+    const response = await fetchImpl(voice ? VOICE_URL : CHAT_URLS[provider], {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify(voice ? voiceRequest(text) : chatRequest(text, context, safeHistory(input.history))),
+      body: JSON.stringify(voice ? voiceRequest(text) : chatRequest(provider, text, context, safeHistory(input.history))),
       signal,
       redirect: "error",
     });
     if (!response.ok) {
       await response.body?.cancel();
-      return providerError(response.status);
+      return providerError(response.status, label);
     }
     const bytes = await boundedBytes(response.body, voice ? 1048576 : 65536);
     if (voice) {
@@ -248,12 +270,13 @@ export async function handleAgentRequest(request, { fetchImpl = fetch } = {}) {
         ? new Response(bytes, { headers: { ...NO_STORE, "Content-Type": "audio/mpeg" } })
         : failure(502, "invalid_audio", "Grok returned unusable audio.");
     }
-    const result = bytes ? parseIntent(JSON.parse(new TextDecoder().decode(bytes)), key) : null;
-    if (!result) return failure(502, "invalid_intent", "Grok returned an unusable proposal.");
+    const data = bytes ? JSON.parse(new TextDecoder().decode(bytes)) : null;
+    const result = parseIntent(assistantOutput(data, provider), key);
+    if (!result) return failure(502, "invalid_intent", `${label} returned an unusable proposal.`);
     return Response.json(result, { headers: NO_STORE });
   } catch {
-    if (deadline.aborted) return failure(504, "timed_out", "Grok took too long to respond.");
-    return failure(502, "provider_error", "Grok is currently unavailable.");
+    if (deadline.aborted) return failure(504, "timed_out", `${label} took too long to respond.`);
+    return failure(502, "provider_error", `${label} is currently unavailable.`);
   }
 }
 

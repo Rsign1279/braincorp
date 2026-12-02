@@ -1,11 +1,12 @@
 import { createSpeechInput } from "./speech-input.js";
+import { assistantProviderNames, redactAssistantKeys } from "./assistant-provider.js";
 
 export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoice, speak }) {
   panel.innerHTML = `
     <div class="ops-command-head">
       <h3>Ask StockTrace</h3>
       <span data-command-status>Ready for a task</span>
-      <button class="ops-quiet" type="button" data-settings>Grok settings</button>
+      <button class="ops-quiet" type="button" data-settings>Provider settings</button>
     </div>
     <div class="ops-chat" role="log" aria-label="Command conversation" aria-relevant="additions" tabindex="0"></div>
     <div class="ops-proposal" hidden><p></p><button class="ops-primary" type="button">Run proposed task</button></div>
@@ -24,14 +25,14 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     <p class="ops-scope">Navigate, scan, check stock, deliver samples, or contact virtual associates. All actions stay in the simulation.</p>
     <dialog class="ops-settings" aria-labelledby="ops-settings-title">
       <form class="ops-key-form" autocomplete="off">
-        <h3 id="ops-settings-title">Grok connection</h3>
-        <p>Your key stays in memory while Store Operations is open. This app sends your question, recent messages, and any requested spoken replies to xAI.</p>
-        <label for="ops-grok-key">Grok API key</label>
-        <input id="ops-grok-key" type="password" name="key" autocomplete="off" spellcheck="false" maxlength="512" placeholder="xai-…">
+        <h3 id="ops-settings-title">Connect an AI provider</h3>
+        <p>Use a Groq key (gsk_…) or an xAI key (xai-…). StockTrace sends your question and recent messages to the matching provider. The key clears when you leave Store Operations.</p>
+        <label for="ops-provider-key">API key</label>
+        <input id="ops-provider-key" type="password" name="key" autocomplete="off" spellcheck="false" maxlength="512" placeholder="gsk_… or xai-…" autofocus>
         <p class="ops-key-status" role="status"></p>
         <div>
           <button class="ops-primary" type="submit">Use key</button>
-          <button class="ops-secondary" type="button" data-disconnect>Disconnect Grok</button>
+          <button class="ops-secondary" type="button" data-disconnect>Disconnect</button>
           <button class="ops-quiet" type="button" data-close-settings>Close</button>
         </div>
       </form>
@@ -77,7 +78,8 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     row.dataset.sender = who;
     const name = document.createElement("small");
     const body = document.createElement("p");
-    name.textContent = who === "assistant" ? provider ? "StockTrace · Grok" : "StockTrace" : who === "voice" ? "You · Voice transcript" : "You";
+    const providerName = provider && assistantProviderNames[agent.provider];
+    name.textContent = who === "assistant" ? (providerName ? `StockTrace · ${providerName}` : "StockTrace") : who === "voice" ? "You · Voice transcript" : "You";
     body.textContent = text;
     row.append(name, body);
     log.append(row);
@@ -136,10 +138,16 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     stopRequest();
     stopVoice();
     speech.cancel();
-    message(request, source);
+    const sender = source;
     source = "typed";
     input.value = "";
     relay.disabled = true;
+    if (redactAssistantKeys(request) !== request) {
+      message("Paste API keys in Provider settings.");
+      openSettings();
+      return;
+    }
+    message(request, sender);
     const controller = new AbortController();
     active = controller;
     activity();
@@ -197,18 +205,20 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     else stopVoice();
   });
   function syncConnection() {
-    find("[data-connection]").textContent = agent.configured ? "Grok enabled" : "Local assistant";
+    find("[data-connection]").textContent = agent.configured ? `${assistantProviderNames[agent.provider]} enabled` : "Local assistant";
     find("[data-disconnect]").disabled = !agent.configured;
   }
   syncConnection();
   const safeKeyTransport = window.isSecureContext;
   settings.disabled = !safeKeyTransport;
-  settings.addEventListener("click", () => {
+  function openSettings() {
+    if (!safeKeyTransport || dialog.open) return;
     speech.cancel();
     stopVoice();
-    keyStatus.textContent = agent.configured ? "Grok is enabled for conversational requests." : "";
+    keyStatus.textContent = agent.configured ? `${assistantProviderNames[agent.provider]} is enabled for conversational requests.` : "";
     dialog.showModal();
-  });
+  }
+  settings.addEventListener("click", openSettings);
   dialog.addEventListener("close", () => { key.value = ""; });
   find("[data-close-settings]").addEventListener("click", () => dialog.close());
   keyForm.addEventListener("submit", event => {
@@ -216,13 +226,15 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     const value = key.value.trim();
     key.value = "";
     if (!safeKeyTransport) return;
-    if (!value) { keyStatus.textContent = "Enter an xAI API key."; return; }
+    if (!value) { keyStatus.textContent = "Enter a Groq or xAI API key."; return; }
+    const previousProvider = agent.provider;
     try {
-      if (agent.setKey(value) === false) throw new Error();
+      agent.setKey(value);
     } catch {
-      keyStatus.textContent = "That key format is invalid. Enter an xAI API key.";
+      keyStatus.textContent = "Enter a valid Groq key (gsk_…) or xAI key (xai-…).";
       return;
     }
+    if (previousProvider && previousProvider !== agent.provider) history.length = 0;
     stopRequest();
     stopVoice();
     syncConnection();
@@ -232,6 +244,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     stopRequest();
     stopVoice();
     agent.clearKey();
+    history.length = 0;
     syncConnection();
     dialog.close();
   });
@@ -243,10 +256,12 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     get voiceEnabled() { return speakingAllowed; },
     setStatus(text) { if (status.textContent !== text) status.textContent = text; },
     cancelRequest: stopRequest,
+    openSettings,
     pause() {
       speech.cancel();
       stopRequest();
       agent.clearKey();
+      history.length = 0;
       syncConnection();
       if (dialog.open) dialog.close();
       key.value = "";

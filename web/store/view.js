@@ -1,0 +1,449 @@
+import { AISLES, DEPARTMENTS, FIXTURES, FLOOR } from "./layout.js";
+import { createStoreMission, STORE_MISSIONS } from "./mission.js";
+import { createStoreScene } from "./scene.js";
+
+const cameras = { overview: "Overview", follow: "Follow", onboard: "Onboard", map: "Map" };
+const hardwareStages = {
+  ready: "Virtual standby",
+  inference: "Running virtual inference",
+  complete: "Virtual result ready",
+  idle: "Virtual standby",
+  request: "Virtual request queued",
+};
+const checks = [
+  ["sense", "Perception", "Read shelf labels, measure corridor occupancy, and locate the cart."],
+  ["predict", "Prediction", "Identify where sensed occupancy intersects the planned route."],
+  ["plan", "Planning", "Choose a walkable route through the occupancy map."],
+  ["control", "Control", "Follow path and speed limits. A virtual ESP32 signal tilts the scanner head."],
+];
+const time = ms => {
+  const seconds = Math.floor(ms / 1000);
+  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+};
+
+function statusText(value, fallback = "Waiting for mission") {
+  if (typeof value === "string" && value && value !== "waiting") return value.charAt(0).toUpperCase() + value.slice(1);
+  if (typeof value === "boolean") return value ? "Complete" : fallback;
+  return fallback;
+}
+
+function drawPlan(canvas, state) {
+  const ctx = canvas.getContext("2d");
+  const { width, height } = canvas;
+  const outline = FLOOR.outline;
+  const rooms = [outline, FLOOR.stockroom].filter(x => Array.isArray(x) && Array.isArray(x[0]));
+  const all = rooms.flat();
+  if (!all.length) return;
+  const [minX, maxX, minZ, maxZ] = all.reduce(([a, b, c, d], [x,z]) =>
+    [Math.min(a,x), Math.max(b,x), Math.min(c,z), Math.max(d,z)], [Infinity, -Infinity, Infinity, -Infinity]);
+  const scale = Math.min((width - 26) / (maxX - minX), (height - 22) / (maxZ - minZ));
+  const point = ([x,z]) => [width / 2 + (x - (maxX + minX) / 2) * scale, height / 2 + (z - (maxZ + minZ) / 2) * scale];
+  function drawLine(points, color, thickness, fill) {
+    if (!points.length) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = thickness;
+    ctx.beginPath();
+    for (const [i, xy] of points.entries()) i ? ctx.lineTo(...point(xy)) : ctx.moveTo(...point(xy));
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#101b1a";
+  ctx.fillRect(0, 0, width, height);
+  rooms.forEach((polygon, i) => drawLine(polygon, i ? "#a28c66" : "#3d5c50", 1.3, i ? "#282823" : "#182823"));
+  function fillRects(list, color) {
+    ctx.fillStyle = color;
+    for (const { rect } of list) {
+      const [x, z, w, d] = rect;
+      ctx.fillRect(...point([x, z]), w * scale, d * scale);
+    }
+  }
+  fillRects(DEPARTMENTS, "#2e433a");
+  fillRects(FIXTURES, "#3a5548");
+  fillRects(AISLES, "#577569");
+  drawLine(state.trail, "#719b87", 1.4);
+  ctx.setLineDash([3, 3]);
+  drawLine([state.position, ...state.route], "#a3f3cb", 1.9);
+  ctx.setLineDash([]);
+  if (state.obstacle) {
+    const [x, z] = point(state.obstacle);
+    ctx.fillStyle = "#e5b06c";
+    ctx.fillRect(x - 3, z - 3, 6, 6);
+  }
+  if (state.focus?.position) {
+    const [x, z] = point(state.focus.position);
+    ctx.strokeStyle = "#a4d4c2";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(x, z, 4.5, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  const [x, z] = point(state.position);
+  ctx.fillStyle = "#a2f5c9";
+  ctx.beginPath();
+  ctx.arc(x, z, 3.7, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawFrame(canvas, frame) {
+  canvas.width = frame.width;
+  canvas.height = frame.height;
+  const ctx = canvas.getContext("2d");
+  ctx.putImageData(new ImageData(frame.data, frame.width, frame.height), 0, 0);
+  ctx.strokeStyle = "#177655";
+  ctx.lineWidth = 2;
+  for (const hit of frame.detections) {
+    ctx.beginPath();
+    hit.outline.forEach(([x,y], i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+    ctx.closePath();
+    ctx.stroke();
+  }
+}
+
+function download(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}
+
+function saveReport(state) {
+  const { scenario, result, elapsed, visited, counters, checks, dialogue, payload, log, evidence, pathEvidence, mapRevision, inventory } = state;
+  const data = { mode: "simulation", scenario, result, simulatedMs: Math.round(elapsed), visited, counters, checks, evidence, pathEvidence, mapRevision, inventory, dialogue, payload, log };
+  download(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), `stocktrace-store-${scenario}.json`);
+}
+
+export function buildStore() {
+  const root = document.createElement("section");
+  root.className = "store-ops";
+  root.innerHTML = `
+    <header class="ops-title">
+      <div><h2>Store operations</h2><p>Follow StockTrace from the sales floor to reserve stock.</p></div>
+      <div class="ops-title-right">
+        <span class="ops-mode"><i></i> Store simulation</span>
+        <a class="ops-link" href="#hardware">Explore the cart</a>
+      </div>
+    </header>
+    <div class="ops-grid">
+      <div class="ops-left">
+        <section class="ops-card ops-main" aria-label="Full-store 3D simulation">
+          <div class="ops-toolbar">
+            <span class="ops-window-title"><span aria-hidden="true"></span> Store floor</span>
+            <div class="ops-tabs" role="group" aria-label="Camera view">
+              ${Object.entries(cameras).map(([key, name]) => `<button type="button" data-camera="${key}" aria-pressed="${key === "overview"}">${name}</button>`).join("")}
+            </div>
+          </div>
+          <div class="ops-stage" data-camera-view="overview">
+            <canvas class="ops-world" tabindex="0" aria-label="Three-dimensional store. Drag to orbit, scroll to zoom, or use arrow keys to pan in Overview and Map."></canvas>
+            <div class="ops-heads-up">
+              <div class="ops-unit"><b>ST-01</b><span data-field="phase">Awaiting dispatch</span></div>
+              <div class="ops-focus"><span>Current zone</span><b data-field="focus">Dispatch</b></div>
+            </div>
+            <div class="ops-target" aria-hidden="true"></div>
+            <div class="ops-viewport-foot">
+              <span data-field="camera-hint">Drag to orbit · Scroll to zoom</span>
+              <span data-field="model-source" hidden>Illustrated cart · CAD unavailable</span>
+              <strong data-field="clock">00:00</strong>
+            </div>
+            <p class="ops-graphics-unavailable" hidden>The route map and mission controls are available while 3D graphics are unavailable.</p>
+          </div>
+          <div class="ops-controls">
+            <button class="ops-primary" type="button" data-action="play"><i aria-hidden="true"></i><span data-field="play">Start mission</span></button>
+            <button class="ops-secondary" type="button" data-action="reset">Reset</button>
+            <label class="ops-field">Mission <select data-option="mission">${Object.entries(STORE_MISSIONS).map(([key, { label }]) => `<option value="${key}">${label}</option>`).join("")}</select></label>
+            <label class="ops-field">Speed <select data-option="speed"><option value="1">1×</option><option value="3">3×</option><option value="6" selected>6×</option><option value="12">12×</option></select></label>
+            <label class="ops-voice"><input type="checkbox" data-option="voice"> Speak robot replies</label>
+          </div>
+          <p class="ops-mission-copy" data-field="summary"></p>
+        </section>
+
+        <section class="ops-card ops-driving" aria-label="Driving stack">
+          <div class="ops-panel-title"><div><h3>Driving stack</h3><p>Virtual sensors and local route planning</p></div><span data-field="drive-status" class="ops-chip">Standing by</span></div>
+          <div class="ops-stages">
+            ${checks.map(([id, label, detail]) => `<div data-drive-stage="${id}"><b>${label}</b><p>${detail}</p></div>`).join("")}
+          </div>
+        </section>
+      </div>
+
+      <aside class="ops-right" aria-label="Mission telemetry">
+        <section class="ops-card ops-map">
+          <div class="ops-panel-title"><div><h3>Floor plan</h3><p>Supplied schematic with a simulated stockroom</p></div><span class="ops-chip" data-field="map-version">14 aisles · Rev 1</span></div>
+          <canvas width="395" height="242" aria-label="Route map with department footprints, all grocery aisles, cart position, and planned route"></canvas>
+          <div class="ops-map-tools">
+            <label class="ops-field">Inspect zone <select data-option="zone"><option value="">Whole store</option>${[...AISLES, ...DEPARTMENTS].map(x => `<option value="${x.id}">${x.inferred ? x.name + " (simulated)" : x.name}</option>`).join("")}</select></label>
+            <ul><li><i></i> Cart</li><li><i></i> Route</li><li><i></i> Obstacle</li></ul>
+          </div>
+        </section>
+
+        <section class="ops-card ops-evidence">
+          <div class="ops-panel-title"><div><h3>Scan evidence</h3><p>Generated QR test frame with decoded labels</p></div><span class="ops-chip" data-field="vision-status">Standby</span></div>
+          <div class="ops-evidence-frame">
+            <canvas width="132" height="132" hidden aria-label="Latest camera frame and decoded label outlines"></canvas>
+            <p data-field="observation">Waiting for the first scan.</p>
+            <button type="button" class="ops-frame-export" data-action="frame" hidden>Save QR frame</button>
+          </div>
+          <dl class="ops-hardware">
+            <div><dt>Pathway sensor</dt><dd data-field="path-sensor">Standby</dd></div>
+            <div><dt>Pi NPU</dt><dd data-field="npu">Virtual standby</dd></div>
+            <div><dt>GPU grounding</dt><dd data-field="grounding">Virtual standby</dd></div>
+            <div><dt>ESP32 scanner PWM</dt><dd data-field="servo">Virtual neutral</dd></div>
+          </dl>
+          <div class="ops-inventory" hidden>
+            <b data-field="item"></b>
+            <span data-field="inventory"></span>
+          </div>
+        </section>
+
+        <section class="ops-card ops-notifications">
+          <div class="ops-panel-title"><div><h3>Associate inbox</h3><p>Simulated phone dispatch and acknowledgement</p></div><span class="ops-chip" data-field="notification-status">Quiet</span></div>
+          <div class="ops-message" data-field="notification">No messages yet.</div>
+        </section>
+      </aside>
+
+      <section class="ops-card ops-activity" aria-label="Mission activity">
+        <div class="ops-panel-title"><div><h3>Mission activity</h3><p data-field="outcome">Run a mission to see its evidence here.</p></div><button type="button" class="ops-secondary" data-action="report">Download log <span aria-hidden="true">↓</span></button></div>
+        <dl class="ops-counts">
+          <div><dt>Aisle and zone scans</dt><dd data-count="shelves">0</dd></div>
+          <div><dt>Occupancy scans</dt><dd data-count="path">0</dd></div>
+          <div><dt>Reserve checks</dt><dd data-count="stock">0</dd></div>
+          <div><dt>Handoffs</dt><dd data-count="handoffs">0</dd></div>
+          <div><dt>Replans</dt><dd data-count="replans">0</dd></div>
+        </dl>
+        <div class="ops-feed">
+          <div><h4>Event log</h4><ol class="ops-events"></ol></div>
+          <div><h4>Customer and associate dialogue</h4><ol class="ops-dialogue"></ol></div>
+        </div>
+      </section>
+    </div>
+    <footer class="ops-footer"><span>Reference layout with schematic distances. The cart is enlarged for visibility. Reserve stock and sensors are simulated.</span><a href="#autonomy">Open the mini-cart demo</a></footer>
+    <span class="ops-sr" role="status" data-field="announce"></span>`;
+
+  const find = selector => root.querySelector(selector);
+  const fields = Object.fromEntries([...root.querySelectorAll("[data-field]")].map(el => [el.dataset.field, el]));
+  const field = name => fields[name];
+  const opt = name => find(`[data-option="${name}"]`);
+  const action = name => find(`[data-action="${name}"]`);
+  const put = (name, value) => { if (field(name).textContent !== String(value)) field(name).textContent = value; };
+  const canvas = find(".ops-world");
+  const map = find(".ops-map canvas");
+  const qr = find(".ops-evidence canvas");
+  const stage = find(".ops-stage");
+  const events = find(".ops-events");
+  const dialogue = find(".ops-dialogue");
+  const camButtons = [...root.querySelectorAll("[data-camera]")];
+  let mission = createStoreMission({ scenario: opt("mission").value });
+  let scene;
+  let animation = null;
+  let running = false;
+  let lastTick = 0;
+  let lastUi = 0;
+  let lastRender = 0;
+  let lastFrame;
+  let lastEvent;
+  let lastDialogue;
+  let lastPhase;
+  let mapState;
+  let camera = "overview";
+  const spoken = new Set();
+
+  function list(container, entries, makeRow, empty) {
+    const rows = entries.slice(0, 8).map(entry => {
+      const li = document.createElement("li");
+      const timestamp = document.createElement("time");
+      timestamp.textContent = time(entry.at);
+      const desc = document.createElement("span");
+      desc.textContent = makeRow(entry);
+      li.dataset.kind = entry.tone ?? entry.channel ?? "";
+      li.append(timestamp, desc);
+      return li;
+    });
+    if (!rows.length) {
+      const li = document.createElement("li");
+      li.className = "ops-empty";
+      li.textContent = empty;
+      rows.push(li);
+    }
+    container.replaceChildren(...rows);
+  }
+
+  function refresh() {
+    const { state } = mission;
+    put("phase", state.phase);
+    put("focus", state.focus?.label ?? "Dispatch");
+    put("map-version", `14 aisles · Rev ${state.mapRevision}`);
+    put("clock", time(state.elapsed));
+    put("summary", STORE_MISSIONS[state.scenario].summary);
+    put("play", running ? "Pause" : state.done ? "Run again" : state.elapsed > 0 ? "Resume" : "Start mission");
+    action("play").dataset.running = String(running);
+    root.dataset.phase = state.phaseKind;
+    root.dataset.done = String(state.done);
+    root.dataset.result = typeof state.result === "string" ? state.result : state.result?.status ?? "";
+    if (state.phase !== lastPhase) {
+      put("announce", state.phase);
+      lastPhase = state.phase;
+    }
+    const finished = typeof state.result === "string" ? state.result : state.result?.summary ?? state.result?.status;
+    put("outcome", state.done ? (finished === "complete" ? "Mission complete" : finished === "needs-review" ? "Review required" : finished) : state.elapsed ? state.phase : "Run a mission to see its evidence here.");
+    put("drive-status", statusText(state.checks?.navigation, state.phaseKind === "hold" ? "Holding position" : state.elapsed ? "Simulating" : "Standing by"));
+    const activeStage = ({ briefing: "plan", travel: "control", shelf: "sense", path: "sense", hold: "predict", stock: "sense", dock: "control" })[state.phaseKind];
+    for (const el of root.querySelectorAll("[data-drive-stage]")) el.dataset.active = String(el.dataset.driveStage === activeStage);
+    for (const el of root.querySelectorAll("[data-count]")) el.textContent = state.counters[el.dataset.count] ?? 0;
+    const sensed = state.pathEvidence;
+    put("path-sensor", sensed && state.counters.path ? (sensed.status === "occupied" ? `Occupied · ${sensed.rangeM} m` : statusText(sensed.status)) : "Standby");
+    const inventory = state.inventory;
+    find(".ops-inventory").hidden = !inventory;
+    if (inventory) {
+      put("item", inventory.item);
+      const counts = [];
+      if (Number.isFinite(inventory.shelf)) counts.push(`Shelf ${inventory.shelf} of ${inventory.expectedShelf} expected`);
+      if (Number.isFinite(inventory.reserve)) counts.push(`Reserve ${inventory.reserve}`);
+      put("inventory", counts.join(" · ") || "Awaiting a count");
+    }
+    put("npu", hardwareStages[state.hardware.npu] ?? statusText(state.hardware.npu));
+    put("grounding", hardwareStages[state.hardware.grounding] ?? statusText(state.hardware.grounding));
+    put("servo", typeof state.hardware.servoUs === "number" ? `${state.hardware.servoUs.toLocaleString("en-US")} µs · virtual` : "Virtual standby");
+    put("vision-status", state.frame ? `${state.frame.detections.length} decoded` : "Standby");
+    put("observation", state.observation || "Waiting for the first scan.");
+    if (state.frame !== lastFrame) {
+      lastFrame = state.frame;
+      qr.hidden = !lastFrame;
+      action("frame").hidden = !lastFrame;
+      if (lastFrame) drawFrame(qr, lastFrame);
+    }
+    const msg = state.payload;
+    put("notification-status", msg ? (msg.status === "acknowledged" ? "Acknowledged" : "Sent") : "Quiet");
+    put("notification", msg ? `${msg.item} · ${msg.recipient} · ${msg.status === "acknowledged" ? "Received and acknowledged" : "Awaiting acknowledgement"}` : "No messages yet.");
+    if (lastEvent !== state.log[0]) {
+      lastEvent = state.log[0];
+      list(events, state.log, e => e.text, "Ready for dispatch.");
+    }
+    if (lastDialogue !== state.dialogue[0]) {
+      lastDialogue = state.dialogue[0];
+      list(dialogue, state.dialogue, e => `${e.from} → ${e.to} · ${e.text}`, "Dialogue appears during customer and reserve missions.");
+      for (const item of [...state.dialogue].reverse()) {
+        if (spoken.has(item.id) || item.channel !== "voice") continue;
+        spoken.add(item.id);
+        if (opt("voice").checked && "speechSynthesis" in window) speechSynthesis.speak(new SpeechSynthesisUtterance(item.text));
+      }
+    }
+    const nextMap = [state.position, state.route, state.trail.length, state.obstacle, state.focus];
+    if (!mapState || nextMap.some((part, i) => part !== mapState[i])) {
+      mapState = nextMap;
+      drawPlan(map, state);
+    }
+  }
+
+  function setCamera(mode) {
+    camera = mode;
+    stage.dataset.cameraView = mode;
+    scene?.setCamera(mode);
+    for (const button of camButtons) button.setAttribute("aria-pressed", String(button.dataset.camera === mode));
+    put("camera-hint", { overview: "Drag to orbit · Scroll to zoom", follow: "Tracking ST-01", onboard: "Simulated forward view", map: "Plan view · Drag to pan" }[mode]);
+  }
+
+  function reset() {
+    window.speechSynthesis?.cancel();
+    spoken.clear();
+    mission = createStoreMission({ scenario: opt("mission").value });
+    running = false;
+    lastTick = 0;
+    lastEvent = lastDialogue = null;
+    refresh();
+  }
+
+  function tick(now) {
+    animation = null;
+    if (!root.isConnected) {
+      lastTick = 0;
+      window.speechSynthesis?.cancel();
+      return;
+    }
+    const dt = lastTick ? Math.min(now - lastTick, 650) : 0;
+    lastTick = now;
+    if (running && dt && !document.hidden) {
+      mission.advance(dt * Number(opt("speed").value));
+      if (mission.state.done) {
+        running = false;
+        refresh();
+      }
+    }
+    if (!document.hidden && now - lastRender >= 33) {
+      const seconds = Math.min(130, now - lastRender) / 1_000;
+      lastRender = now;
+      scene?.render(mission.state, mission.fraction, seconds);
+    }
+    if (running && now - lastUi >= 140) {
+      lastUi = now;
+      refresh();
+    }
+    animation = requestAnimationFrame(tick);
+  }
+
+  function graphicsUnavailable() {
+    find(".ops-graphics-unavailable").hidden = false;
+    canvas.hidden = true;
+    for (const button of camButtons) button.disabled = true;
+    opt("zone").disabled = true;
+  }
+
+  action("play").addEventListener("click", () => {
+    if (mission.state.done) reset();
+    running = !running;
+    if (!running) window.speechSynthesis?.cancel();
+    refresh();
+  });
+  action("reset").addEventListener("click", reset);
+  action("report").addEventListener("click", () => saveReport(mission.state));
+  action("frame").addEventListener("click", () => {
+    const { frame, scenario } = mission.state;
+    if (!frame) return;
+    const raw = document.createElement("canvas");
+    raw.width = frame.width;
+    raw.height = frame.height;
+    raw.getContext("2d").putImageData(new ImageData(frame.data, frame.width, frame.height), 0, 0);
+    raw.toBlob(blob => { if (blob) download(blob, `stocktrace-store-${scenario}-qr.png`); });
+  });
+  opt("mission").addEventListener("change", reset);
+  opt("voice").disabled = !("speechSynthesis" in window);
+  opt("voice").addEventListener("change", () => {
+    if (!opt("voice").checked) window.speechSynthesis?.cancel();
+  });
+  opt("zone").addEventListener("change", () => {
+    if (!scene) return;
+    setCamera("overview");
+    scene.focus(opt("zone").value);
+  });
+  camButtons.forEach(button => button.addEventListener("click", () => {
+    opt("zone").value = "";
+    setCamera(button.dataset.camera);
+    if (button.dataset.camera === "overview") scene?.focus("");
+  }));
+
+  root.resumeRendering = () => { if (animation === null) animation = requestAnimationFrame(tick); };
+  root.pauseRendering = () => {
+    if (animation !== null) cancelAnimationFrame(animation);
+    animation = null;
+    lastTick = 0;
+    window.speechSynthesis?.cancel();
+  };
+  list(events, [], e => e.text, "Ready for dispatch.");
+  list(dialogue, [], e => e.text, "Dialogue appears during customer and reserve missions.");
+  refresh();
+  createStoreScene(canvas).then(renderer => {
+    scene = renderer;
+    if (scene) {
+      setCamera(camera);
+      field("model-source").hidden = scene.modelSource !== "Procedural fallback";
+      if (opt("zone").value) scene.focus(opt("zone").value);
+    } else graphicsUnavailable();
+  }).catch(error => {
+    console.warn("Store rendering unavailable:", error.message);
+    graphicsUnavailable();
+  });
+  return root;
+}

@@ -39,6 +39,10 @@ flowchart LR
   <img src="screenshots/twin.png" width="49%" alt="Two-bay twin view">
 </p>
 
+## Store operations and hardware
+
+Watch a sweep of the supplied store layout, a reserve-stock check, a blocked-path detour, or a customer-to-associate handoff. Then explore the cart assembly down to the fasteners, boards and wiring. [Full-store simulation](https://stocktrace-mu.vercel.app/#store) · [Exploded hardware](https://stocktrace-mu.vercel.app/#hardware) · [Mission and integration details](docs/store-operations.md) · [Assembly sources](docs/store-hardware.md)
+
 ## 3D simulator
 
 Run an autonomous restock through a synthetic store, watch the simulated cart and cradle evidence, and inspect the printable cart in an exploded CAD view. [Simulator](https://stocktrace-mu.vercel.app/#autonomy) · [Run instructions and test evidence](qa/autonomy/README.md)

@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 const root = new URL("../dist/", import.meta.url).pathname;
-const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".glb": "model/gltf-binary", ".bin": "application/octet-stream", ".csv": "text/csv" };
+const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".glb": "model/gltf-binary", ".stl": "model/stl", ".bin": "application/octet-stream", ".csv": "text/csv" };
 const port = Number(process.env.PORT || 4173);
 const host = process.env.STOCKTRACE_HOST || "127.0.0.1";
 createServer(async (req, res) => {

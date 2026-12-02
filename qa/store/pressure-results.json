@@ -1,0 +1,15 @@
+{
+  "passes": 52,
+  "held": 12,
+  "decodedLocations": 852,
+  "pathwayScans": 4232,
+  "handoffs": 24,
+  "simulatedMs": 11419912,
+  "completionByMission": {
+    "sweep": 12,
+    "stock": 12,
+    "path": 16,
+    "assist": 12
+  },
+  "wallMs": 5450
+}

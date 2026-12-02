@@ -1,0 +1,641 @@
+import * as T from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { AISLES, DEPARTMENTS, FLOOR, WAYPOINTS } from "./layout.js";
+import { buildFixtures, canvasTexture } from "./scene-fixtures.js";
+
+const mint = 0x8ff2c9;
+const gold = 0xffc478;
+const dark = 0x243633;
+const box = new T.BoxGeometry();
+const sphere = new T.SphereGeometry(.5, 14, 10);
+const capsule = new T.CapsuleGeometry(.35, .3, 5, 9);
+const cylinder = new T.CylinderGeometry(.5, .5, 1, 14);
+const material = (color, options = {}) => new T.MeshStandardMaterial({ color, ...options });
+
+function piece(parent, geometry, finish, size, at) {
+  const mesh = new T.Mesh(geometry, finish);
+  mesh.scale.fromArray(size);
+  mesh.position.fromArray(at);
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+function sceneLighting(scene, centerX, centerZ) {
+  scene.add(new T.HemisphereLight(0xf1faf1, 0x899288, 1.88));
+  const sun = new T.DirectionalLight(0xfff2d6, 2.37);
+  sun.position.set(centerX - 32, 69, centerZ + 22);
+  sun.target.position.set(centerX, 0, centerZ);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { near: 1, far: 171, left: -77, right: 77, top: 67, bottom: -67 });
+  sun.shadow.bias = -.00018;
+  sun.shadow.normalBias = .11;
+  sun.shadow.radius = 2.5;
+  scene.add(sun, sun.target);
+  const fill = new T.DirectionalLight(0xa8e4e4, .63);
+  fill.position.set(centerX + 24, 15, centerZ - 39);
+  scene.add(fill);
+}
+
+function groundAssets(scene, cx, cz) {
+  const groundMap = canvasTexture(512, 512, ctx => {
+    const sky = ctx.createRadialGradient(256, 256, 30, 256, 256, 351);
+    sky.addColorStop(0, "#234642");
+    sky.addColorStop(.44, "#16302f");
+    sky.addColorStop(1, "#0c191d");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.strokeStyle = "#96c0b217";
+    for (let i = 0; i <= 512; i += 12) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, 512);
+      ctx.moveTo(0, i);
+      ctx.lineTo(512, i);
+      ctx.stroke();
+    }
+  });
+  const ground = new T.Mesh(new T.PlaneGeometry(247, 202).rotateX(-Math.PI / 2),
+    new T.MeshStandardMaterial({ map: groundMap, emissive: 0xffffff, emissiveMap: groundMap, emissiveIntensity: .13, roughness: .96 }));
+  ground.position.set(cx, -.39, cz);
+  ground.receiveShadow = true;
+  scene.add(ground);
+  const shadowMap = canvasTexture(128, 128, ctx => {
+    const gradient = ctx.createRadialGradient(64, 64, 6, 64, 64, 64);
+    gradient.addColorStop(0, "#081d19");
+    gradient.addColorStop(.51, "#081d196b");
+    gradient.addColorStop(1, "#081d1900");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 128, 128);
+  });
+  return new T.MeshBasicMaterial({ map: shadowMap, transparent: true, depthWrite: false, opacity: .88, polygonOffset: true, polygonOffsetFactor: -1 });
+}
+
+const shade = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+function shadow(parent, finish, w, d) {
+  const mesh = new T.Mesh(shade, finish);
+  mesh.scale.set(w, 1, d);
+  mesh.position.y = .018;
+  parent.add(mesh);
+}
+
+function addMarker(parent, color, radius, hole, alpha = 1) {
+  const geometry = new T.RingGeometry(hole, radius, 64).rotateX(-Math.PI / 2);
+  const material = new T.MeshBasicMaterial({ color, transparent: true, opacity: alpha, depthWrite: false, side: T.DoubleSide });
+  const marker = new T.Mesh(geometry, material);
+  marker.position.y = .019;
+  parent.add(marker);
+  return marker;
+}
+
+function addMarkLabel(parent) {
+  const map = canvasTexture(256, 92, ctx => {
+    ctx.fillStyle = "#132825";
+    ctx.fillRect(0, 0, 256, 92);
+    ctx.strokeStyle = "#a0f6cf";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, 252, 88);
+    ctx.fillStyle = "#9ef0c7";
+    ctx.beginPath();
+    ctx.arc(29, 46, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = "800 29px monospace";
+    ctx.fillText("STOCKTRACE", 50, 56);
+  });
+  const label = new T.Sprite(new T.SpriteMaterial({ map, transparent: true }));
+  label.position.set(0, 2.05, 0);
+  label.scale.set(6.5, 2.32, 1);
+  parent.add(label);
+  return label;
+}
+
+function fallbackCart(parent) {
+  const shape = new T.Group();
+  const shell = material(0x496c64, { roughness: .56 });
+  const top = material(0xa9b9af, { roughness: .58 });
+  const wheel = material(0x172423);
+  piece(shape, box, shell, [.77, .20, .57], [0, .21, 0]);
+  piece(shape, box, top, [.63, .07, .50], [0, .345, 0]);
+  for (const x of [-.238, .238]) for (const z of [-.252, .252]) {
+    const tire = piece(shape, cylinder, wheel, [.19, .095, .19], [x, .103, z]);
+    tire.rotation.x = Math.PI / 2;
+  }
+  parent.add(shape);
+  return shape;
+}
+
+async function cartVisual(parent, shadeMaterial) {
+  const group = new T.Group();
+  parent.add(group);
+  shadow(group, shadeMaterial, 2.4, 2.45);
+  const anchor = new T.Group();
+  group.add(anchor);
+  const placeholder = fallbackCart(anchor);
+  const pivots = [];
+  let modelSource = "Procedural fallback";
+  try {
+    const model = (await new GLTFLoader().loadAsync("/cad/web/mini_cart.glb")).scene;
+    model.scale.setScalar(2.6);
+    model.rotation.y = -Math.PI / 2;
+    anchor.add(model);
+    anchor.remove(placeholder);
+    placeholder.traverse(node => { if (node.material) node.material.dispose(); });
+    modelSource = "Repository mini-cart mesh";
+    model.traverse(object => {
+      if (!object.isMesh) return;
+      object.receiveShadow = true;
+      if (/^wheel_/.test(object.name) && object.geometry?.attributes.position) {
+        object.geometry = object.geometry.clone();
+        object.geometry.computeBoundingBox();
+        const center = object.geometry.boundingBox.getCenter(new T.Vector3());
+        object.geometry.translate(-center.x, -center.y, -center.z);
+        object.position.add(center);
+        pivots.push(object);
+      }
+    });
+  } catch {
+    // A locally cached or remounted scene can still render a route with the fallback mesh.
+  }
+  const mast = material(0x425e58, { roughness: .39, metalness: .46 });
+  piece(anchor, box, mast, [.068, .54, .055], [.04, .51, .28]);
+  const scannerHead = new T.Group();
+  scannerHead.position.set(.04, .797, .29);
+  anchor.add(scannerHead);
+  piece(scannerHead, box, material(0x202b2b), [.18, .106, .11], [0, 0, 0]);
+  const lens = material(0x334b48, { emissive: 0x72e2be, emissiveIntensity: .48, roughness: .17, metalness: .27 });
+  piece(scannerHead, sphere, lens, [.07, .066, .026], [0, -.001, .066]);
+  const lamp = material(0x74e0b4, { emissive: 0x41d4a1, emissiveIntensity: .58, roughness: .36 });
+  piece(anchor, cylinder, lamp, [.078, .050, .078], [-.057, .384, .26]);
+  return { group, pivots, lens, lamp, scannerHead, modelSource };
+}
+
+function actor(scene, shadeMaterial, role) {
+  const person = new T.Group();
+  scene.add(person);
+  shadow(person, shadeMaterial, 1.37, 1.29);
+  const associate = role === "coworker";
+  const shirt = material(associate ? 0x337881 : 0xa46e53, { roughness: .91 });
+  const pants = material(associate ? 0x354e50 : 0x4b4647, { roughness: .97 });
+  const hair = material(associate ? 0x302521 : 0x573e3a);
+  const skin = material(associate ? 0xbb8e68 : 0xa36e5f, { roughness: .84 });
+  const shoe = material(0x202823);
+  const hand = material(0x213434);
+  for (const x of [-.101, .101]) {
+    const z = x < 0 ? -.031 : .048;
+    piece(person, box, shoe, [.145, .115, .243], [x, .083, z + .025]);
+    piece(person, capsule, pants, [.156, .67, .166], [x, .47, z]);
+  }
+  piece(person, capsule, shirt, [.432, .626, .263], [0, 1.157, 0]);
+  piece(person, sphere, skin, [.237, .302, .236], [0, 1.627, .014]);
+  piece(person, sphere, hair, [.244, .144, .242], [0, 1.735, -.018]);
+  const arms = [];
+  for (const x of [-.245, .245]) {
+    const arm = new T.Group();
+    arm.position.set(x, 1.173, 0);
+    arm.rotation.z = x < 0 ? -.147 : .147;
+    person.add(arm);
+    const upper = piece(arm, capsule, shirt, [.144, .259, .145], [0, -.002, 0]);
+    upper.rotation.x = -.10;
+    const lower = piece(arm, capsule, skin, [.108, .272, .117], [0, -.197, .081]);
+    lower.rotation.x = -.54;
+    arms.push(arm);
+    if (x > 0 && associate) {
+      piece(arm, box, hand, [.061, .13, .025], [0, -.288, .18]);
+      const display = new T.MeshBasicMaterial({ color: 0x89e6c8 });
+      piece(arm, box, display, [.050, .108, .002], [0, -.28, .195]);
+    }
+  }
+  if (associate) {
+    const badge = new T.MeshBasicMaterial({ color: 0xf0de9c });
+    piece(person, box, badge, [.113, .046, .008], [.103, 1.322, .13]);
+  }
+  const ring = addMarker(person, associate ? mint : gold, .48, .446, .83);
+  ring.position.y = .023;
+  person.visible = false;
+  return { person, arms };
+}
+
+function obstacleVisual(scene, shadeMaterial) {
+  const group = new T.Group();
+  scene.add(group);
+  shadow(group, shadeMaterial, 2.13, 2.13);
+  const timber = material(0x886b4a, { roughness: .96 });
+  const carton = material(0xbb9c65, { roughness: .93 });
+  const tape = material(0xe6c788, { roughness: .76 });
+  const blob = addMarker(group, gold, .75, .695, .76);
+  blob.position.y = .02;
+  for (const x of [-.34, 0, .34]) piece(group, box, timber, [.097, .071, .79], [x, .046, 0]);
+  for (const z of [-.29, 0, .29]) piece(group, box, timber, [.78, .048, .146], [0, .1, z]);
+  piece(group, box, carton, [.662, .363, .61], [-.02, .305, .012]);
+  piece(group, box, carton, [.358, .315, .455], [.077, .635, -.025]).rotation.y = -.11;
+  piece(group, box, tape, [.08, .009, .594], [-.02, .489, .012]);
+  piece(group, box, tape, [.065, .011, .451], [.077, .793, -.025]).rotation.y = -.11;
+  group.visible = false;
+  return group;
+}
+
+const maxRoute = 6144;
+function track(scene, color, size, alpha) {
+  const geometry = new T.PlaneGeometry(size, size).rotateX(-Math.PI / 2).rotateY(Math.PI / 4);
+  const material = new T.MeshBasicMaterial({ color, transparent: true, opacity: alpha, depthWrite: false, side: T.DoubleSide });
+  const markers = new T.InstancedMesh(geometry, material, maxRoute);
+  markers.count = 0;
+  markers.frustumCulled = false;
+  markers.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  scene.add(markers);
+  const matrix = new T.Matrix4();
+  const point = (x, z, i) => markers.setMatrixAt(i, matrix.makeTranslation(x, .024, z));
+  return {
+    update(points, step) {
+      const start = markers.count;
+      let next = 0;
+      let unused = 0;
+      for (let i = 1; i < points.length && next < maxRoute; i++) {
+        const [x, z] = points[i - 1];
+        const [nx, nz] = points[i];
+        const distance = Math.hypot(x - nx, z - nz);
+        if (!distance) continue;
+        for (let j = unused; j < distance && next < maxRoute; j += step) {
+          point(T.MathUtils.lerp(x, nx, j / distance), T.MathUtils.lerp(z, nz, j / distance), next++);
+          unused = j + step;
+        }
+        unused = Math.max(0, unused - distance);
+      }
+      markers.count = next;
+      if (next || start) markers.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
+
+const centerScratch = new T.Vector3();
+const frustumScratch = new T.Vector3();
+
+function addSweep(scene) {
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.BufferAttribute(new Float32Array(18), 3).setUsage(T.DynamicDrawUsage));
+  const material = new T.MeshBasicMaterial({
+    color: mint, transparent: true, opacity: .115, side: T.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
+  });
+  const field = new T.Mesh(geometry, material);
+  field.frustumCulled = false;
+  scene.add(field);
+  const beamGeo = new T.BufferGeometry();
+  beamGeo.setAttribute("position", new T.BufferAttribute(new Float32Array(6), 3).setUsage(T.DynamicDrawUsage));
+  const beam = new T.Line(beamGeo, new T.LineBasicMaterial({ color: mint, transparent: true, opacity: .66 }));
+  beam.frustumCulled = false;
+  scene.add(beam);
+  return {
+    update(group, kind, phase, arc, target) {
+      field.visible = ["path", "shelf", "stock", "hold"].includes(kind);
+      beam.visible = field.visible;
+      if (!field.visible) return;
+      const base = group.position;
+      const heading = group.rotation.y;
+      const max = kind === "path" || kind === "hold" ? Math.min(3.8, arc ?? 3.8) : kind === "stock" ? 2.82 : 3.9;
+      let bearing = heading;
+      if (kind !== "path" && kind !== "hold" && target) {
+        const dx = target[0] - base.x;
+        const dz = target[1] - base.z;
+        if (Math.hypot(dx, dz) > .2) bearing = Math.atan2(dx, dz);
+      }
+      const left = bearing - .29;
+      const right = bearing + .29;
+      const x = base.x, z = base.z, y = kind === "path" || kind === "hold" ? .034 : .75;
+      const startY = kind === "path" || kind === "hold" ? .035 : .78;
+      const p = geometry.attributes.position;
+      p.setXYZ(0, x, startY, z);
+      p.setXYZ(1, x + Math.sin(left) * max, y, z + Math.cos(left) * max);
+      p.setXYZ(2, x + Math.sin(bearing) * max, y, z + Math.cos(bearing) * max);
+      p.setXYZ(3, x, startY, z);
+      p.setXYZ(4, x + Math.sin(bearing) * max, y, z + Math.cos(bearing) * max);
+      p.setXYZ(5, x + Math.sin(right) * max, y, z + Math.cos(right) * max);
+      p.needsUpdate = true;
+      const sweep = bearing + Math.sin(phase * 9) * .25;
+      const a = beamGeo.attributes.position;
+      a.setXYZ(0, x, startY + .01, z);
+      a.setXYZ(1, x + Math.sin(sweep) * max, y + .01, z + Math.cos(sweep) * max);
+      a.needsUpdate = true;
+      material.color.setHex(kind === "hold" ? gold : mint);
+      beam.material.color.setHex(kind === "hold" ? gold : mint);
+    },
+  };
+}
+
+function resolveZone(zone) {
+  if (Array.isArray(zone)) return { at: zone, extent: 7.6 };
+  const target = [...DEPARTMENTS, ...AISLES].find(entry => entry.id === zone);
+  if (!target) return null;
+  const [x, z, w, d] = target.rect;
+  if (target.number) return { at: [x + w / 2, z + d / 2], extent: Math.max(w * .79, d) };
+  return { at: [x + w / 2, z + d / 2], extent: Math.max(w, d) };
+}
+
+export async function createStoreScene(canvas) {
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
+  const gl = renderer.getContext();
+  const diagnostics = gl.getExtension("WEBGL_debug_renderer_info");
+  const device = diagnostics ? gl.getParameter(diagnostics.UNMASKED_RENDERER_WEBGL) : "";
+  const constrained = /swiftshader|llvmpipe|softpipe|software|v3d/i.test(device) ||
+    (globalThis.navigator?.hardwareConcurrency ?? 8) <= 4;
+  const ratioCeiling = Math.min(globalThis.devicePixelRatio || 1, constrained ? 1 : 1.6);
+  const budget = constrained ? 320_000 : 1_500_000;
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.01;
+  renderer.shadowMap.enabled = !constrained;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
+
+  const [fx, fz, fw, fd] = FLOOR.bounds;
+  const centerX = fx + fw / 2;
+  const centerZ = fz + fd / 2;
+  const scene = new T.Scene();
+  scene.background = new T.Color(0x182b2d);
+  sceneLighting(scene, centerX, centerZ);
+  const shadeMaterial = groundAssets(scene, centerX, centerZ);
+  const furniture = buildFixtures(scene);
+  const robot = await cartVisual(scene, shadeMaterial);
+  const { group } = robot;
+  const ring = addMarker(group, mint, .65, .585, .93);
+  const pulse = addMarker(group, mint, .88, .852, .85);
+  const pin = addMarkLabel(group);
+  const endpoint = addMarker(scene, 0xd2e6af, 1.14, 1.06, .92);
+  const planned = track(scene, 0x158176, .34, .95);
+  const visited = track(scene, 0x40634f, .132, .59);
+  const people = { customer: actor(scene, shadeMaterial, "customer"), coworker: actor(scene, shadeMaterial, "coworker") };
+  const pallet = obstacleVisual(scene, shadeMaterial);
+  const scanner = addSweep(scene);
+
+  const orbit = new T.PerspectiveCamera(42, 1, .56, 420);
+  const map = new T.OrthographicCamera(-1, 1, 1, -1, .1, 333);
+  map.position.set(centerX, 126, centerZ);
+  map.up.set(0, 0, -1);
+  map.lookAt(centerX, 0, centerZ);
+  const chase = new T.PerspectiveCamera(53, 1, .023, 240);
+  const controls = new OrbitControls(orbit, canvas);
+  controls.enableDamping = true;
+  controls.dampingFactor = .12;
+  controls.minDistance = 2.1;
+  controls.maxDistance = 275;
+  controls.maxPolarAngle = Math.PI / 2.07;
+  controls.minPolarAngle = .055;
+  controls.zoomToCursor = true;
+  controls.listenToKeyEvents(canvas);
+  const planControls = new OrbitControls(map, canvas);
+  planControls.target.set(centerX, 0, centerZ);
+  planControls.enabled = false;
+  planControls.enableRotate = false;
+  planControls.enableDamping = true;
+  planControls.dampingFactor = .16;
+  planControls.minZoom = .6;
+  planControls.maxZoom = 5.8;
+  planControls.screenSpacePanning = true;
+  planControls.mouseButtons.LEFT = T.MOUSE.PAN;
+  planControls.touches.ONE = T.TOUCH.PAN;
+  planControls.listenToKeyEvents(canvas);
+  planControls.update();
+  const chaseTarget = new T.Vector3();
+  const chaseLook = new T.Vector3();
+  const zoomTo = new T.Vector3();
+  const zoomAt = new T.Vector3();
+  const prev = new T.Vector3();
+  const facing = new T.Vector3();
+  const normalized = new T.Vector3(.105, .875, .472).normalize();
+  const overviewCenter = new T.Vector3(centerX, .20, centerZ);
+  let mode = "overview";
+  let width = 0, height = 0, pixelRatio = 1;
+  let followReady = false;
+  let orbitMoving = false, overviewAtHome = true, needsRedraw = true;
+  let lastRoute, lastTo, lastTrail, lastTrailSize = 0;
+  let lastScenario;
+  let angle = 0;
+  let initialized = false;
+  let previousElapsed, previousState, previousPhase, previousFocus;
+
+  function resetOverview() {
+    const aspect = Math.max(.55, orbit.aspect);
+    let distance = Math.max(fd * .54, fw * .53 / aspect) / Math.tan(T.MathUtils.degToRad(orbit.fov / 2));
+    const projection = new T.Vector3();
+    const perimeter = [...FLOOR.outline, ...FLOOR.stockroom];
+    for (let i = 0; i < 5; i++) {
+      orbit.position.copy(overviewCenter).addScaledVector(normalized, distance);
+      orbit.lookAt(overviewCenter);
+      orbit.updateMatrixWorld();
+      let bound = 1;
+      for (const [x, z] of perimeter) {
+        projection.set(x, 1.2, z).project(orbit);
+        bound = Math.max(bound, Math.abs(projection.x) / .94, Math.abs(projection.y) / .90);
+      }
+      if (bound <= 1.001) break;
+      distance *= Math.min(1.4, bound * 1.02);
+    }
+    controls.target.copy(overviewCenter);
+    controls.update();
+    orbitMoving = false;
+    overviewAtHome = true;
+    needsRedraw = true;
+  }
+
+  function setCamera(next) {
+    if (!["overview", "map", "follow", "onboard"].includes(next)) return;
+    const changed = mode !== next;
+    mode = next;
+    needsRedraw = true;
+    controls.enabled = mode === "overview";
+    planControls.enabled = mode === "map";
+    followReady = false;
+    if (changed && mode === "overview") resetOverview();
+  }
+
+  function focus(zone) {
+    const frame = resolveZone(zone);
+    if (!frame) {
+      resetOverview();
+      return false;
+    }
+    setCamera("overview");
+    const [x, z] = frame.at;
+    zoomAt.set(x, .24, z);
+    zoomTo.copy(zoomAt).addScaledVector(normalized, Math.max(9.8, frame.extent * 2.17));
+    orbitMoving = true;
+    overviewAtHome = false;
+    return true;
+  }
+
+  controls.addEventListener("change", () => { needsRedraw = true; });
+  planControls.addEventListener("change", () => { needsRedraw = true; });
+  controls.addEventListener("start", () => { orbitMoving = false; overviewAtHome = false; });
+  resetOverview();
+
+  function size() {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (!w || !h || w === width && h === height) return;
+    width = w;
+    height = h;
+    const aspect = w / h;
+    pixelRatio = Math.min(ratioCeiling, Math.sqrt(budget / (w * h)));
+    renderer.setPixelRatio(pixelRatio);
+    renderer.setSize(w, h, false);
+    needsRedraw = true;
+    orbit.aspect = chase.aspect = aspect;
+    orbit.updateProjectionMatrix();
+    chase.updateProjectionMatrix();
+    const halfHeight = Math.max(fd * .553, fw * .535 / aspect);
+    Object.assign(map, { left: -halfHeight * aspect, right: halfHeight * aspect, top: halfHeight, bottom: -halfHeight });
+    map.updateProjectionMatrix();
+    if (overviewAtHome) resetOverview();
+  }
+
+  function render(state, fraction = 0, dt = 1 / 30) {
+    if (!state) return;
+    size();
+    if (!width || !height) return;
+    const ms = state.elapsed ?? 0;
+    const elapsed = ms / 1000;
+    const step = Math.min(.24, Math.max(.001, dt));
+    const [x, z] = state.from ?? state.position ?? WAYPOINTS.dock;
+    const [tx, tz] = state.to ?? state.position ?? WAYPOINTS.dock;
+    const t = T.MathUtils.clamp(fraction, 0, 1);
+    if (initialized) prev.copy(group.position);
+    group.position.set(T.MathUtils.lerp(x, tx, t), .012, T.MathUtils.lerp(z, tz, t));
+    const heading = state.heading ?? 0;
+    if (!initialized) { angle = heading; prev.copy(group.position); }
+    const a = Math.atan2(Math.sin(heading - angle), Math.cos(heading - angle));
+    angle += Math.abs(a) <= .001 ? a : a * (1 - Math.exp(-step * 9.5));
+    group.rotation.y = angle;
+    const travel = prev.distanceTo(group.position);
+    const roll = -((state.travelled ?? 0) + Math.hypot(tx - x, tz - z) * t) / (.015 * 2.6);
+    for (const wheel of robot.pivots) wheel.rotation.z = roll;
+    const scenarioChanged = state.scenario !== lastScenario;
+    if (scenarioChanged) {
+      lastScenario = state.scenario;
+      furniture.setScenario(lastScenario);
+    }
+    robot.scannerHead.rotation.x = T.MathUtils.clamp(((state.hardware?.servoUs ?? 1500) - 1500) / 300, -1, 1) * .52;
+    const phase = state.phaseKind;
+    const glow = phase === "hold" ? gold : mint;
+    robot.lamp.emissive.setHex(glow);
+    robot.lamp.emissiveIntensity = phase === "hold" ? .6 + Math.sin(elapsed * 6.5) * .3 : phase === "travel" ? .44 : .95;
+    robot.lens.emissiveIntensity = phase === "path" || phase === "shelf" || phase === "stock" ? 1.3 : .37;
+    const overview = mode === "overview" || mode === "map";
+    ring.visible = overview;
+    pulse.visible = overview;
+    pin.visible = overview;
+    const pinScale = mode === "overview" ? T.MathUtils.clamp(orbit.position.distanceTo(group.position) / 26, 1.7, 6.15) : 6.1;
+    pin.scale.set(pinScale, pinScale * .359, 1);
+    ring.scale.set(overview ? 1.58 : 1, 1, overview ? 1.58 : 1);
+    const beat = 1.18 + ((elapsed * 1.2) % 1) * .7;
+    pulse.scale.set(beat, 1, beat);
+    pulse.material.opacity = (1.87 - beat) * .7;
+    ring.material.color.setHex(glow);
+    if (state.focus?.position) {
+      endpoint.position.set(state.focus.position[0], .022, state.focus.position[1]);
+      endpoint.visible = !state.done;
+    } else endpoint.visible = false;
+
+    if (state.route !== lastRoute || state.to !== lastTo) {
+      lastRoute = state.route;
+      lastTo = state.to;
+      planned.update([[tx, tz], ...(lastRoute ?? [])], .57);
+    }
+    if (state.trail !== lastTrail || (state.trail?.length ?? 0) !== lastTrailSize) {
+      lastTrail = state.trail;
+      lastTrailSize = state.trail?.length ?? 0;
+      visited.update(lastTrail ?? [], .91);
+    }
+
+    pallet.visible = Boolean(state.obstacle);
+    if (pallet.visible) pallet.position.set(state.obstacle[0], 0, state.obstacle[1]);
+    for (const [role, { person, arms }] of Object.entries(people)) {
+      const model = state.actors?.[role];
+      person.visible = Boolean(model?.position);
+      if (!person.visible) continue;
+      person.position.set(model.position[0], 0, model.position[1]);
+      person.rotation.y = Math.atan2(group.position.x - person.position.x, group.position.z - person.position.z);
+      arms[0].rotation.x = Math.sin(elapsed * 2.01) * .07;
+      arms[1].rotation.x = phase === "customer" || phase === "notify" ? -.49 + Math.sin(elapsed * 5.2) * .17 : 0;
+    }
+    const scanTarget = state.focus?.id?.startsWith("aisle-")
+      ? AISLES.find(aisle => aisle.id === state.focus.id)?.rect
+      : null;
+    const sensorPoint = state.focus?.scanPoint ?? (scanTarget ? [scanTarget[0] + scanTarget[2] / 2, scanTarget[1] + scanTarget[3] / 2] : state.focus?.position);
+    scanner.update(group, phase, elapsed, state.pathEvidence?.rangeM, sensorPoint);
+
+    let camera = orbit;
+    let cameraMoving = false;
+    if (mode === "overview") {
+      if (orbitMoving) {
+        const lerp = 1 - Math.exp(-step * 5.4);
+        orbit.position.lerp(zoomTo, lerp);
+        controls.target.lerp(zoomAt, lerp);
+        if (orbit.position.distanceToSquared(zoomTo) < .0003) orbitMoving = false;
+      }
+      controls.update();
+    } else if (mode === "map") {
+      camera = map;
+      planControls.update();
+    } else {
+      camera = chase;
+      facing.set(Math.sin(angle), 0, Math.cos(angle));
+      const lerp = followReady ? 1 - Math.exp(-step * (mode === "onboard" ? 13 : 5.5)) : 1;
+      if (mode === "onboard") {
+        centerScratch.copy(group.position).addScaledVector(facing, .39);
+        centerScratch.y = .93;
+        frustumScratch.copy(group.position).addScaledVector(facing, 6.5);
+        frustumScratch.y = 1.27;
+      } else {
+        centerScratch.copy(group.position).addScaledVector(facing, -3.38);
+        centerScratch.y = 3.34;
+        frustumScratch.copy(group.position).addScaledVector(facing, 1.28);
+        frustumScratch.y = .61;
+      }
+      cameraMoving = !followReady || chaseTarget.distanceToSquared(centerScratch) > .0002 ||
+        chaseLook.distanceToSquared(frustumScratch) > .0002;
+      chaseTarget.lerp(centerScratch, lerp);
+      chaseLook.lerp(frustumScratch, lerp);
+      camera.position.copy(chaseTarget);
+      camera.lookAt(chaseLook);
+      followReady = true;
+    }
+    const changing = state !== previousState || ms !== previousElapsed || phase !== previousPhase
+      || state.focus !== previousFocus || travel > .0002 || Math.abs(a) > .002 || orbitMoving;
+    if (!initialized || changing || needsRedraw || cameraMoving || scenarioChanged) {
+      renderer.render(scene, camera);
+      needsRedraw = false;
+    }
+    previousElapsed = ms;
+    previousState = state;
+    previousPhase = phase;
+    previousFocus = state.focus;
+    initialized = true;
+  }
+
+  return {
+    render, setCamera, focus, modelSource: robot.modelSource,
+    stats() {
+      const { calls, triangles } = renderer.info.render;
+      return { drawCalls: calls, triangles, pixelRatio, tier: constrained ? "constrained" : "standard" };
+    },
+    dispose() {
+      controls.stopListenToKeyEvents();
+      planControls.stopListenToKeyEvents();
+      controls.dispose();
+      planControls.dispose();
+      const resources = new Set();
+      scene.traverse(object => {
+        if (object.geometry) resources.add(object.geometry);
+        if (!object.material) return;
+        for (const surface of Array.isArray(object.material) ? object.material : [object.material]) {
+          for (const value of Object.values(surface)) if (value?.isTexture) resources.add(value);
+          resources.add(surface);
+        }
+      });
+      for (const disposable of resources) disposable.dispose();
+      renderer.dispose();
+    },
+  };
+}

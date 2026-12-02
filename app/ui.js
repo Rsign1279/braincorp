@@ -46,7 +46,10 @@ function honesty() {
 
 function nav() {
   document.querySelectorAll("#tabs a").forEach((a) => {
-    a.classList.toggle("active", a.dataset.view === view());
+    const active = a.dataset.view === view();
+    a.classList.toggle("active", active);
+    if (active) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
   });
 }
 

@@ -2,6 +2,7 @@
 // Never touches app state; views change only through the existing #hash routing in ui.js.
 const views = ["picker", "stocker", "twin", "runner"];
 const consoleEl = document.getElementById("console");
+const immersive = new Set(["#autonomy", "#store", "#hardware"]);
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function toConsole() {
@@ -17,10 +18,10 @@ document.addEventListener("click", (ev) => {
     closeMenu();
     return;
   }
-  const link = ev.target.closest('#tabs a, a[href="#autonomy"]');
+  const link = ev.target.closest('#tabs a, a[href="#autonomy"], a[href="#store"], a[href="#hardware"]');
   if (link) {
     closeMenu();
-    if (link.hash === "#autonomy") requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    if (immersive.has(link.hash)) requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "instant" }));
     else setTimeout(toConsole, 0);
   }
 });

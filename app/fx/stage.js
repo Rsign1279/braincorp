@@ -220,8 +220,9 @@ function start() {
     schedule();
   }
 
+  const immersive = new Set(["#autonomy", "#store", "#hardware"]);
   function schedule() {
-    if (running || document.hidden || location.hash === "#autonomy") return;
+    if (running || document.hidden || immersive.has(location.hash)) return;
     const ct = consoleEl ? consoleEl.getBoundingClientRect().top : innerHeight;
     // Hold the last frame while the console fills the screen (saves the Pi 5's CPU).
     if ((ct < -40 || reduce) && !dirty) return;

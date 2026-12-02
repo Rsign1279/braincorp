@@ -23,28 +23,53 @@ function mountPersistent(name, main, build, wire) {
 }
 const slot = (name) => `<div data-ext="${name}"></div>`;
 
-let autonomy;
-let autonomyLoading;
-function mountAutonomy(main) {
-  const placeholder = main.querySelector('[data-ext="autonomy"]');
-  if (!placeholder) return;
-  if (autonomy) {
-    placeholder.replaceWith(autonomy);
-    autonomy.resumeRendering();
-    return;
+const immersive = new Set(["autonomy", "store", "hardware"]);
+let focusAfterNavigation;
+document.addEventListener("click", event => {
+  const link = event.target.closest?.("a[href^='#']");
+  if (event.detail === 0 && link && !link.closest("#tabs") && immersive.has(link.hash.slice(1)) && link.hash !== location.hash) {
+    focusAfterNavigation = link.hash.slice(1);
   }
-  autonomyLoading ??= import("./autonomy/view.js").then(({ buildAutonomy }) => {
-    autonomy = buildAutonomy();
-    mountAutonomy(main);
-  }).catch(() => {
-    autonomyLoading = null;
-    const el = main.querySelector('[data-ext="autonomy"]');
-    if (el) el.textContent = "The simulator could not load. Reload the page to try again.";
-  });
+});
+
+function lazyView(name, title, load) {
+  let content;
+  let pending;
+  function attach(main) {
+    const placeholder = main.querySelector(`[data-ext="${name}"]`);
+    if (!placeholder) return;
+    if (content) {
+      placeholder.replaceWith(content);
+      content.resumeRendering?.();
+      if (focusAfterNavigation === name) {
+        focusAfterNavigation = undefined;
+        const heading = content.querySelector("h2");
+        heading?.setAttribute("tabindex", "-1");
+        heading?.focus({ preventScroll: true });
+      }
+      return;
+    }
+    pending ??= load().then(build => {
+      content = build();
+      attach(main);
+    }).catch(error => {
+      pending = null;
+      console.warn(`${title} failed to load:`, error.message);
+      const el = main.querySelector(`[data-ext="${name}"]`);
+      if (el) el.textContent = `${title} could not load. Reload the page to try again.`;
+    });
+  }
+  return {
+    render: () => `<p data-ext="${name}" role="status">Loading ${title.toLowerCase()}…</p>`,
+    mount: attach,
+    pause: () => content?.pauseRendering?.(),
+  };
 }
 
 globalThis.StockTraceViews = {
-  autonomy: { render: () => '<p data-ext="autonomy" role="status">Loading the 3D simulator…</p>', mount: mountAutonomy },
+  autonomy: lazyView("autonomy", "3D simulator", () => import("./autonomy/view.js").then(x => x.buildAutonomy)),
+  store: lazyView("store", "Store operations", () => import("./store/view.js").then(x => x.buildStore)),
+  hardware: lazyView("hardware", "Hardware inspector", () => import("./hardware/view.js").then(x => x.buildHardwareView)),
   shelf: { render: () => slot("shelf"), mount: (main) => mountPersistent("shelf", main, buildShelfRoot, wireShelf) },
   lab: { render: () => slot("lab"), mount: (main) => mountPersistent("lab", main, buildLabRoot) },
   fool: { render: () => slot("fool"), mount: (main) => mountPersistent("fool", main, buildFoolRoot) },
@@ -165,6 +190,8 @@ async function mountTwin(main, state) {
 
 const VIEW_COPY = {
   autonomy: ["3D Simulator", ""],
+  store: ["Store Operations", ""],
+  hardware: ["Hardware", ""],
   picker: ["Picker", "Where the case was last seen, which sighting is stale, and where to look now."],
   stocker: ["Stocker", "Claim the task, scan the tote and the bay, put the tote on the cart, then confirm the count on the shelf."],
   twin: ["Twin view", "The cart, the rack and the bays, with the weights and lights the engine reports."],
@@ -184,7 +211,9 @@ const VIEW_NOTE = {
 };
 
 function frame(view) {
-  if (view === "autonomy") document.body.classList.remove("on-landing");
+  const previous = document.body.dataset.currentView;
+  if (previous !== view) globalThis.StockTraceViews[previous]?.pause?.();
+  if (immersive.has(view)) document.body.classList.remove("on-landing");
   document.body.dataset.currentView = view;
   const [title, lede] = VIEW_COPY[view] ?? VIEW_COPY.twin;
   const t = document.getElementById("view-title");
@@ -214,7 +243,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 {
   const sync = () => {
     const c = document.getElementById("console");
-    if (c) document.body.classList.toggle("on-landing", document.body.dataset.currentView !== "autonomy" && scrollY + innerHeight * 0.4 < c.offsetTop);
+    if (c) document.body.classList.toggle("on-landing", !immersive.has(document.body.dataset.currentView) && scrollY + innerHeight * 0.4 < c.offsetTop);
   };
   addEventListener("scroll", sync, { passive: true });
   addEventListener("resize", sync);

@@ -75,7 +75,7 @@ export function installStaticApi() {
   globalThis.fetch = (input, init) => {
     const raw = typeof input === "string" ? input : input?.url;
     const url = new URL(raw, location.href);
-    if (url.origin === location.origin && url.pathname.startsWith("/api/")) {
+    if (url.origin === location.origin && url.pathname.startsWith("/api/") && url.pathname !== "/api/store-agent") {
       return callApi(url.pathname + url.search, init);
     }
     return realFetch(input, init);

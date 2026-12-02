@@ -37,6 +37,7 @@ try {
   await page.getByRole("button", { name: "Map", exact: true }).click();
   await page.getByRole("button", { name: "Onboard", exact: true }).click();
   await page.getByRole("button", { name: "Follow", exact: true }).click();
+  await page.getByRole("button", { name: "Mission controls", exact: true }).click();
   await page.locator('[data-option="speed"]').selectOption("12");
 
   for (const [scenario, counts] of [
@@ -52,7 +53,7 @@ try {
     for (const [key, value] of Object.entries(counts)) assert.equal(await page.locator(`[data-count="${key}"]`).textContent(), value, `${scenario}:${key}`);
     if (scenario === "stock") assert.match(await page.locator('[data-field="inventory"]').textContent(), /Shelf 0 of 2 expected.+Reserve 2/);
     if (scenario === "assist") {
-      assert.equal(await page.locator("[data-option=voice]").isChecked(), false);
+      assert.equal(await page.getByRole("button", { name: "Spoken replies" }).getAttribute("aria-pressed"), "false");
       assert.equal(await page.locator('[data-field="notification-status"]').textContent(), "Acknowledged");
       const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download log" }).click()]);
       const report = JSON.parse(await readFile(await file.path(), "utf8"));
@@ -64,7 +65,7 @@ try {
     }
   }
 
-  await page.locator('.ops-title a[href="#hardware"]').click();
+  await page.locator('#tabs a[href="#hardware"]').click();
   await page.getByRole("heading", { name: "Exploded assembly" }).waitFor();
   await page.waitForFunction(() => document.querySelector(".parts-scene")?.getAttribute("aria-busy") === "false");
   assert(await rendered(page.locator(".parts-scene canvas")), "Hardware model produced varied pixels");

@@ -244,6 +244,14 @@ export const STORE_COMMAND_ITEMS = [...commandItems].map(([id, { label, zoneId }
 const commandVerbs = { scan: "Scan", navigate: "Navigate to", handoff: "Deliver to" };
 
 function resolveCommand(task) {
+  if (task?.type === "associate") {
+    const { channel, text } = task;
+    const message = typeof text === "string" ? text.trim() : "";
+    if (!["phone", "text", "voice"].includes(channel) || !message || message.length > 240) {
+      throw new Error("Choose a short message and a supported virtual channel.");
+    }
+    return { summary: `Contact ${associate.name} by ${channel}`, task: { type: "associate", channel, text: message } };
+  }
   if (!task || !Object.hasOwn(commandVerbs, task.type)) throw new Error("Unknown store command type");
   const { type, zoneId } = task;
   const target = commandTargets.get(zoneId);
@@ -304,7 +312,9 @@ export function createStoreMission({ scenario = "sweep", task, initialPosition, 
     phase: "Briefing", phaseKind: "briefing", stage: 0,
     elapsed: 0, duration: 0, done: false, result: "pending", resultSummary: "",
     position, from: position, to: position, heading: initialHeading, travelled: 0, route: [], trail: [position], obstacle: null,
-    focus: { id: destination.id, label: command?.task.zoneLabel ?? dock.name, position: destination.approach },
+    focus: command?.task.type === "associate"
+      ? { id: "associate", label: associate.name, position }
+      : { id: destination.id, label: command?.task.zoneLabel ?? dock.name, position: destination.approach },
     pathEvidence: inspectPath(position, null), mapRevision: 1,
     frame: null, observation: "Waiting for a virtual camera frame.", evidence: [], visited: [],
     actors: {
@@ -466,22 +476,22 @@ export function createStoreMission({ scenario = "sweep", task, initialPosition, 
     });
   }
 
-  function notify(item, text, acknowledged, reply = "Got it. I’ll take this task.") {
-    wait("Send virtual team alert", "notify", 1050, () => {
+  function notify(item, text, acknowledged, reply = "Got it. I’ll take this task.", channel = "phone") {
+    wait(channel === "voice" ? "Speak to the virtual associate" : "Send virtual team alert", "notify", 1050, () => {
       state.payload = {
         id: `alert-${eventId + 1}`, item: item.label, recipient: associate.name,
-        channel: "simulated phone", status: "sent", sentAt: state.elapsed, acknowledgedAt: null,
+        channel: `simulated ${channel}`, status: "sent", sentAt: state.elapsed, acknowledgedAt: null,
       };
       state.checks.communication = "sent";
       state.stage++;
-      say("ST-01", associate.name, text, "phone");
+      say("ST-01", associate.name, text, channel);
       wait("Await coworker acknowledgment", "notify", 1900, () => {
         state.payload.status = "acknowledged";
         state.payload.acknowledgedAt = state.elapsed;
         state.checks.communication = "passed";
         state.counters.handoffs++;
         state.stage++;
-        say(associate.name, "ST-01", reply, "text");
+        say(associate.name, "ST-01", reply, channel === "voice" ? "voice" : "text");
         acknowledged();
       });
     });
@@ -577,7 +587,20 @@ export function createStoreMission({ scenario = "sweep", task, initialPosition, 
   }
 
   function runCommand() {
-    const { target, item, task: { type, zoneLabel } } = command;
+    const { target, item, task: { type, zoneLabel, channel, text } } = command;
+    if (type === "associate") {
+      if (channel === "voice") {
+        state.actors.coworker = placeAssociate(state.position, state.heading);
+        if (!state.actors.coworker) {
+          finish("No clear space for a voice exchange. Try messaging Jordan.", "needs-review");
+          return;
+        }
+      }
+      notify({ label: "Associate request" }, text, () => {
+        finish(`Jordan acknowledged the simulated ${channel} message.`);
+      }, "I received your message. I’ll follow up if it needs a store action.", channel);
+      return;
+    }
     if (type === "navigate") {
       drive(target, () => {
         state.visited.push(target.id);

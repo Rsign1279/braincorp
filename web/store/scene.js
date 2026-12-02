@@ -1,12 +1,27 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { AISLES, DEPARTMENTS, FLOOR, WAYPOINTS } from "./layout.js";
+import { AISLES, DEPARTMENTS, FIXTURES, FLOOR, WAYPOINTS } from "./layout.js";
 import { buildFixtures, canvasTexture } from "./scene-fixtures.js";
 
 const mint = 0x8ff2c9;
 const gold = 0xffc478;
 const dark = 0x243633;
+const cartLayer = 1;
+const cameraForward = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI);
+const overviewDirection = new T.Vector3(.105, .875, .472).normalize();
+const fixtureHeights = { cooler: 2.33, produce: 1.80, counter: 1.58, apparel: 1.61, pallet: 1.62 };
+const followObstructions = FIXTURES.map(({ kind, category, rect: [x, z, w, d] }) => {
+  const top = fixtureHeights[kind] ?? (kind === "island" && category === "electronics" ? 1.5 : 2.03);
+  return new T.Box3(new T.Vector3(x - .08, 0, z - .08), new T.Vector3(x + w + .08, top, z + d + .08));
+});
+for (const { rect: [x, z, w, d] } of AISLES) {
+  for (const end of [x, x + w]) {
+    followObstructions.push(new T.Box3(new T.Vector3(end - .13, 1.99, z - .2), new T.Vector3(end + .13, 2.72, z + d + .2)));
+  }
+}
+const boom = new T.Ray();
+const boomHit = new T.Vector3();
 const box = new T.BoxGeometry();
 const sphere = new T.SphereGeometry(.5, 14, 10);
 const capsule = new T.CapsuleGeometry(.35, .3, 5, 9);
@@ -165,7 +180,11 @@ async function cartVisual(parent, shadeMaterial) {
   anchor.add(scannerHead);
   piece(scannerHead, box, material(0x202b2b), [.18, .106, .11], [0, 0, 0]);
   const lens = material(0x334b48, { emissive: 0x72e2be, emissiveIntensity: .48, roughness: .17, metalness: .27 });
-  piece(scannerHead, sphere, lens, [.07, .066, .026], [0, -.001, .066]);
+  const glass = piece(scannerHead, sphere, lens, [.07, .066, .026], [0, -.001, .066]);
+  const lensMount = new T.Object3D();
+  lensMount.position.copy(glass.position);
+  lensMount.position.z += glass.scale.z / 2 + .002;
+  scannerHead.add(lensMount);
   const lamp = material(0x74e0b4, { emissive: 0x41d4a1, emissiveIntensity: .58, roughness: .36 });
   piece(anchor, cylinder, lamp, [.078, .050, .078], [-.057, .384, .26]);
   const sample = new T.Group();
@@ -175,7 +194,7 @@ async function cartVisual(parent, shadeMaterial) {
   piece(sample, box, material(0xbda674), [.14, .13, .115], [0, .065, 0]);
   piece(sample, box, material(0xddd6b0), [.04, .132, .116], [0, .065, 0]);
   piece(sample, box, material(0xf4ecda), [.078, .04, .002], [.002, .078, .059]);
-  return { group, pivots, lens, lamp, scannerHead, sample, modelSource };
+  return { group, pivots, lens, lensMount, lamp, scannerHead, sample, modelSource };
 }
 
 function actor(scene, shadeMaterial, role) {
@@ -276,9 +295,6 @@ function track(scene, color, size, alpha) {
   };
 }
 
-const centerScratch = new T.Vector3();
-const frustumScratch = new T.Vector3();
-
 function addSweep(scene) {
   const geometry = new T.BufferGeometry();
   geometry.setAttribute("position", new T.BufferAttribute(new Float32Array(18), 3).setUsage(T.DynamicDrawUsage));
@@ -339,6 +355,74 @@ function resolveZone(zone) {
   return { at: [x + w / 2, z + d / 2], extent: Math.max(w, d) };
 }
 
+export function placeLensCamera(camera, mount) {
+  mount.getWorldPosition(camera.position);
+  // The scanner looks out along local +Z and a Three.js camera looks along −Z.
+  mount.getWorldQuaternion(camera.quaternion).multiply(cameraForward);
+}
+
+function overviewNear(distance) {
+  // Keep millimeter-offset floor markings separate at full-store orbit distances.
+  return Math.max(.10, distance * .022);
+}
+
+export function frameStoreOverview(camera) {
+  const [x, z, w, d] = FLOOR.bounds;
+  const center = new T.Vector3(x + w / 2, .20, z + d / 2);
+  const projection = new T.Vector3();
+  const perimeter = [...FLOOR.outline, ...FLOOR.stockroom];
+  camera.updateProjectionMatrix();
+  const halfFov = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
+  let distance = Math.max(d * .54, w * .53 / camera.aspect) / halfFov;
+  for (let i = 0; i < 6; i++) {
+    camera.position.copy(center).addScaledVector(overviewDirection, distance);
+    camera.lookAt(center);
+    camera.updateMatrixWorld();
+    let bound = 1;
+    for (const [x, z] of perimeter) {
+      projection.set(x, 1.2, z).project(camera);
+      bound = Math.max(bound, Math.abs(projection.x) / .94, Math.abs(projection.y) / .90);
+    }
+    if (bound <= 1.001) break;
+    distance *= Math.min(1.4, bound * 1.02);
+  }
+  camera.position.copy(center).addScaledVector(overviewDirection, distance);
+  const maxDistance = Math.max(275, distance * 1.2);
+  camera.near = overviewNear(distance);
+  camera.far = Math.max(420, maxDistance + Math.hypot(w, d));
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  return { center, maxDistance };
+}
+
+function unobstructedLength(subject, eye, obstacles) {
+  boom.origin.copy(subject);
+  boom.direction.subVectors(eye, subject);
+  const length = boom.direction.length();
+  boom.direction.normalize();
+  let visible = length;
+  for (const obstacle of obstacles) {
+    if (obstacle.containsPoint(subject) || !boom.intersectBox(obstacle, boomHit)) continue;
+    visible = Math.min(visible, Math.max(.045, boomHit.distanceTo(subject) - .15));
+  }
+  return visible;
+}
+
+export function clearFollowBoom(eye, subject, obstacles = followObstructions) {
+  let visible = unobstructedLength(subject, eye, obstacles);
+  const length = eye.distanceTo(subject);
+  if (visible < 1.55 && visible < length) {
+    eye.y = Math.max(3.20, eye.y);
+    visible = unobstructedLength(subject, eye, obstacles);
+    if (visible < 1.0) {
+      // In a narrow bay, keep a view of the cart from above the shelf ends.
+      eye.set(subject.x + .12, Math.max(2.95, eye.y), subject.z);
+      visible = unobstructedLength(subject, eye, obstacles);
+    }
+  }
+  eye.copy(subject).addScaledVector(boom.direction, visible);
+}
+
 export async function createStoreScene(canvas) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
   const gl = renderer.getContext();
@@ -372,6 +456,8 @@ export async function createStoreScene(canvas) {
   const ring = addMarker(group, mint, .65, .585, .93);
   const pulse = addMarker(group, mint, .88, .852, .85);
   const pin = addMarkLabel(group);
+  // All exterior views see the cart, including its contact shadow and tracking markers.
+  group.traverse(object => object.layers.set(cartLayer));
   const endpoint = addMarker(scene, 0xd2e6af, 1.14, 1.06, .92);
   const planned = track(scene, 0x158176, .34, .95);
   const visited = track(scene, 0x40634f, .132, .59);
@@ -379,16 +465,21 @@ export async function createStoreScene(canvas) {
   const pallet = obstacleVisual(scene, shadeMaterial);
   const scanner = addSweep(scene);
 
-  const orbit = new T.PerspectiveCamera(42, 1, .56, 420);
+  const orbit = new T.PerspectiveCamera(42, 1, .10, 420);
   const map = new T.OrthographicCamera(-1, 1, 1, -1, .1, 333);
   map.position.set(centerX, 126, centerZ);
   map.up.set(0, 0, -1);
   map.lookAt(centerX, 0, centerZ);
-  const chase = new T.PerspectiveCamera(53, 1, .023, 240);
+  const chase = new T.PerspectiveCamera(52, 1, .10, 240);
+  const onboard = new T.PerspectiveCamera(57, 1, .024, 240);
+  for (const camera of [orbit, map, chase]) camera.layers.enable(cartLayer);
   const controls = new OrbitControls(orbit, canvas);
   controls.enableDamping = true;
   controls.dampingFactor = .12;
-  controls.minDistance = 2.1;
+  controls.rotateSpeed = .77;
+  controls.zoomSpeed = .88;
+  controls.keyPanSpeed = 9;
+  controls.minDistance = 1.35;
   controls.maxDistance = 275;
   controls.maxPolarAngle = Math.PI / 2.07;
   controls.minPolarAngle = .055;
@@ -409,12 +500,16 @@ export async function createStoreScene(canvas) {
   planControls.update();
   const chaseTarget = new T.Vector3();
   const chaseLook = new T.Vector3();
+  const preferredEye = new T.Vector3();
+  const preferredLook = new T.Vector3();
+  const lensWorldPosition = new T.Vector3();
+  const lensWorldRotation = new T.Quaternion();
   const zoomTo = new T.Vector3();
   const zoomAt = new T.Vector3();
   const prev = new T.Vector3();
   const facing = new T.Vector3();
-  const normalized = new T.Vector3(.105, .875, .472).normalize();
-  const overviewCenter = new T.Vector3(centerX, .20, centerZ);
+  const side = new T.Vector3();
+  const chaseSubject = new T.Vector3();
   let mode = "overview";
   let width = 0, height = 0, pixelRatio = 1;
   let followReady = false;
@@ -426,23 +521,9 @@ export async function createStoreScene(canvas) {
   let previousElapsed, previousState, previousPhase, previousFocus;
 
   function resetOverview() {
-    const aspect = Math.max(.55, orbit.aspect);
-    let distance = Math.max(fd * .54, fw * .53 / aspect) / Math.tan(T.MathUtils.degToRad(orbit.fov / 2));
-    const projection = new T.Vector3();
-    const perimeter = [...FLOOR.outline, ...FLOOR.stockroom];
-    for (let i = 0; i < 5; i++) {
-      orbit.position.copy(overviewCenter).addScaledVector(normalized, distance);
-      orbit.lookAt(overviewCenter);
-      orbit.updateMatrixWorld();
-      let bound = 1;
-      for (const [x, z] of perimeter) {
-        projection.set(x, 1.2, z).project(orbit);
-        bound = Math.max(bound, Math.abs(projection.x) / .94, Math.abs(projection.y) / .90);
-      }
-      if (bound <= 1.001) break;
-      distance *= Math.min(1.4, bound * 1.02);
-    }
-    controls.target.copy(overviewCenter);
+    const { center, maxDistance } = frameStoreOverview(orbit);
+    controls.maxDistance = maxDistance;
+    controls.target.copy(center);
     controls.update();
     orbitMoving = false;
     overviewAtHome = true;
@@ -450,14 +531,12 @@ export async function createStoreScene(canvas) {
   }
 
   function setCamera(next) {
-    if (!["overview", "map", "follow", "onboard"].includes(next)) return;
-    const changed = mode !== next;
+    if (!["overview", "map", "follow", "onboard"].includes(next) || mode === next) return;
     mode = next;
     needsRedraw = true;
     controls.enabled = mode === "overview";
     planControls.enabled = mode === "map";
     followReady = false;
-    if (changed && mode === "overview") resetOverview();
   }
 
   function focus(zone) {
@@ -469,7 +548,7 @@ export async function createStoreScene(canvas) {
     setCamera("overview");
     const [x, z] = frame.at;
     zoomAt.set(x, .24, z);
-    zoomTo.copy(zoomAt).addScaledVector(normalized, Math.max(9.8, frame.extent * 2.17));
+    zoomTo.copy(zoomAt).addScaledVector(overviewDirection, Math.max(9.8, frame.extent * 2.17));
     orbitMoving = true;
     overviewAtHome = false;
     return true;
@@ -491,9 +570,10 @@ export async function createStoreScene(canvas) {
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(w, h, false);
     needsRedraw = true;
-    orbit.aspect = chase.aspect = aspect;
-    orbit.updateProjectionMatrix();
-    chase.updateProjectionMatrix();
+    for (const camera of [orbit, chase, onboard]) {
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+    }
     const halfHeight = Math.max(fd * .553, fw * .535 / aspect);
     Object.assign(map, { left: -halfHeight * aspect, right: halfHeight * aspect, top: halfHeight, bottom: -halfHeight });
     map.updateProjectionMatrix();
@@ -510,10 +590,15 @@ export async function createStoreScene(canvas) {
     const [x, z] = state.from ?? state.position ?? WAYPOINTS.dock;
     const [tx, tz] = state.to ?? state.position ?? WAYPOINTS.dock;
     const t = T.MathUtils.clamp(fraction, 0, 1);
-    if (initialized) prev.copy(group.position);
+    const newPose = !initialized || state !== previousState || ms < previousElapsed;
+    prev.copy(group.position);
     group.position.set(T.MathUtils.lerp(x, tx, t), .012, T.MathUtils.lerp(z, tz, t));
     const heading = state.heading ?? 0;
-    if (!initialized) { angle = heading; prev.copy(group.position); }
+    if (newPose) {
+      angle = heading;
+      prev.copy(group.position);
+      followReady = false;
+    }
     const a = Math.atan2(Math.sin(heading - angle), Math.cos(heading - angle));
     angle += Math.abs(a) <= .001 ? a : a * (1 - Math.exp(-step * 9.5));
     group.rotation.y = angle;
@@ -525,7 +610,10 @@ export async function createStoreScene(canvas) {
       lastScenario = state.scenario;
       furniture.setScenario(lastScenario);
     }
-    robot.scannerHead.rotation.x = T.MathUtils.clamp(((state.hardware?.servoUs ?? 1500) - 1500) / 300, -1, 1) * .52;
+    const pitch = T.MathUtils.clamp(((state.hardware?.servoUs ?? 1500) - 1500) / 300, -1, 1) * .52;
+    const pitchError = pitch - robot.scannerHead.rotation.x;
+    const headMoving = Math.abs(pitchError) > .001;
+    robot.scannerHead.rotation.x += newPose || !headMoving ? pitchError : pitchError * (1 - Math.exp(-step * 12));
     robot.sample.visible = state.cargo?.status === "carrying";
     const recipient = state.actors?.coworker;
     deliveredSample.visible = state.cargo?.status === "delivered" && Boolean(recipient);
@@ -589,34 +677,44 @@ export async function createStoreScene(canvas) {
         if (orbit.position.distanceToSquared(zoomTo) < .0003) orbitMoving = false;
       }
       controls.update();
+      const near = overviewNear(orbit.position.distanceTo(controls.target));
+      if (Math.abs(orbit.near - near) > .005) {
+        orbit.near = near;
+        orbit.updateProjectionMatrix();
+      }
     } else if (mode === "map") {
       camera = map;
       planControls.update();
+    } else if (mode === "onboard") {
+      camera = onboard;
+      lensWorldPosition.copy(camera.position);
+      lensWorldRotation.copy(camera.quaternion);
+      placeLensCamera(camera, robot.lensMount);
+      cameraMoving = camera.position.distanceToSquared(lensWorldPosition) > .000001 ||
+        camera.quaternion.angleTo(lensWorldRotation) > .001;
     } else {
       camera = chase;
       facing.set(Math.sin(angle), 0, Math.cos(angle));
-      const lerp = followReady ? 1 - Math.exp(-step * (mode === "onboard" ? 13 : 5.5)) : 1;
-      if (mode === "onboard") {
-        centerScratch.copy(group.position).addScaledVector(facing, .39);
-        centerScratch.y = .93;
-        frustumScratch.copy(group.position).addScaledVector(facing, 6.5);
-        frustumScratch.y = 1.27;
-      } else {
-        centerScratch.copy(group.position).addScaledVector(facing, -3.38);
-        centerScratch.y = 3.34;
-        frustumScratch.copy(group.position).addScaledVector(facing, 1.28);
-        frustumScratch.y = .61;
-      }
-      cameraMoving = !followReady || chaseTarget.distanceToSquared(centerScratch) > .0002 ||
-        chaseLook.distanceToSquared(frustumScratch) > .0002;
-      chaseTarget.lerp(centerScratch, lerp);
-      chaseLook.lerp(frustumScratch, lerp);
+      side.set(facing.z, 0, -facing.x);
+      preferredEye.copy(group.position).addScaledVector(facing, -3.15).addScaledVector(side, .84);
+      preferredEye.y = 2.34;
+      chaseSubject.set(group.position.x, .55, group.position.z);
+      clearFollowBoom(preferredEye, chaseSubject);
+      const moving = x !== tx || z !== tz;
+      const lead = Math.min(moving ? 1.48 : 1, preferredEye.distanceTo(chaseSubject) * .43);
+      preferredLook.copy(group.position).addScaledVector(facing, lead);
+      preferredLook.y = .79;
+      cameraMoving = !followReady || chaseTarget.distanceToSquared(preferredEye) > .0002 ||
+        chaseLook.distanceToSquared(preferredLook) > .0002;
+      chaseTarget.lerp(preferredEye, followReady ? 1 - Math.exp(-step * (travel > .44 ? 11 : 6.8)) : 1);
+      chaseLook.lerp(preferredLook, followReady ? 1 - Math.exp(-step * 9) : 1);
+      if (followReady && (travel > .0002 || Math.abs(a) > .002)) clearFollowBoom(chaseTarget, chaseSubject);
       camera.position.copy(chaseTarget);
       camera.lookAt(chaseLook);
       followReady = true;
     }
     const changing = state !== previousState || ms !== previousElapsed || phase !== previousPhase
-      || state.focus !== previousFocus || travel > .0002 || Math.abs(a) > .002 || orbitMoving;
+      || state.focus !== previousFocus || travel > .0002 || Math.abs(a) > .002 || headMoving || (mode === "overview" && orbitMoving);
     if (!initialized || changing || needsRedraw || cameraMoving || scenarioChanged) {
       renderer.render(scene, camera);
       needsRedraw = false;

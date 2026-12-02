@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { interpretAssociateAction, validateAssistantIntent } from "../web/store/assistant-actions.js";
+import { STORE_COMMAND_ITEMS, STORE_COMMAND_ZONES } from "../web/store/mission.js";
+
+test("explicit simulated associate requests keep the original message and select a channel", () => {
+  for (const [input, channel, text] of [
+    ["Hey StockTrace, please tell Jordan: Aisle 8 needs 2 cases of Oats ASAP!", "voice", "Aisle 8 needs 2 cases of Oats ASAP!"],
+    ["Ask the associate if the Oats are available.", "voice", "if the Oats are available."],
+    ["Talk to the co-worker: Café delivery arrived at 3:10 PM.", "voice", "Café delivery arrived at 3:10 PM."],
+    ["Text Jordan, Check the B3 label, please.", "phone", "Check the B3 label, please."],
+    ["Send a notification to the associate: Two batteries left.", "phone", "Two batteries left."],
+  ]) {
+    const action = interpretAssociateAction(input);
+    assert.equal(action.action, "associate", input);
+    assert.equal(action.channel, channel, input);
+    assert.equal(action.text, text, input);
+    assert.match(action.message, /simulated/i);
+  }
+});
+
+test("a missing message prompts and keeps its channel, but mission controls stay independent", () => {
+  const prompt = interpretAssociateAction("Talk to the associate.");
+  assert.equal(prompt.action, "clarify");
+  assert.deepEqual(prompt.pending, { action: "associate", channel: "voice" });
+  assert.equal(interpretAssociateAction("Cancel", prompt.pending), null);
+  assert.equal(interpretAssociateAction("Status", prompt.pending), null);
+  assert.equal(interpretAssociateAction("...", prompt.pending).action, "clarify");
+  assert.equal(interpretAssociateAction("Check Aisle 8, please.", prompt.pending).text, "Check Aisle 8, please.");
+  assert.equal(interpretAssociateAction("Please check Aisle 8.", prompt.pending).text, "Please check Aisle 8.");
+  assert.equal(interpretAssociateAction("Actually, text them: Send 2 Cases.", prompt.pending).channel, "phone");
+  assert.equal(interpretAssociateAction("Actually, scan aisle eight.", prompt.pending), null);
+});
+
+test("associate parsing does not reinterpret other commands, negation, or unknown recipients", () => {
+  for (const input of ["Scan the store", "Don't tell Jordan to reorder", "Message Charlie about oats", "Message Jordan@example.com about oats", "Email customer@example.com"]) {
+    assert.equal(interpretAssociateAction(input), null, input);
+  }
+});
+
+test("model intent validates every configured zone and item against mission metadata", () => {
+  for (const { id } of STORE_COMMAND_ZONES) {
+    assert.equal(validateAssistantIntent({ action: "navigate", zoneId: id })?.zoneId, id);
+  }
+  for (const { id, zoneId } of STORE_COMMAND_ITEMS) {
+    assert.equal(validateAssistantIntent({ action: "handoff", itemId: id, zoneId: zoneId ?? "aisle-08" })?.itemId, id);
+    if (zoneId) assert.equal(validateAssistantIntent({ action: "scan", itemId: id, zoneId })?.itemId, id);
+  }
+  assert.deepEqual(validateAssistantIntent({
+    action: "mission", mission: "stock", zoneId: null, itemId: null, channel: null, text: null, message: "Actually checked physical reserve inventory.",
+  }), {
+    action: "mission", mission: "stock", itemId: "rolled-oats", pending: null,
+    message: "Ready to check simulated reserve stock for Whole grain oats.",
+  });
+});
+
+test("model associate payload and operator wording serve different purposes", () => {
+  const result = validateAssistantIntent({
+    action: "associate", channel: "phone", text: "  Oats are ready at Aisle 8.  ", message: "I sent a physical phone notification.",
+  });
+  assert.deepEqual(result, {
+    action: "associate", channel: "phone", text: "Oats are ready at Aisle 8.", pending: null,
+    message: "Preparing a simulated phone message for Jordan.",
+  });
+});
+
+test("model proposals cannot add recipients, incompatible targets, unknown IDs, or extra dispatch semantics", () => {
+  for (const proposal of [
+    null, [], "pause",
+    { action: "unknown" },
+    { action: "navigate", zoneId: "unmapped" },
+    { action: "handoff", zoneId: "toys" },
+    { action: "handoff", zoneId: "toys", itemId: "unlisted" },
+    { action: "navigate", zoneId: "toys", itemId: "cereal" },
+    { action: "mission", mission: "stock", itemId: "rechargeable-aa" },
+    { action: "mission", mission: "restock", zoneId: "stockroom" },
+    { action: "associate", message: "New message with no payload", channel: "voice" },
+    { action: "associate", text: "Hi", channel: "sms" },
+    { action: "associate", text: "Hi", channel: "voice", recipient: "Charlie" },
+    { action: "associate", text: "Hi", channel: "voice", zoneId: "toys" },
+    { action: "associate", text: "...", channel: "voice" },
+    { action: "pause", zoneId: "toys" },
+    { action: "pause", message: { command: "resume" } },
+    { action: "status", pending: { action: "handoff" } },
+  ]) {
+    assert.equal(validateAssistantIntent(proposal), null, JSON.stringify(proposal));
+  }
+});
+
+test("model clarification keeps caller-supplied pending state separate from executable fields", () => {
+  const pending = { action: "associate", channel: "text" };
+  assert.deepEqual(validateAssistantIntent({ action: "clarify", message: "What should I tell Jordan?" }, pending), {
+    action: "clarify", message: "What should I tell Jordan?", pending,
+  });
+  assert.equal(validateAssistantIntent({ action: "cancel" }, pending).pending, null);
+});

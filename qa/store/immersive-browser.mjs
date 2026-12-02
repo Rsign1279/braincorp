@@ -1,0 +1,367 @@
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+
+const { chromium } = await import(process.env.STOCKTRACE_PLAYWRIGHT_PATH || "playwright");
+const base = process.env.STOCKTRACE_URL || "http://127.0.0.1:4173/";
+const output = process.env.STOCKTRACE_BROWSER_OUTPUT;
+if (output) await mkdir(output, { recursive: true });
+
+const testKey = "xai-immersion-test-key-0000";
+const promptProposal = "A short guided relocation to the detergent fixture suits this rehearsal";
+const promptInvalid = "I wonder whether the western battery display would make a scenic waypoint";
+const promptAbort = "Please opine about the current situation";
+const results = [];
+let releaseDelayedRequest;
+const browser = await chromium.launch({
+  executablePath: process.env.STOCKTRACE_CHROMIUM,
+  args: ["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+});
+
+function deferred() {
+  let resolve;
+  const promise = new Promise(done => { resolve = done; });
+  return { promise, resolve };
+}
+
+function installBrowserDoubles() {
+  const activity = { starts: 0, stops: 0, aborts: 0, abortedFetches: [], spoken: [], providerAudio: [], releasedAudio: [], pausedAudio: 0 };
+  window.__immersiveActivity = activity;
+  const captureFetch = window.fetch.bind(window);
+  window.fetch = (input, options) => {
+    const url = new URL(typeof input === "string" ? input : input.url, location.href);
+    if (url.pathname === "/api/store-agent" && options?.signal) {
+      const text = options.body ? JSON.parse(options.body).text : undefined;
+      options.signal.addEventListener("abort", () => { activity.abortedFetches.push(text); }, { once: true });
+    }
+    return captureFetch(input, options);
+  };
+
+  window.SpeechRecognition = class {
+    start() {
+      activity.starts++;
+      activity.activeDictation = this;
+      queueMicrotask(() => this.onstart?.());
+    }
+    stop() {
+      activity.stops++;
+      queueMicrotask(() => {
+        const line = Object.assign([{ transcript: "Scan aisle eight", confidence: .98 }], { isFinal: true });
+        this.onresult?.({ resultIndex: 0, results: [line] });
+        this.onend?.();
+      });
+    }
+    abort() {
+      activity.aborts++;
+      queueMicrotask(() => {
+        const stale = Object.assign([{ transcript: "Late muted transcript", confidence: .95 }], { isFinal: true });
+        this.onresult?.({ resultIndex: 0, results: [stale] });
+        this.onend?.();
+      });
+    }
+  };
+
+  const revoke = URL.revokeObjectURL.bind(URL);
+  URL.revokeObjectURL = url => { activity.releasedAudio.push(url); revoke(url); };
+  window.Audio = class {
+    constructor(url) { this.url = url; }
+    async play() {
+      activity.providerAudio.push(this.url);
+      queueMicrotask(() => this.onplaying?.());
+    }
+    pause() { activity.pausedAudio++; }
+  };
+  let utterance;
+  activity.finishSpeaking = () => {
+    const finished = utterance;
+    utterance = null;
+    if (finished) finished.dispatchEvent(new Event("end"));
+  };
+  Object.defineProperty(window, "speechSynthesis", {
+    configurable: true,
+    value: {
+      getVoices: () => [],
+      speak(message) {
+        utterance = message;
+        activity.spoken.push(message.text);
+        queueMicrotask(() => message.dispatchEvent(new Event("start")));
+      },
+      cancel() { activity.finishSpeaking(); },
+    },
+  });
+}
+
+async function geometry(page, fullscreen = false) {
+  const bounds = await page.evaluate(() => {
+    const measure = selector => {
+      const rect = document.querySelector(selector).getBoundingClientRect();
+      return { top: rect.top, left: rect.left, bottom: rect.bottom, right: rect.right, height: rect.height, width: rect.width };
+    };
+    return {
+      stage: measure(".ops-stage"), canvas: measure(".ops-world"), input: measure("#ops-command-input"),
+      viewport: { width: innerWidth, height: innerHeight }, pageWidth: document.documentElement.scrollWidth,
+    };
+  });
+  assert(bounds.pageWidth <= bounds.viewport.width + 2, "document fits viewport width");
+  assert(bounds.stage.width >= bounds.viewport.width - 4, "3D stage fills viewport width");
+  assert(bounds.stage.height >= bounds.viewport.height - (fullscreen ? 4 : 85), "3D stage occupies the viewport behind the overlay");
+  for (const key of ["top", "left", "right", "bottom"]) {
+    assert(Math.abs(bounds.canvas[key] - bounds.stage[key]) <= 2, `canvas aligns with stage ${key}`);
+  }
+  assert(bounds.input.width > 70 && bounds.input.height > 34, "command field remains usable inside the overlay");
+  assert(bounds.input.left >= -1 && bounds.input.right <= bounds.viewport.width + 1, "command field stays inside horizontal viewport");
+  assert(bounds.input.top >= 0 && bounds.input.bottom <= bounds.viewport.height + 4, "command field stays visible vertically");
+}
+
+async function camera(page, name) {
+  const button = page.getByRole("button", { name, exact: true });
+  await button.click();
+  assert.equal(await button.getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator(".ops-stage").getAttribute("data-camera-view"), name.toLowerCase());
+}
+
+async function orb(page, state) {
+  await page.waitForFunction(value => document.querySelector(".ops-orb")?.dataset.assistantState === value, state);
+}
+
+async function reply(page, pattern) {
+  await page.waitForFunction(source => {
+    const rows = document.querySelectorAll('.ops-chat [data-sender="assistant"]');
+    return new RegExp(source, "i").test(rows[rows.length - 1]?.textContent);
+  }, pattern.source, { timeout: 25_000 });
+}
+
+function controls(page) {
+  const chat = page.getByRole("log", { name: "Command conversation" });
+  const input = page.getByRole("textbox", { name: "Your message to StockTrace" });
+  return {
+    chat,
+    input,
+    async send(text) {
+      if (text !== undefined) await input.fill(text);
+      await page.getByRole("button", { name: "Send", exact: true }).click();
+    },
+  };
+}
+
+function spokenToggle(page) {
+  return page.getByRole("checkbox", { name: "Spoken replies" })
+    .or(page.getByRole("button", { name: /^(?:Enable |Disable )?Spoken replies/i })).first();
+}
+
+async function openStore(page) {
+  await page.goto(new URL("#store", base).href, { waitUntil: "networkidle" });
+  await page.getByRole("heading", { name: "Store operations" }).waitFor();
+  await page.waitForFunction(() => document.querySelector(".ops-world")?.width > 300);
+}
+
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.addInitScript(installBrowserDoubles);
+
+  const requests = [];
+  const delayedRequest = deferred();
+  let pendingResponse;
+  await page.route("**/api/store-agent", async route => {
+    const request = route.request();
+    const body = request.postDataJSON();
+    requests.push({
+      kind: body?.kind,
+      text: body?.text,
+      authorized: request.headers().authorization === `Bearer ${testKey}`,
+      hasCredentialInBody: request.postData()?.includes(testKey) ?? false,
+    });
+    if (body?.kind === "voice") {
+      await route.fulfill({ status: 200, contentType: "audio/mpeg", body: Buffer.from("ID3 fixture") });
+      return;
+    }
+    const payload = { action: "navigate", mission: null, zoneId: "chemicals", itemId: null, channel: null, text: null, message: "Proposed navigation." };
+    if (body?.text === promptInvalid) payload.zoneId = "../../unsupported-zone";
+    if (body?.text === promptAbort) {
+      pendingResponse = deferred();
+      releaseDelayedRequest = pendingResponse.resolve;
+      delayedRequest.resolve();
+      await pendingResponse.promise;
+    }
+    try {
+      await route.fulfill({ status: 200, json: { message: payload.message, intent: payload } });
+    } catch {
+      // Cancellation closes a network request before its deliberately delayed fixture can answer.
+    }
+  });
+  await openStore(page);
+  await geometry(page);
+  await orb(page, "idle");
+  await page.waitForFunction(() => document.querySelector(".ops-orb canvas").width > 80);
+  for (const name of ["Follow", "Onboard", "Map", "Overview"]) await camera(page, name);
+  await page.getByRole("button", { name: "Enter fullscreen", exact: true }).click();
+  await page.getByRole("button", { name: "Exit fullscreen", exact: true }).waitFor();
+  assert(await page.evaluate(() => document.fullscreenElement?.classList.contains("store-ops") ||
+    document.querySelector(".store-ops").classList.contains("ops-expanded")));
+  await geometry(page, true);
+  await page.getByRole("button", { name: "Exit fullscreen", exact: true }).click();
+  await page.getByRole("button", { name: "Enter fullscreen", exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => Boolean(document.fullscreenElement || document.querySelector(".ops-expanded"))), false);
+  results.push("desktop full-viewport canvas, four camera settings, and fullscreen entry/exit");
+  if (output) await page.screenshot({ path: join(output, "stocktrace-immersive-overview.png") });
+
+  const { chat, send, input } = controls(page);
+  assert.equal(await page.evaluate(() => window.__immersiveActivity.starts), 0, "microphone starts only when asked");
+  await page.getByRole("button", { name: "Start dictation", exact: true }).click();
+  await orb(page, "listening");
+  await page.evaluate(() => window.__immersiveActivity.activeDictation.onspeechstart?.());
+  await orb(page, "hearing");
+  await page.getByRole("button", { name: "Stop dictation", exact: true }).click();
+  await page.waitForFunction(() => document.querySelector("#ops-command-input").value === "Scan aisle eight");
+  assert.equal(await chat.locator('[data-sender="voice"]').count(), 0);
+
+  await input.fill("");
+  await page.getByRole("button", { name: "Start dictation", exact: true }).click();
+  await orb(page, "listening");
+  await page.getByRole("button", { name: "Mute microphone", exact: true }).click();
+  await orb(page, "muted");
+  assert.equal(await input.inputValue(), "", "late transcript cannot populate a muted microphone draft");
+  assert.equal(await page.evaluate(() => window.__immersiveActivity.aborts), 1);
+  await page.getByRole("button", { name: "Unmute microphone", exact: true }).click();
+  await orb(page, "idle");
+  assert.equal(await page.evaluate(() => window.__immersiveActivity.starts), 2, "unmute does not resume capture");
+
+  await page.getByRole("button", { name: "Start dictation", exact: true }).click();
+  await orb(page, "listening");
+  await page.locator('#tabs a[href="#lab"]').click();
+  await page.waitForURL(/#lab$/);
+  await page.locator('#tabs a[href="#store"]').click();
+  await page.waitForURL(/#store$/);
+  await orb(page, "idle");
+  assert.equal(await page.evaluate(() => window.__immersiveActivity.aborts), 2, "leaving the store stops capture");
+  assert.equal(await input.inputValue(), "");
+  results.push("orb follows listening and hearing, dictation stays a draft, and mute and hash changes abort capture");
+
+  assert.deepEqual(await page.evaluate(() => window.__immersiveActivity.spoken), []);
+  await spokenToggle(page).click();
+  await send("How do you verify a restock?");
+  await reply(page, /60 percent/i);
+  await orb(page, "speaking");
+  const utterance = await page.evaluate(() => window.__immersiveActivity.spoken.at(-1));
+  assert.match(utterance, /60 percent/i);
+  await page.evaluate(() => window.__immersiveActivity.finishSpeaking());
+  await orb(page, "idle");
+  await spokenToggle(page).click();
+  results.push("spoken replies are opt-in and drive the speaking orb state");
+
+  const settings = page.getByRole("button", { name: "Grok settings", exact: true });
+  const dialog = page.locator(".ops-settings");
+  const key = dialog.getByLabel("Grok API key");
+  async function connect() {
+    await settings.click();
+    assert.equal(await key.getAttribute("type"), "password", "credential entry is a password field");
+    await key.fill(testKey);
+    await dialog.getByRole("button", { name: "Use key", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(await key.inputValue(), "", "using the key clears the form field");
+    assert.match(await page.locator("[data-connection]").textContent(), /Grok enabled/);
+  }
+  await connect();
+  const spokenBeforeProvider = await page.evaluate(() => window.__immersiveActivity.spoken.length);
+  await spokenToggle(page).click();
+  await orb(page, "speaking");
+  const remoteVoice = await page.evaluate(() => window.__immersiveActivity.providerAudio.at(-1));
+  assert.match(remoteVoice, /^blob:/);
+  assert.equal(await page.evaluate(() => window.__immersiveActivity.spoken.length), spokenBeforeProvider);
+  assert(requests.some(request => request.kind === "voice" && request.authorized));
+  await spokenToggle(page).click();
+  await orb(page, "idle");
+  assert(await page.evaluate(url => window.__immersiveActivity.releasedAudio.includes(url), remoteVoice));
+  results.push("configured replies play mocked provider audio and release its object URL on mute");
+  await send(promptInvalid);
+  await reply(page, /doesn.t match a supported simulated task/i);
+  const run = page.getByRole("button", { name: "Run proposed task", exact: true });
+  assert.equal(await run.count(), 0, "invalid model proposal cannot yield a dispatch button");
+
+  await send(promptProposal);
+  await run.waitFor();
+  assert.equal(await page.locator('[data-field="clock"]').textContent(), "00:00", "proposal remains unstarted before confirmation");
+  assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "pending");
+  await run.click();
+  await reply(page, /navigate.*household chemicals|household chemicals.*navigate/i);
+  await send("Cancel");
+  await reply(page, /mission cancelled/i);
+  assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "cancelled");
+
+  const delayedPost = page.waitForRequest(request => request.url().endsWith("/api/store-agent") && request.postData()?.includes(promptAbort));
+  await send(promptAbort);
+  await delayedPost;
+  await orb(page, "thinking");
+  await delayedRequest.promise;
+  assert(pendingResponse, "the delayed provider fixture should receive the command");
+  await page.locator('#tabs a[href="#lab"]').click();
+  await page.waitForURL(/#lab$/);
+  await page.waitForFunction(prompt => window.__immersiveActivity.abortedFetches.includes(prompt), promptAbort);
+  pendingResponse.resolve();
+  await page.locator('#tabs a[href="#store"]').click();
+  await page.waitForURL(/#store$/);
+  await orb(page, "idle");
+  assert.equal(await run.count(), 0, "aborted reply cannot become a late confirmation");
+  assert.match(await page.locator("[data-connection]").textContent(), /Local assistant/,
+    "leaving Store Operations clears the provider credential");
+  assert(requests.length >= 3);
+  assert(requests.every(request => request.authorized && !request.hasCredentialInBody),
+    "credential appears only in the same-origin request Authorization header");
+  assert.equal(await page.evaluate(keyValue => {
+    const values = [localStorage, sessionStorage].flatMap(storage => Object.values(storage));
+    return [...values, document.cookie, document.body.innerText].some(value => value.includes(keyValue));
+  }, testKey), false, "key stays out of persisted storage and visible text");
+  results.push("Grok credentials stay memory-only, invalid intents are rejected, desktop navigation aborts stale responses, and valid intents await confirmation");
+
+  await connect();
+  await settings.click();
+  await dialog.getByRole("button", { name: "Disconnect Grok", exact: true }).click();
+  if (await dialog.isVisible()) await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  const requestCount = requests.length;
+  await send(promptProposal);
+  await reply(page, /couldn.t tell|supported commands/i);
+  assert.equal(requests.length, requestCount, "disconnect clears the remote credential and uses local handling");
+
+  await page.getByRole("button", { name: "Mission controls", exact: true }).click();
+  await page.locator('[data-option="speed"]').selectOption("12");
+  await page.locator('[data-action="close-telemetry"]').click();
+  await send("Notify Jordan to check the cereal label");
+  await reply(page, /simulated phone message/i);
+  await page.waitForFunction(() => document.querySelector(".store-ops")?.dataset.done === "true", null, { timeout: 30_000 });
+  assert.equal(await page.locator('[data-field="notification-status"]').textContent(), "Acknowledged");
+  assert.match(await page.locator(".ops-dialogue").textContent(), /Jordan.+cereal label|cereal label.+Jordan/i);
+  assert.equal(requests.length, requestCount, "associate exchange is local to the simulation");
+  results.push("disconnect stops remote requests and simulated Jordan acknowledgement remains local");
+  assert.deepEqual(errors, []);
+
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1,
+    isMobile: true, hasTouch: true, serviceWorkers: "block" });
+  await phone.addInitScript(() => {
+    Object.defineProperty(window, "SpeechRecognition", { value: undefined });
+    Object.defineProperty(window, "webkitSpeechRecognition", { value: undefined });
+    HTMLElement.prototype.requestFullscreen = () => Promise.reject(new Error("Fullscreen unavailable in this test browser"));
+  });
+  await openStore(phone);
+  await geometry(phone);
+  assert.equal(await phone.getByRole("button", { name: "Start dictation", exact: true }).isDisabled(), true);
+  await phone.getByRole("button", { name: "Enter fullscreen", exact: true }).click();
+  await phone.getByRole("button", { name: "Exit fullscreen", exact: true }).waitFor();
+  assert.equal(await phone.locator(".store-ops").evaluate(element => element.classList.contains("ops-expanded")), true);
+  await geometry(phone, true);
+  await phone.getByRole("button", { name: "Exit fullscreen", exact: true }).click();
+  assert.equal(await phone.locator(".store-ops").evaluate(element => element.classList.contains("ops-expanded")), false);
+  await controls(phone).send("Help");
+  await reply(phone, /mapped store tasks/i);
+  if (output) await phone.screenshot({ path: join(output, "stocktrace-immersive-mobile.png") });
+  results.push("mobile viewport stays full-screen, expansion works without native fullscreen, and typing remains available without speech");
+  console.log(JSON.stringify({ passed: results.length, results }, null, 2));
+} catch (error) {
+  console.error(JSON.stringify({ completedBeforeFailure: results }, null, 2));
+  throw error;
+} finally {
+  releaseDelayedRequest?.();
+  await browser.close();
+}

@@ -122,3 +122,30 @@ test("invalid destinations, loadouts, and starting poses are rejected explicitly
   assert.throws(() => createStoreMission({ task, initialPosition: [500, 500] }), /outside the accessible route grid/);
   assert.throws(() => createStoreMission({ task, initialHeading: Infinity }), /heading must be finite/);
 });
+
+test("associate exchanges acknowledge voice and phone requests without moving or claiming inventory", () => {
+  for (const channel of ["voice", "text", "phone"]) {
+    const mission = createStoreMission({
+      task: { type: "associate", channel, text: "Please check the oat shelf." },
+      initialPosition: WAYPOINTS.electronics,
+    });
+    const position = mission.state.position;
+    const sent = mission.advance(2_000);
+    assert.equal(sent.payload.channel, `simulated ${channel}`);
+    assert.equal(sent.payload.status, "sent");
+    assert.equal(sent.done, false);
+    assert.equal(Boolean(sent.actors.coworker), channel === "voice");
+    const state = mission.advance(2_000);
+    assert.equal(state.payload.status, "acknowledged");
+    assert(state.payload.acknowledgedAt > state.payload.sentAt);
+    assert.equal(state.result, "complete");
+    assert.deepEqual(state.position, position);
+    assert.deepEqual(state.trail, [position]);
+    assert.equal(state.inventory, null);
+    assert.deepEqual(state.evidence, []);
+    assert.equal(state.dialogue[1].text, "Please check the oat shelf.");
+    assert.equal(state.dialogue[1].channel, channel);
+    assert.equal(state.dialogue[0].channel, channel === "voice" ? "voice" : "text");
+  }
+  assert.throws(() => createStoreMission({ task: { type: "associate", channel: "sms", text: "Hello" } }), /virtual channel/);
+});

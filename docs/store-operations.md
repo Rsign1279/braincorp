@@ -13,20 +13,24 @@ The cart uses the repository mini-cart mesh at an enlarged display scale. Its in
 | Full-store sweep | Run 68 checkpoints across all 14 aisles and 54 public areas. Grocery checkpoints read sample product labels and service checkpoints read location labels. |
 | Find reserve stock | Read two marked empty oat facings in aisle 8, follow the staff doorway to the reserve bin, scan two matching units, and notify an associate in the simulated inbox. |
 | Pathway patrol | Read forward occupancy, stop before a pallet, update the route map, replan while preserving clearance, and return to dock. |
-| Customer assistance | Read a shopper’s question, check the Electronics shelf, ask a simulated associate for help, and give the shopper an update after the reply. The speech switch reads scripted robot replies through the browser. |
+| Customer assistance | Read a shopper’s question, check the Electronics shelf, ask a simulated associate for help, and give the shopper an update after the reply. The spoken replies switch reads the simulated conversation aloud. |
 
 The driving panel exposes the perception, conflict-check, planning and control stages using the app's occupancy sensor model and A* router. These stages are an illustration of a driving stack. Tesla's public Fleet API is a service for Tesla vehicles. [Tesla Fleet API](https://developer.tesla.com/docs/fleet-api/)
 
 ## Ask StockTrace
 
-Open the command console beside the 3D store. Type a request and select **Send**, or use **Mic**, speak, and review the editable transcript before sending it. Dictation uses the browser’s speech support and may require a browser speech service. Typing works without microphone permission. Enable **Speak robot replies** for optional playback.
+The store fills the viewport. Use the button at top right for fullscreen. **Overview** shows the whole store, **Follow** tracks the cart from behind, **Onboard** looks through the simulated scanner, and **Map** shows the overhead floor plan. Open **Mission controls** for scenario presets, scan evidence, the associate inbox, and the downloadable log.
+
+Type a request and select **Send**. **Mic** creates an editable draft through your browser’s speech service. **Mute microphone** ends dictation and blocks new recording. **Spoken replies** controls audio separately. The particle avatar shows listening, hearing, thinking, speaking, and muted states.
 
 - **Scan aisle eight** dispatches a scan at a mapped checkpoint.
-- **Drop off oats** asks for the destination. **Customer Service** sends the simulated cart from its dock with the sample and waits for an associate acknowledgment.
-- **Find rechargeable AA batteries** routes to the matching sample shelf.
+- **Drop off oats** asks for a destination. **Customer Service** sends the cart with the sample and waits for a virtual acknowledgment.
+- **Ask Jordan to check the reserve shelf** starts an in-store voice exchange. **Message Jordan that the sample is ready** sends a simulated phone message. Jordan’s acknowledgment appears in the mission log.
 - **Run the pitch restock demo** opens the mini-cart proof sequence. Watch T02 and A2 get refused, then confirm the visible count at B3. The fresh-evidence window is two minutes on the simulation clock. **What happened?** summarizes the run when you return to Store Operations.
 
-The console interprets supported requests locally. It asks for missing or ambiguous details and runs one task at a time. Pitch answers use the supplied presentation. Its Nov 30 QA figures describe that checkpoint.
+Mapped commands work locally. For conversational requests, open **Grok settings** and paste your own xAI API key. The app sends the text, up to six recent messages, and a bounded snapshot of simulated mission data to xAI. The key lives in memory and clears on disconnect, navigation away from Store Operations, or reload. Playback uses xAI’s Leo voice when available and browser synthesis otherwise. Grok-proposed actions require **Run proposed task** before the local dispatcher can run them.
+
+The simulation runs one mission at a time. It can navigate, scan, check seeded stock, deliver samples, and contact virtual associates. All actions stay in the simulation. Pitch answers use the supplied presentation. Its Nov 30 QA figures describe that checkpoint.
 
 ## Evidence and integrations
 
@@ -45,6 +49,6 @@ npm run build
 node qa/store/pressure.mjs
 ```
 
-For the Chromium check, install Playwright and its Chromium binary, start the static preview, then run `node qa/store/browser.mjs`. Run `node qa/store/commands-browser.mjs` for the text, dictation stub, and associate confirmation flow. Set `STOCKTRACE_URL` to test an existing deployment. Set `STOCKTRACE_BROWSER_OUTPUT` to keep still frames.
+For the Chromium check, install Playwright and its Chromium binary, start the static preview, then run `node qa/store/browser.mjs`. Run `node qa/store/commands-browser.mjs` for typed and dictated commands and pitch confirmation. Run `node qa/store/immersive-browser.mjs` for fullscreen, camera views, mic mute, mocked Grok, and associate messaging. Set `STOCKTRACE_URL` to test an existing deployment. Set `STOCKTRACE_BROWSER_OUTPUT` to keep still frames.
 
 [Pressure results](../qa/store/pressure-results.json) · [Store render](../qa/store/store-preview.png) · [Exploded hardware render](../qa/store/hardware-preview.png)

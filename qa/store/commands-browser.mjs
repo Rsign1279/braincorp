@@ -60,7 +60,9 @@ try {
   const frozen = await page.locator("[data-field=clock]").textContent();
   await page.waitForTimeout(300);
   assert.equal(await page.locator("[data-field=clock]").textContent(), frozen);
+  await page.getByRole("button", { name: "Mission controls", exact: true }).click();
   await page.locator("[data-option=speed]").selectOption("12");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   await type("Resume");
   await answer(/Resuming/i);
   await answer(/acknowledged.*customer service|customer service.*acknowledged/i);

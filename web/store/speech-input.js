@@ -10,7 +10,7 @@ const errors = {
 
 const unavailable = "Microphone transcription is unavailable in this browser. Type your request here.";
 const failed = "The browser could not transcribe speech. Try again or type your request here.";
-const handlers = ["onstart", "onresult", "onerror", "onend"];
+const handlers = ["onstart", "onresult", "onerror", "onend", "onsoundstart", "onsoundend", "onspeechstart", "onspeechend"];
 
 /** One-shot browser dictation. Final transcripts are drafts for the caller to display. */
 export function createSpeechInput({
@@ -18,6 +18,7 @@ export function createSpeechInput({
   language = browser.navigator?.language || "en-US",
   onState = () => {},
   onTranscript = () => {},
+  onActivity = () => {},
 } = {}) {
   const Recognition = [browser.SpeechRecognition, browser.webkitSpeechRecognition]
     .find(implementation => typeof implementation === "function");
@@ -66,6 +67,11 @@ export function createSpeechInput({
     recognition.onstart = () => {
       if (active === session && status === "starting") update("listening", "Listening. Speak your request, then review the transcript.");
     };
+    const activity = hearing => {
+      if (active === session && status === "listening") onActivity(hearing);
+    };
+    recognition.onsoundstart = recognition.onspeechstart = () => activity(true);
+    recognition.onsoundend = recognition.onspeechend = () => activity(false);
     recognition.onresult = event => {
       if (active !== session || session.heard) return;
       const phrases = [];

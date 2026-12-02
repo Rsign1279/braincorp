@@ -192,7 +192,7 @@ try {
     const payload = { action: "navigate", mission: null, zoneId: "chemicals", itemId: null, channel: null, text: null, message: "Proposed navigation." };
     if (body?.text === promptInvalid) payload.zoneId = "../../unsupported-zone";
     if (body?.text === promptMilk) Object.assign(payload, { action: "scan", zoneId: "milk", itemId: "milk" });
-    if (body?.text === promptMilkFollowup) Object.assign(payload, { action: "help", zoneId: null, message: "I confirmed two cartons in the milk cooler." });
+    if (body?.text === promptMilkFollowup) Object.assign(payload, { action: "help", zoneId: "milk", itemId: "milk", message: "I confirmed two cartons in the milk cooler." });
     if (body?.text === promptAbort) {
       pendingResponse = deferred();
       releaseDelayedRequest = pendingResponse.resolve;

@@ -94,3 +94,12 @@ test("model clarification keeps caller-supplied pending state separate from exec
   });
   assert.equal(validateAssistantIntent({ action: "cancel" }, pending).pending, null);
 });
+
+test("read-only model replies discard incidental action parameters", () => {
+  for (const action of ["help", "status", "clarify"]) {
+    const result = validateAssistantIntent({ action, itemId: "milk", zoneId: "milk", message: "I saw two cartons." });
+    assert.equal(result.action, action);
+    assert.equal(result.itemId, undefined);
+    assert.equal(result.zoneId, undefined);
+  }
+});

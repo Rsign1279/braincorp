@@ -72,6 +72,15 @@ export function validateAssistantIntent(intent, pending = null) {
       || (intent.message != null && typeof intent.message !== "string")) return null;
 
   const { action, mission, zoneId, itemId, channel, text } = intent;
+  if (action === "help" || action === "status") {
+    return proposal(action, controls[action], { pending });
+  }
+  if (action === "clarify") {
+    const message = typeof intent.message === "string" ? intent.message.trim() : "";
+    return message
+      ? proposal("clarify", message, { pending })
+      : proposal("clarify", "Please specify a store task, aisle, department, or sample item.", { pending });
+  }
   if (action === "associate") {
     if (!unused(intent, ["mission", "zoneId", "itemId"]) || !channels.has(channel)
         || typeof text !== "string" || text.length > 180 || empty(text.trim())) return null;
@@ -105,12 +114,6 @@ export function validateAssistantIntent(intent, pending = null) {
   }
 
   if (!unused(intent, ["mission", "zoneId", "itemId"])) return null;
-  if (action === "clarify") {
-    const message = typeof intent.message === "string" ? intent.message.trim() : "";
-    return message
-      ? proposal("clarify", message, { pending })
-      : proposal("clarify", "Please specify a store task, aisle, department, or sample item.", { pending });
-  }
   if (!Object.hasOwn(controls, action)) return null;
   return proposal(action, controls[action], { pending: action === "cancel" ? null : pending });
 }

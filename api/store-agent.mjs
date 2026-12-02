@@ -216,17 +216,17 @@ function isMp3(bytes) {
   );
 }
 
-export async function handleAgentRequest(request, { fetchImpl = fetch, localGroqKey } = {}) {
-  const storedKey = identifyAssistantProvider(localGroqKey) === "groq" ? localGroqKey : undefined;
+export async function handleAgentRequest(request, { fetchImpl = fetch, serverGroqKey } = {}) {
+  const storedKey = identifyAssistantProvider(serverGroqKey) === "groq" ? serverGroqKey : undefined;
   const origin = request.headers.get("origin");
   const site = request.headers.get("sec-fetch-site");
   if ((origin && origin !== new URL(request.url).origin) || (site && site !== "same-origin" && site !== "none")) {
     return failure(403, "origin", "Open the assistant from the StockTrace app.");
   }
-  if (request.method === "GET" && storedKey) {
-    return Response.json({ provider: "groq" }, { headers: NO_STORE });
+  if (request.method === "GET") {
+    return Response.json({ provider: storedKey ? "groq" : null }, { headers: NO_STORE });
   }
-  if (request.method !== "POST") return failure(405, "method", "Use POST for the store assistant.", { Allow: "POST" });
+  if (request.method !== "POST") return failure(405, "method", "Use GET for provider status or POST for the store assistant.", { Allow: "GET, POST" });
   const authorization = request.headers.get("authorization");
   const key = authorization === null ? storedKey : /^Bearer (\S+)$/.exec(authorization)?.[1];
   const provider = identifyAssistantProvider(key);
@@ -309,7 +309,7 @@ export async function handleNodeRequest(req, res, { localGroqKey, fetchImpl } = 
     }
     const url = new URL(req.url, base);
     const storedKey = localGroqKey && url.origin === base.origin && isDirectLoopback(req, url) ? localGroqKey : undefined;
-    const response = await handleAgentRequest(new Request(url, init), { fetchImpl, localGroqKey: storedKey });
+    const response = await handleAgentRequest(new Request(url, init), { fetchImpl, serverGroqKey: storedKey });
     res.writeHead(response.status, Object.fromEntries(response.headers));
     res.end(Buffer.from(await response.arrayBuffer()));
   } catch {
@@ -318,4 +318,8 @@ export async function handleNodeRequest(req, res, { localGroqKey, fetchImpl } = 
   }
 }
 
-export default { fetch: handleAgentRequest };
+export default {
+  fetch(request) {
+    return handleAgentRequest(request, { serverGroqKey: process.env.GROQ_API_KEY?.trim() });
+  },
+};

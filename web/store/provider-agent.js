@@ -33,13 +33,13 @@ export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } 
   let managed = false;
   let connection = new AbortController();
 
-  function updateKey(value, nextProvider, useLocalKey = false) {
-    if (key === value && provider === nextProvider && managed === useLocalKey) return;
+  function updateKey(value, nextProvider, useServerKey = false) {
+    if (key === value && provider === nextProvider && managed === useServerKey) return;
     connection.abort();
     connection = new AbortController();
     key = value;
     provider = nextProvider;
-    managed = useLocalKey;
+    managed = useServerKey;
   }
 
   async function post(payload, signal) {
@@ -79,7 +79,7 @@ export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } 
     get provider() { return provider; },
     get managed() { return managed; },
     get remoteVoice() { return provider === "grok"; },
-    async connectLocal() {
+    async connectManaged() {
       if (provider) return;
       const active = connection.signal;
       try {

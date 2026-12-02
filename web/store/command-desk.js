@@ -143,7 +143,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     input.value = "";
     relay.disabled = true;
     if (redactAssistantKeys(request) !== request) {
-      message(agent.managed ? "This preview reads its key from .env.local." : "Paste API keys in Provider settings.");
+      message(agent.managed ? "StockTrace is already using its server key." : "Paste API keys in Provider settings.");
       openSettings();
       return;
     }
@@ -206,16 +206,16 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
   });
   function syncConnection() {
     const label = assistantProviderNames[agent.provider];
-    find("[data-connection]").textContent = agent.managed ? "Groq · private server key" : agent.configured ? `${label} enabled` : "Local assistant";
+    find("[data-connection]").textContent = agent.managed ? "Groq · server key" : agent.configured ? `${label} enabled` : "Local assistant";
     settings.hidden = agent.managed;
     if (agent.managed && dialog.open) dialog.close();
     find("[data-disconnect]").disabled = !agent.configured || agent.managed;
   }
   syncConnection();
   const safeKeyTransport = window.isSecureContext;
-  settings.disabled = !safeKeyTransport;
+  settings.disabled = true;
   function openSettings() {
-    if (!safeKeyTransport || agent.managed || dialog.open) return;
+    if (settings.disabled || agent.managed || dialog.open) return;
     speech.cancel();
     stopVoice();
     keyStatus.textContent = agent.configured ? `${assistantProviderNames[agent.provider]} is enabled for conversational requests.` : "";
@@ -228,7 +228,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     event.preventDefault();
     const value = key.value.trim();
     key.value = "";
-    if (!safeKeyTransport) return;
+    if (settings.disabled || agent.managed) return;
     if (!value) { keyStatus.textContent = "Enter a Groq or xAI API key."; return; }
     const previousProvider = agent.provider;
     try {
@@ -260,7 +260,10 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     setStatus(text) { if (status.textContent !== text) status.textContent = text; },
     cancelRequest: stopRequest,
     openSettings,
-    syncConnection,
+    providerReady() {
+      settings.disabled = !safeKeyTransport;
+      syncConnection();
+    },
     pause() {
       speech.cancel();
       stopRequest();

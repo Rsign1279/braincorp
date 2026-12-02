@@ -28,15 +28,19 @@ Type a request and select **Send**. **Mic** creates an editable draft through yo
 - **Ask Jordan to check the reserve shelf** starts an in-store voice exchange. **Message Jordan that the sample is ready** sends a simulated phone message. Jordan’s acknowledgment appears in the mission log.
 - **Run the pitch restock demo** opens the mini-cart proof sequence. Watch T02 and A2 get refused, then confirm the visible count at B3. The fresh-evidence window is two minutes on the simulation clock. **What happened?** summarizes the run when you return to Store Operations.
 
-Mapped commands work locally. For conversational requests, open **Provider settings** and paste a Groq key (`gsk_…`) or an xAI key (`xai-…`). StockTrace selects the provider from the key and sends your question, up to six recent messages, and a bounded snapshot of simulated mission data. The key lives in memory and clears on disconnect, navigation away from Store Operations, or reload. Spoken replies use browser synthesis with Groq and xAI’s Leo voice when available with Grok. Provider-proposed actions require **Run proposed task**. [Open the key dialog](https://stocktrace-mu.vercel.app/?assistant=settings#store)
+Mapped commands work locally. When the server has a Groq key, visitors can use it automatically. Otherwise, for conversational requests, open **Provider settings** and paste a Groq key (`gsk_…`) or an xAI key (`xai-…`). StockTrace selects the provider from the key and sends your question, up to six recent messages, and a bounded snapshot of simulated mission data. The key lives in memory and clears on disconnect, navigation away from Store Operations, or reload. Spoken replies use browser synthesis with Groq and xAI’s Leo voice when available with Grok. Provider-proposed actions require **Run proposed task**. [Open the key dialog](https://stocktrace-mu.vercel.app/?assistant=settings#store)
 
 The simulation runs one mission at a time. It can navigate, scan, check seeded stock, deliver samples, and contact virtual associates. All actions stay in the simulation. Pitch answers use the supplied presentation. Its Nov 30 QA figures describe that checkpoint.
+
+## Shared Groq key on Vercel
+
+In StockTrace’s project settings, add `GROQ_API_KEY` as a **Secret** for **Production** and redeploy. Visitors can then use the Groq assistant without entering a key. The key is sent from the server to Groq, and Provider settings is hidden. Replacing the secret requires access to the Vercel project settings. [Vercel environment variables](https://vercel.com/rsign1279/stocktrace/settings/environment-variables)
 
 ## Private Groq key for local preview
 
 Create `.env.local` in the repo root and set `GROQ_API_KEY` to your Groq key. Git ignores the file. On macOS or Linux, run `chmod 600 .env.local` so your user owns read and write access. Start or restart `npm run preview` with Node 20.12 or later, and open `http://127.0.0.1:4173/#store` after building. The preview reads the key server-side and hides Provider settings once it detects the private key. Edit `.env.local` and restart the preview to replace it.
 
-The file-backed key is available through the same machine’s loopback preview. The public Vercel demo still lets each visitor use a temporary key through Provider settings.
+The file-backed key is available through the same machine’s loopback preview. The Vercel deployment reads its own project secret.
 
 ## Evidence and integrations
 

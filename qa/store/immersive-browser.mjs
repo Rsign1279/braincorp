@@ -169,6 +169,10 @@ try {
   let pendingResponse;
   await page.route("**/api/store-agent", async route => {
     const request = route.request();
+    if (request.method() === "GET") {
+      await route.fulfill({ json: { provider: null } });
+      return;
+    }
     const body = request.postDataJSON();
     requests.push({
       kind: body?.kind,

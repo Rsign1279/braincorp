@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer, request as httpRequest } from "node:http";
 import test from "node:test";
-import { handleAgentRequest, handleNodeRequest } from "../api/store-agent.mjs";
+import deploymentAgent, { handleAgentRequest, handleNodeRequest } from "../api/store-agent.mjs";
 import { createProviderAgent, AssistantProviderError } from "../web/store/provider-agent.js";
 
 const origin = "https://stocktrace.example";
@@ -120,7 +120,7 @@ test("only recent user and assistant history is forwarded after credentials are 
 
 test("wrong origin, missing key, malformed payloads and oversize requests never reach the provider", async () => {
   const invalid = [
-    [new Request(origin + path), 405],
+    [new Request(origin + path, { method: "PUT" }), 405],
     [request(undefined, { Origin: "https://external.example" }), 403],
     [request(undefined, { "Sec-Fetch-Site": "same-site" }), 403],
     [request(undefined, { Authorization: "" }), 401],
@@ -390,7 +390,8 @@ test("a private preview uses the stored key only on direct loopback requests", a
       assert.equal(rejected, expected, Object.keys(overrides)[0]);
     }
     const proxyStatus = await fetch(url, { headers: { "X-Forwarded-For": "192.0.2.10" } });
-    assert.equal(proxyStatus.status, 405);
+    assert.equal(proxyStatus.status, 200);
+    assert.deepEqual(await proxyStatus.json(), { provider: null });
     assert.equal(upstream, 1);
   } finally {
     await new Promise(resolve => server.close(resolve));
@@ -409,11 +410,44 @@ test("the browser discovers a private provider without receiving or keeping its 
       return Response.json({ intent: fullProposal, message: fullProposal.message });
     },
   });
-  await agent.connectLocal();
+  await agent.connectManaged();
   assert.equal(agent.managed, true);
   assert.equal(agent.remoteVoice, false);
   agent.setKey(key);
   agent.clearKey();
   assert.equal(agent.provider, "groq");
   assert.deepEqual((await agent.ask("Check the battery shelf")).intent, fullProposal);
+});
+
+test("the deployed route uses its Groq secret for visitors and reveals only provider status", async t => {
+  const originalKey = process.env.GROQ_API_KEY;
+  t.after(() => {
+    if (originalKey === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = originalKey;
+  });
+  delete process.env.GROQ_API_KEY;
+  const browserRequest = request();
+  browserRequest.headers.delete("authorization");
+  const statusRequest = new Request(origin + path);
+  assert.deepEqual(await (await deploymentAgent.fetch(statusRequest)).json(), { provider: null });
+  assert.equal((await deploymentAgent.fetch(browserRequest.clone())).status, 401);
+
+  process.env.GROQ_API_KEY = groqKey;
+  const upstream = t.mock.method(globalThis, "fetch", (url, options) => {
+    assert.equal(url, "https://api.groq.com/openai/v1/chat/completions");
+    assert.equal(options.headers.Authorization, `Bearer ${groqKey}`);
+    assert(!options.body.includes(groqKey));
+    return groqOutput(fullProposal);
+  });
+  const status = await deploymentAgent.fetch(statusRequest);
+  assert.equal(status.headers.get("cache-control"), "private, no-store");
+  assert.deepEqual(await status.json(), { provider: "groq" });
+  assert.equal(upstream.mock.callCount(), 0);
+  const reply = await deploymentAgent.fetch(browserRequest);
+  assert.equal(reply.status, 200);
+  assert.deepEqual(await reply.json(), { intent: fullProposal, message: fullProposal.message });
+  assert.equal(upstream.mock.callCount(), 1);
+  const foreign = await deploymentAgent.fetch(request(undefined, { Origin: "https://foreign.example" }));
+  assert.equal(foreign.status, 403);
+  assert.equal(upstream.mock.callCount(), 1);
 });

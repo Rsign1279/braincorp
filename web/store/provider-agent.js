@@ -30,27 +30,31 @@ export class AssistantProviderError extends Error {
 export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } = {}) {
   let key = "";
   let provider = null;
+  let managed = false;
   let connection = new AbortController();
 
-  function updateKey(value, nextProvider) {
-    if (key === value) return;
+  function updateKey(value, nextProvider, useLocalKey = false) {
+    if (key === value && provider === nextProvider && managed === useLocalKey) return;
     connection.abort();
     connection = new AbortController();
     key = value;
     provider = nextProvider;
+    managed = useLocalKey;
   }
 
   async function post(payload, signal) {
-    if (!key) throw new AssistantProviderError("key_required");
+    if (!provider) throw new AssistantProviderError("key_required");
     const active = connection.signal;
     const connectedProvider = provider;
     if (signal?.aborted) throw signal.reason;
     const browserSignal = signal && typeof AbortSignal.any === "function" ? AbortSignal.any([signal, active]) : active;
     let response;
+    const headers = { "Content-Type": "application/json" };
+    if (key) headers.Authorization = `Bearer ${key}`;
     try {
       response = await fetchImpl(ROUTE, {
         method: "POST",
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify(payload),
         signal: browserSignal,
         cache: "no-store",
@@ -73,14 +77,30 @@ export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } 
   return {
     get configured() { return provider !== null; },
     get provider() { return provider; },
+    get managed() { return managed; },
     get remoteVoice() { return provider === "grok"; },
+    async connectLocal() {
+      if (provider) return;
+      const active = connection.signal;
+      try {
+        const response = await fetchImpl(ROUTE, {
+          cache: "no-store", redirect: "error", signal: AbortSignal.timeout(3000),
+        });
+        if (response.ok && (await response.json()).provider === "groq" && !active.aborted) {
+          updateKey("", "groq", true);
+        }
+      } catch {
+        // Visitors can still use the simulated command parser or enter their own key.
+      }
+    },
     setKey(value) {
+      if (managed) return;
       const candidate = typeof value === "string" ? value.trim() : "";
       const match = identifyAssistantProvider(candidate);
       if (!match) throw new AssistantProviderError("key_required");
       updateKey(candidate, match);
     },
-    clearKey() { updateKey("", null); },
+    clearKey() { if (!managed) updateKey("", null); },
     async ask(text, { context, pending, history, signal } = {}) {
       const { response, active, connectedProvider } = await post({ kind: "chat", text, context, pending, history }, signal);
       const proposal = await response.json().catch(() => null);

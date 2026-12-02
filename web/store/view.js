@@ -5,6 +5,7 @@ import { createCommandDesk } from "./command-desk.js";
 import { createAssistantOrb } from "./assistant-orb.js";
 import { interpretAssociateAction, validateAssistantIntent } from "./assistant-actions.js";
 import { createProviderAgent, AssistantProviderError } from "./provider-agent.js";
+import { isLoopbackHost } from "./assistant-provider.js";
 import { createAssistantVoice } from "./assistant-voice.js";
 import { interpretStoreCommand, storeCommandHelp } from "./commands.js";
 import { matchPitchQuestion } from "./pitch-guide.js";
@@ -679,12 +680,14 @@ export function buildStore() {
       fullscreenLabel();
     }
   });
+  const localProvider = isLoopbackHost(location.hostname)
+    ? agent.connectLocal().then(desk.syncConnection) : Promise.resolve();
   let showProviderSettings = new URLSearchParams(location.search).get("assistant") === "settings";
   root.resumeRendering = () => {
     orb.resume();
     if (showProviderSettings) {
       showProviderSettings = false;
-      desk.openSettings();
+      localProvider.then(() => { if (root.isConnected) desk.openSettings(); });
     }
     fullscreenLabel();
     updatePitchNotice();

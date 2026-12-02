@@ -143,7 +143,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     input.value = "";
     relay.disabled = true;
     if (redactAssistantKeys(request) !== request) {
-      message("Paste API keys in Provider settings.");
+      message(agent.managed ? "This preview reads its key from .env.local." : "Paste API keys in Provider settings.");
       openSettings();
       return;
     }
@@ -205,14 +205,17 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     else stopVoice();
   });
   function syncConnection() {
-    find("[data-connection]").textContent = agent.configured ? `${assistantProviderNames[agent.provider]} enabled` : "Local assistant";
-    find("[data-disconnect]").disabled = !agent.configured;
+    const label = assistantProviderNames[agent.provider];
+    find("[data-connection]").textContent = agent.managed ? "Groq · private server key" : agent.configured ? `${label} enabled` : "Local assistant";
+    settings.hidden = agent.managed;
+    if (agent.managed && dialog.open) dialog.close();
+    find("[data-disconnect]").disabled = !agent.configured || agent.managed;
   }
   syncConnection();
   const safeKeyTransport = window.isSecureContext;
   settings.disabled = !safeKeyTransport;
   function openSettings() {
-    if (!safeKeyTransport || dialog.open) return;
+    if (!safeKeyTransport || agent.managed || dialog.open) return;
     speech.cancel();
     stopVoice();
     keyStatus.textContent = agent.configured ? `${assistantProviderNames[agent.provider]} is enabled for conversational requests.` : "";
@@ -257,6 +260,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     setStatus(text) { if (status.textContent !== text) status.textContent = text; },
     cancelRequest: stopRequest,
     openSettings,
+    syncConnection,
     pause() {
       speech.cancel();
       stopRequest();

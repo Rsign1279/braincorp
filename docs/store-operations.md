@@ -32,6 +32,12 @@ Mapped commands work locally. For conversational requests, open **Provider setti
 
 The simulation runs one mission at a time. It can navigate, scan, check seeded stock, deliver samples, and contact virtual associates. All actions stay in the simulation. Pitch answers use the supplied presentation. Its Nov 30 QA figures describe that checkpoint.
 
+## Private Groq key for local preview
+
+Create `.env.local` in the repo root and set `GROQ_API_KEY` to your Groq key. Git ignores the file. On macOS or Linux, run `chmod 600 .env.local` so your user owns read and write access. Start or restart `npm run preview` with Node 20.12 or later, and open `http://127.0.0.1:4173/#store` after building. The preview reads the key server-side and hides Provider settings once it detects the private key. Edit `.env.local` and restart the preview to replace it.
+
+The file-backed key is available through the same machine’s loopback preview. The public Vercel demo still lets each visitor use a temporary key through Provider settings.
+
 ## Evidence and integrations
 
 The QR panel decodes pixels from purpose-built virtual frames. The 3D display shows the same scenario and representative bay. It is a separate render. Virtual out-of-stock decisions require matching empty-facing markers as well as the correct location marker, so an unreadable frame cannot be interpreted as an empty shelf.

@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 import { STORE_COMMAND_ITEMS, STORE_COMMAND_ZONES } from "../web/store/mission.js";
-import { assistantProviderNames, identifyAssistantProvider, redactAssistantKeys } from "../web/store/assistant-provider.js";
+import { assistantProviderNames, identifyAssistantProvider, isLoopbackHost, redactAssistantKeys } from "../web/store/assistant-provider.js";
 
 const CHAT_URLS = {
   grok: "https://api.x.ai/v1/responses",
@@ -216,14 +216,19 @@ function isMp3(bytes) {
   );
 }
 
-export async function handleAgentRequest(request, { fetchImpl = fetch } = {}) {
-  if (request.method !== "POST") return failure(405, "method", "Use POST for the store assistant.", { Allow: "POST" });
+export async function handleAgentRequest(request, { fetchImpl = fetch, localGroqKey } = {}) {
+  const storedKey = identifyAssistantProvider(localGroqKey) === "groq" ? localGroqKey : undefined;
   const origin = request.headers.get("origin");
   const site = request.headers.get("sec-fetch-site");
   if ((origin && origin !== new URL(request.url).origin) || (site && site !== "same-origin" && site !== "none")) {
     return failure(403, "origin", "Open the assistant from the StockTrace app.");
   }
-  const key = /^Bearer (\S+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
+  if (request.method === "GET" && storedKey) {
+    return Response.json({ provider: "groq" }, { headers: NO_STORE });
+  }
+  if (request.method !== "POST") return failure(405, "method", "Use POST for the store assistant.", { Allow: "POST" });
+  const authorization = request.headers.get("authorization");
+  const key = authorization === null ? storedKey : /^Bearer (\S+)$/.exec(authorization)?.[1];
   const provider = identifyAssistantProvider(key);
   if (!provider) return failure(401, "key_required", "Enter a valid Groq or xAI API key to connect.");
   const label = assistantProviderNames[provider];
@@ -280,9 +285,21 @@ export async function handleAgentRequest(request, { fetchImpl = fetch } = {}) {
   }
 }
 
-export async function handleNodeRequest(req, res) {
+function isDirectLoopback(req, url) {
+  const { hostname, port, protocol } = url;
+  const { localAddress, remoteAddress, localPort } = req.socket;
+  const forwarded = ["forwarded", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-real-ip"]
+    .some(header => Object.hasOwn(req.headers, header));
+  const expectedPort = port || (protocol === "https:" ? "443" : "80");
+  const loopback = ["127.0.0.1", "::1", "::ffff:127.0.0.1"];
+  return !forwarded && isLoopbackHost(hostname)
+    && loopback.includes(localAddress) && loopback.includes(remoteAddress)
+    && String(localPort) === expectedPort;
+}
+
+export async function handleNodeRequest(req, res, { localGroqKey, fetchImpl } = {}) {
   try {
-    const base = `${req.socket.encrypted || req.headers["x-forwarded-proto"] === "https" ? "https" : "http"}://${req.headers.host}`;
+    const base = new URL(`${req.socket.encrypted || req.headers["x-forwarded-proto"] === "https" ? "https" : "http"}://${req.headers.host}`);
     const abort = new AbortController();
     res.once("close", () => { if (!res.writableFinished) abort.abort(); });
     const init = { method: req.method, headers: req.headers, signal: abort.signal };
@@ -290,7 +307,9 @@ export async function handleNodeRequest(req, res) {
       init.body = Readable.toWeb(req);
       init.duplex = "half";
     }
-    const response = await handleAgentRequest(new Request(new URL(req.url, base), init));
+    const url = new URL(req.url, base);
+    const storedKey = localGroqKey && url.origin === base.origin && isDirectLoopback(req, url) ? localGroqKey : undefined;
+    const response = await handleAgentRequest(new Request(url, init), { fetchImpl, localGroqKey: storedKey });
     res.writeHead(response.status, Object.fromEntries(response.headers));
     res.end(Buffer.from(await response.arrayBuffer()));
   } catch {

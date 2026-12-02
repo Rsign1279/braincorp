@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
+import { createServer, request as httpRequest } from "node:http";
 import test from "node:test";
 import { handleAgentRequest, handleNodeRequest } from "../api/store-agent.mjs";
 import { createProviderAgent, AssistantProviderError } from "../web/store/provider-agent.js";
@@ -344,4 +344,76 @@ test("switching providers aborts old requests and Groq only supports browser voi
   assert.equal(requests.length, 1);
   assert.deepEqual((await agent.ask("Hello")).intent, fullProposal);
   assert.equal(requests.length, 2);
+});
+
+test("a private preview uses the stored key only on direct loopback requests", async () => {
+  let upstream = 0;
+  const server = createServer((req, res) => handleNodeRequest(req, res, {
+    localGroqKey: groqKey,
+    fetchImpl(url, options) {
+      upstream++;
+      assert.equal(url, "https://api.groq.com/openai/v1/chat/completions");
+      assert.equal(options.headers.Authorization, `Bearer ${groqKey}`);
+      assert(!options.body.includes(groqKey));
+      return groqOutput(fullProposal);
+    },
+  }));
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const url = `http://127.0.0.1:${server.address().port}${path}`;
+    const status = await fetch(url);
+    assert.equal(status.headers.get("cache-control"), "private, no-store");
+    assert.deepEqual(await status.json(), { provider: "groq" });
+    const init = {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "chat", text: "Check the battery shelf" }),
+    };
+    const reply = await fetch(url, init);
+    assert.equal(reply.status, 200);
+    assert.deepEqual(await reply.json(), { intent: fullProposal, message: fullProposal.message });
+
+    for (const [overrides, expected] of [
+      [{ Host: "rebind.example" }, 401],
+      [{ "X-Forwarded-For": "192.0.2.10" }, 401],
+      [{ Origin: "https://foreign.example" }, 403],
+      [{ Authorization: "Bearer invalid" }, 401],
+    ]) {
+      const rejected = await new Promise((resolve, reject) => {
+        const req = httpRequest(url, { method: "POST", headers: { ...init.headers, ...overrides } }, response => {
+          response.resume();
+          resolve(response.statusCode);
+        });
+        req.on("error", reject);
+        req.end(init.body);
+      });
+      assert.equal(rejected, expected, Object.keys(overrides)[0]);
+    }
+    const proxyStatus = await fetch(url, { headers: { "X-Forwarded-For": "192.0.2.10" } });
+    assert.equal(proxyStatus.status, 405);
+    assert.equal(upstream, 1);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test("the browser discovers a private provider without receiving or keeping its API key", async () => {
+  const agent = createProviderAgent({
+    fetchImpl(url, options) {
+      assert.equal(url, path);
+      if (!options.method) return Response.json({ provider: "groq" });
+      assert.equal(options.method, "POST");
+      assert.equal(options.headers.Authorization, undefined);
+      assert(!options.body.includes(groqKey));
+      assert(!options.body.includes(key));
+      return Response.json({ intent: fullProposal, message: fullProposal.message });
+    },
+  });
+  await agent.connectLocal();
+  assert.equal(agent.managed, true);
+  assert.equal(agent.remoteVoice, false);
+  agent.setKey(key);
+  agent.clearKey();
+  assert.equal(agent.provider, "groq");
+  assert.deepEqual((await agent.ask("Check the battery shelf")).intent, fullProposal);
 });

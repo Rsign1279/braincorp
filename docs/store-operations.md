@@ -34,7 +34,7 @@ The simulation runs one mission at a time. It can navigate, scan, check seeded s
 
 ## Shared Groq key on Vercel
 
-In StockTrace’s project settings, add `GROQ_API_KEY` as a **Secret** for **Production** and redeploy. Visitors can then use the Groq assistant without entering a key. The key is sent from the server to Groq, and Provider settings is hidden. Replacing the secret requires access to the Vercel project settings. [Vercel environment variables](https://vercel.com/rsign1279/stocktrace/settings/environment-variables)
+In StockTrace’s project settings, add `GROQ_API_KEY` as a **Secret** for **Production** and redeploy. Existing installations can use a Production Secret named `AgentKey`. Visitors can then use the Groq assistant without entering a key. The key is sent from the server to Groq, and Provider settings is hidden. Replacing the secret requires access to the Vercel project settings. [Vercel environment variables](https://vercel.com/rsign1279/stocktrace/settings/environment-variables)
 
 ## Private Groq key for local preview
 

@@ -420,12 +420,13 @@ test("the browser discovers a private provider without receiving or keeping its 
 });
 
 test("the deployed route uses its Groq secret for visitors and reveals only provider status", async t => {
-  const originalKey = process.env.GROQ_API_KEY;
-  t.after(() => {
-    if (originalKey === undefined) delete process.env.GROQ_API_KEY;
-    else process.env.GROQ_API_KEY = originalKey;
-  });
-  delete process.env.GROQ_API_KEY;
+  const names = ["GROQ_API_KEY", "AgentKey"];
+  const originalKeys = names.map(name => process.env[name]);
+  t.after(() => names.forEach((name, index) => {
+    if (originalKeys[index] === undefined) delete process.env[name];
+    else process.env[name] = originalKeys[index];
+  }));
+  names.forEach(name => { delete process.env[name]; });
   const browserRequest = request();
   browserRequest.headers.delete("authorization");
   const statusRequest = new Request(origin + path);
@@ -443,11 +444,16 @@ test("the deployed route uses its Groq secret for visitors and reveals only prov
   assert.equal(status.headers.get("cache-control"), "private, no-store");
   assert.deepEqual(await status.json(), { provider: "groq" });
   assert.equal(upstream.mock.callCount(), 0);
-  const reply = await deploymentAgent.fetch(browserRequest);
+  const reply = await deploymentAgent.fetch(browserRequest.clone());
   assert.equal(reply.status, 200);
   assert.deepEqual(await reply.json(), { intent: fullProposal, message: fullProposal.message });
   assert.equal(upstream.mock.callCount(), 1);
+  delete process.env.GROQ_API_KEY;
+  process.env.AgentKey = groqKey;
+  assert.deepEqual(await (await deploymentAgent.fetch(statusRequest)).json(), { provider: "groq" });
+  assert.equal((await deploymentAgent.fetch(browserRequest)).status, 200);
+  assert.equal(upstream.mock.callCount(), 2);
   const foreign = await deploymentAgent.fetch(request(undefined, { Origin: "https://foreign.example" }));
   assert.equal(foreign.status, 403);
-  assert.equal(upstream.mock.callCount(), 1);
+  assert.equal(upstream.mock.callCount(), 2);
 });

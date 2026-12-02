@@ -320,6 +320,7 @@ export async function handleNodeRequest(req, res, { localGroqKey, fetchImpl } = 
 
 export default {
   fetch(request) {
-    return handleAgentRequest(request, { serverGroqKey: process.env.GROQ_API_KEY?.trim() });
+    const serverGroqKey = process.env.GROQ_API_KEY?.trim() || process.env.AgentKey?.trim();
+    return handleAgentRequest(request, { serverGroqKey });
   },
 };

@@ -503,7 +503,10 @@ export function buildStore() {
         refresh();
         return "Resuming. " + mission.state.phase + ".";
       case "cancel":
-        if (pitchIsLast && report && !report.done && controlPitchRun("cancel")) return "Pitch proof cancelled. Give me another task when you’re ready.";
+        if (pitchIsLast && report && !report.done && controlPitchRun("cancel")) {
+          lastPitchNotice = report.id;
+          return "Pitch proof cancelled. Give me another task when you’re ready.";
+        }
         if (!started || mission.state.done || cancelled) return "Request cleared. I’m ready for a new task.";
         running = false;
         cancelled = true;

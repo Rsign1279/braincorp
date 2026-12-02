@@ -74,8 +74,12 @@ try {
   await page.locator(".parts-list button").first().click();
   await page.getByRole("button", { name: "Isolate part" }).click();
   assert.equal(await page.getByRole("button", { name: "Isolate part" }).getAttribute("aria-pressed"), "true");
-  assert((await page.request.get(new URL("/cad/stl/mini/mini_deck.stl", base).href)).ok());
-  assert((await page.request.get(new URL("/cad/web/store_hardware.glb", base).href)).ok());
+  for (const url of ["/cad/stl/mini/mini_deck.stl", "/cad/web/store_hardware.glb"]) {
+    assert(await page.evaluate(async path => {
+      const response = await fetch(path);
+      return response.ok && (await response.blob()).size > 0;
+    }, url), url);
+  }
   assert.deepEqual(pageErrors, []);
 
   for (const route of ["store", "hardware"]) {

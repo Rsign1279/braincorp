@@ -1,4 +1,4 @@
-import { getWorldLocations, normalizeWorldName, resolveWorldProduct, WORLD_PRODUCTS, WORLD_ZONES } from "./world-catalog.js";
+import { getWorldLocations, getWorldProduct, normalizeWorldName, resolveWorldProduct, WORLD_PRODUCTS, WORLD_ZONES } from "./world-catalog.js";
 
 const readVerb = /^(?:can you |could you |would you |will you |i want you to |i need you to |please )*/;
 const aboutAvailability = /^(?:go (?:and )?)?(?:check(?: whether| if| for| on)?|look for|find|search for|scan for|scan(?: the shelf)?(?: for)?|count|see (?:if|whether)|tell me (?:if|whether)|do (?:we|you) have|is there|are there|how (?:many|much)|where (?:can i find|do you keep|are|is)|which aisle (?:has|carries)|locate)\s+(.+)$/;
@@ -23,7 +23,7 @@ function namedDestination(request) {
 function cleanRequest(input) {
   return String(input ?? "").normalize("NFKC").toLowerCase().trim()
     .replace(/^(?:(?:hey|ok|okay)[ ,]+)?stock\s?trace[ ,]+/, "")
-    .replace(readVerb, "").replace(/[.!?]+$/, "").trim();
+    .replace(readVerb, "").replace(/[.!?\\]+$/, "").trim();
 }
 
 export function isWorldLocationQuestion(input) {
@@ -34,7 +34,7 @@ export function isWorldLocationQuestion(input) {
 
 function productWords(subject) {
   return subject.trim()
-    .replace(/^(?:(?:we|you|the store) (?:actually |still )?have |there (?:are|is) |there['’]s |(?:the )?(?:inventory|stock)(?: (?:of|for))? |(?:extra|any|some|the|a|an) )+/, "")
+    .replace(/^(?:(?:we|you|the store) (?:actually |still )?have |there (?:are|is) |there['’]?s |(?:the )?(?:inventory|stock)(?: (?:of|for))? |(?:extra|any|some|the|a|an) )+/, "")
     .replace(/^(?:tubs?|pints?|cartons?|units?|boxes?|bags?) of /, "")
     .replace(/^(?:exact|specific) /, "")
     .replace(/ (?:do we have|do you have|(?:is |are )?(?:still )?(?:there|available|in stock|left))(?: |$).*$/, "")
@@ -46,7 +46,44 @@ function compiled(step, label, strict = true) {
   return { outcome: "plan", plan: { steps: step }, label, strict };
 }
 
-export function interpretWorldRequest(input, { lastItemId = null } = {}) {
+function resolveProductRequest(resolved, request) {
+  if (resolved.status === "ambiguous") {
+    const choices = resolved.products;
+    return {
+      outcome: "clarify",
+      productRequest: { ...request, candidateIds: choices.map(row => row.id) },
+      message: `Which product should I check? ${choices.map(row => row.label).join(", ")}.`,
+    };
+  }
+  if (resolved.status !== "found") return { outcome: "unknown", productRequest: request };
+  const { action, scope, zoneId, checkReserveIfEmpty } = request;
+  const { id: itemId, label } = resolved.product;
+  const steps = scope === "all" && zoneId
+    ? [{ action, itemId, scope: "sales", zoneId }, { action, itemId, scope: "reserve" }]
+    : [{ action, itemId, scope, ...(zoneId && { zoneId }) }];
+  if (checkReserveIfEmpty) steps.push({ action: "scan", itemId, scope: "reserve", when: "previous-empty" });
+  return compiled(steps, action === "lookup" ? `I’ll look up ${label} on the store map.` :
+    checkReserveIfEmpty ? `I’ll check for ${label} and visit reserve if the shelf is empty.` :
+      scope === "reserve" ? `I’ll check the mapped reserve bins for ${label}.` :
+        scope === "all" ? `I’ll check both the shelves and back room for ${label}.` :
+          `I’ll check the mapped shelf stock for ${label}.`);
+}
+
+function resolveProductReply(name, pending) {
+  const resolved = resolveWorldProduct(name);
+  if (!pending?.candidateIds) return resolved;
+  const offered = result => (result.status === "found" ? [result.product] : result.products)
+    .filter(product => pending.candidateIds.includes(product.id));
+  let candidates = offered(resolved);
+  if (!candidates.length && pending.subject) {
+    candidates = offered(resolveWorldProduct(`${name} ${pending.subject}`));
+  }
+  if (candidates.length === 1) return { status: "found", product: candidates[0] };
+  if (!candidates.length && resolved.status === "unknown") return resolved;
+  return { status: "ambiguous", products: candidates.length ? candidates : pending.candidateIds.map(getWorldProduct) };
+}
+
+export function interpretWorldRequest(input, { lastItemId = null, pendingProduct = null, allowBareProduct = true } = {}) {
   const text = cleanRequest(input).replace(/^(?:and then|then|now|also) (?=check|find|scan|look|count|go|see)/, "");
   const lastProduct = lastItemId && WORLD_PRODUCTS.find(row => row.id === lastItemId);
   const reserveFollowUp = /^(?:what about|how about|and|check) (?:in |the )?(?:the )?(?:reserve(?: stock| bins?)?|back\s*room|stock\s*room)$/.test(text) ||
@@ -80,7 +117,13 @@ export function interpretWorldRequest(input, { lastItemId = null } = {}) {
   }
   const locationFirst = /^(?:check|inspect|scan|search) (?:(?:only|just) )?(?:the )?(?:shelf|shelves|aisle(?: \d{1,2})?|stock\s*room|back\s*room|reserve(?: bins?| stock)?) for (.+)$/.exec(text);
   const match = locationFirst ?? aboutAvailability.exec(text);
-  if (!match) return null;
+  if (!match) {
+    if (!allowBareProduct || /^\d{8,14}$/.test(text)) return null;
+    const name = text.replace(/^(?:i meant|make that)\s+|^actually[ ,]+|(?:,?\s+please)$/, "");
+    const resolved = resolveProductReply(name, pendingProduct);
+    if (resolved.status === "unknown") return null;
+    return resolveProductRequest(resolved, pendingProduct ?? { action: "scan", scope: "all", subject: name });
+  }
   const lookup = lookingUp.test(text);
   const conditional = branch.test(text) || /\bif not\s*(?:[,.;]|(?:try|check|look)\b)/.test(text);
   const hasReserve = reserve.test(text);
@@ -99,23 +142,15 @@ export function interpretWorldRequest(input, { lastItemId = null } = {}) {
   }
   const referenced = followUp.test(rawProduct) && WORLD_PRODUCTS.find(row => row.id === lastItemId);
   const resolved = referenced ? { status: "found", product: referenced } : resolveWorldProduct(rawProduct);
-  if (resolved.status === "ambiguous") {
-    const choices = resolved.products.slice(0, 4).map(row => row.label);
-    return { outcome: "clarify", message: `Which did you mean, ${choices.join(" or ")}?` };
-  }
-  if (resolved.status !== "found") return { outcome: "unknown" };
-  const product = resolved.product;
   const scope = hasReserve && hasShelf && !conditional ? "all" : hasReserve && !conditional ? "reserve" : "sales";
   const action = lookup ? "lookup" : "scan";
-  const steps = [{ action, itemId: product.id, scope: lookup && !hasReserve ? "sales" : scope, ...(zoneId && scope === "sales" && { zoneId }) }];
   const onlyShelf = /\b(?:only|just)\b/.test(text) && (hasShelf || zoneId);
-  if (!lookup && scope === "sales" && (conditional || !onlyShelf)) {
-    steps.push({ action: "scan", itemId: product.id, scope: "reserve", when: "previous-empty" });
-  }
-  return compiled(steps, lookup ? `I’ll look up ${product.label} on the store map.` :
-    steps.length === 2 ? `I’ll check for ${product.label} and visit reserve if the shelf is empty.` :
-      scope === "reserve" ? `I’ll check the mapped reserve bins for ${product.label}.` :
-        `I’ll check the mapped stock for ${product.label}.`);
+  return resolveProductRequest(resolved, {
+    action, scope: lookup && !hasReserve ? "sales" : scope,
+    ...(zoneId && scope !== "reserve" && { zoneId }),
+    checkReserveIfEmpty: !lookup && scope === "sales" && (conditional || !onlyShelf),
+    subject: rawProduct,
+  });
 }
 
 export function respectsWorldRequest(proposed, local) {

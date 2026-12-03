@@ -539,8 +539,13 @@ export function buildStore() {
     };
   }
 
+  function askForWorldProduct(productRequest, prompt) {
+    pending = { action: "world-product", productRequest, prompt };
+    return prompt;
+  }
+
   async function planWorldRequest(text, local, { signal, history, referencedItem, readOnly }) {
-    if (local?.outcome === "clarify") return local.message;
+    if (local?.outcome === "clarify") return askForWorldProduct(local.productRequest, local.message);
     const fallback = local?.outcome === "plan" ? validateWorldPlan(local.plan, { zones: worldZones }) : null;
     const run = (plan, message, provider) => {
       if ((readOnly || isWorldLocationQuestion(text)) && plan.steps.some(step => !["lookup", "report"].includes(step.action))) return null;
@@ -556,6 +561,7 @@ export function buildStore() {
       const resultText = dispatch(result);
       return provider ? { text: resultText, provider } : resultText;
     };
+    if (fallback) return run(fallback, local.label);
     if (!agent.configured) await agent.connectManaged().then(desk.providerReady);
     if (signal?.aborted) return;
     if (agent.configured) {
@@ -566,17 +572,19 @@ export function buildStore() {
           const plan = validateWorldPlan(proposal.plan, { zones: worldZones });
           if (plan && respectsWorldRequest(plan, local)) return run(plan, `${summarizeWorldPlan(plan)}.`, proposal.provider);
         }
-        if (proposal.outcome === "clarify" && !fallback) return { text: proposal.message, provider: proposal.provider };
-        if (proposal.outcome === "answer" && !fallback && local?.outcome === "complex") {
+        if (proposal.outcome === "clarify") {
+          if (local?.productRequest) askForWorldProduct(local.productRequest, proposal.message);
+          return { text: proposal.message, provider: proposal.provider };
+        }
+        if (proposal.outcome === "answer" && local?.outcome === "complex") {
           return "I couldn’t build a supported plan for that sequence. Tell me its first product or destination.";
         }
-        if (proposal.outcome === "legacy" && !fallback) return null;
+        if (proposal.outcome === "legacy") return null;
       } catch (error) {
         if (signal?.aborted) return;
-        if (!fallback && local?.outcome === "complex") return error instanceof AssistantProviderError ? error.message : "The assistant couldn’t plan that sequence right now.";
+        if (local?.outcome === "complex") return error instanceof AssistantProviderError ? error.message : "The assistant couldn’t plan that sequence right now.";
       }
     }
-    if (fallback) return run(fallback, local.label);
     if (local?.outcome === "complex") return "I need the AI connection to plan that sequence. You can also give me the first part as a separate request.";
     return null;
   }
@@ -622,7 +630,10 @@ export function buildStore() {
     const statusOrControl = ["status", "explain", "pause", "resume", "cancel", "reroute", "takeover"].includes(result.action);
     if (canPlan && !statusOrControl) {
       const worldItem = storeInventory.carrying?.itemId ?? lastWorldItemId ?? lastItemId;
-      const local = interpretWorldRequest(scopedText, { lastItemId: worldItem });
+      const pendingProduct = pending?.action === "world-product" ? pending.productRequest : null;
+      const local = interpretWorldRequest(scopedText, {
+        lastItemId: worldItem, pendingProduct, allowBareProduct: !pending || Boolean(pendingProduct),
+      });
       const dedicated = ["place", "return", "handoff", "associate", "mission"].includes(result.action) && !local?.stockTransfer ||
         result.action === "pilot" && !["find-stock", "catalog-product"].includes(result.operation);
       const conjunction = /\b(?:and then|then|after that|before you|after you|and (?:check|scan|count|visit|go to|tell|ask))\b/i.test(text);
@@ -634,8 +645,11 @@ export function buildStore() {
       if (wantsWorld) {
         const outcome = await planWorldRequest(text, sequence ? { outcome: "complex" } : local, { signal, history, referencedItem: worldItem, readOnly });
         if (signal?.aborted || outcome) return outcome;
-        if (local?.outcome === "unknown" && !sequence) return "I couldn’t match that to a product in this store. What label or variant should I look for?";
+        if (local?.outcome === "unknown" && !sequence) {
+          return askForWorldProduct(local.productRequest, "I couldn’t match that to a product in this store. What label or variant should I look for?");
+        }
       }
+      if (pendingProduct && result.action === "unsupported" && !result.handled) return pending.prompt;
     }
     if (associate?.action === "clarify" || result.action === "explain" || (!readOnly && (result.action !== "unsupported" || result.handled))) return dispatch(result);
 

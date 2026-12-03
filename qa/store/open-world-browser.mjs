@@ -67,8 +67,11 @@ try {
   await planned.route("**/api/store-agent", route => {
     if (route.request().method() === "GET") return route.fulfill({ json: { provider: "groq" } });
     const request = route.request().postDataJSON();
-    assert.equal(request.kind, "world");
     plannedRequests++;
+    if (!request.text.includes("head to Electronics")) return route.fulfill({
+      status: 429, headers: { "Retry-After": "30" }, json: { code: "rate_limited", message: "Groq is rate limited." },
+    });
+    assert.equal(request.kind, "world");
     return route.fulfill({ headers: { "X-StockTrace-Provider": "groq" }, json: {
       outcome: "plan", message: "I can check the freezer and then head to Electronics.",
       plan: { steps: [
@@ -80,11 +83,18 @@ try {
   });
   const agent = await start(planned);
   await planned.getByText("Groq · server key", { exact: true }).waitFor({ timeout: 25_000 });
+  await agent.command("go check if theres milk in the shelf aisle and backroom\\", /Which product should I check\?.*Whole milk/i);
+  assert.equal(await agent.stage.getAttribute("data-result"), "pending");
+  await agent.command("milk", /Which product should I check\?.*Whole milk/i);
+  await agent.command("whole milk", /Dairy secondary cooler.*1 unit.*Milk · Cooler 1.*2 units.*Back-room stock is unverified/i);
+  assert.equal(await agent.stage.getAttribute("data-result"), "needs-review");
+  assert.equal(plannedRequests, 0, "a local milk request must not depend on a rate-limited provider");
+  if (output) await planned.screenshot({ path: join(output, "milk-shelf-and-back-room.png") });
   await agent.command("Please check chocolate ice cream and then head to Electronics", /Freezer reserve B.*4 units.*Arrived at Electronics/i);
   assert.equal(plannedRequests, 1);
   assert.equal(await agent.stage.getAttribute("data-result"), "complete");
   assert.deepEqual(errors, []);
-  console.log("Chromium verified shelf-to-reserve evidence, the onboard view, and automatic execution of a composed three-step plan.");
+  console.log("Chromium verified the milk clarification without Groq, shelf-to-reserve evidence, the onboard view, and automatic execution of a composed three-step plan.");
 } finally {
   await browser.close();
 }

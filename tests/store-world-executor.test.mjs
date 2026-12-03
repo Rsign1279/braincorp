@@ -5,6 +5,7 @@ import { WAYPOINTS } from "../web/store/layout.js";
 import { createStoreInventory, createStoreMission, planStoreRoute, STORE_COMMAND_ZONES } from "../web/store/mission.js";
 import { getWorldLocations, getWorldProduct, WORLD_LOCATIONS, WORLD_OBJECTS, worldSlotOccupied, writeWorldSlot } from "../web/store/world-catalog.js";
 import { validateWorldPlan } from "../web/store/world-executor.js";
+import { interpretWorldRequest } from "../web/store/world-language.js";
 
 const iceCream = "chocolate-ice-cream";
 const zones = new Set(STORE_COMMAND_ZONES.map(zone => zone.id));
@@ -54,6 +55,36 @@ test("chocolate ice cream uses observed shelf depletion to drive to and verify t
   assert(state.visited.includes("aisle-03") && state.visited.includes("stockroom"));
   assert(state.travelled > 1);
   assert.match(state.resultSummary, /Chocolate ice cream: .*Aisle 3.*0 units.*4 units/i);
+});
+
+test("milk clarification keeps both requested areas and separates observed shelf stock from unmapped reserve", () => {
+  for (const text of [
+    "go check if theres milk in the shelf aisle and backroom\\",
+    "Check for milk on the shelf and in the back room.",
+  ]) {
+    const question = interpretWorldRequest(text);
+    assert.equal(question.outcome, "clarify");
+    const repeated = interpretWorldRequest("milk", { pendingProduct: question.productRequest });
+    assert.equal(repeated.outcome, "clarify");
+    const result = interpretWorldRequest("whole milk", { pendingProduct: repeated.productRequest });
+    assert.deepEqual(result.plan.steps, [scan("milk", "all")]);
+    const state = run(result.plan);
+    assert.equal(state.result, "needs-review");
+    assert.deepEqual(state.pilotEvidence.steps[0].unmappedScopes, ["reserve"]);
+    assert.equal(state.pilotEvidence.rows.reduce((count, row) => count + row.quantity, 0), 3);
+    assert(state.pilotEvidence.rows.every(row => row.kind === "shelf" && row.status === "verified"));
+    assert.match(state.resultSummary, /Back-room stock is unverified/);
+  }
+  assert.deepEqual(interpretWorldRequest("whole milk").plan.steps, [scan("milk", "all")]);
+});
+
+test("a product reply keeps a specific aisle or the location-only intent", () => {
+  const lookup = interpretWorldRequest("Where can I find the milk?");
+  assert.deepEqual(interpretWorldRequest("skim", { pendingProduct: lookup.productRequest }).plan.steps,
+    [{ action: "lookup", itemId: "skim-milk", scope: "sales" }]);
+  const stock = interpretWorldRequest("Check for ice cream in aisle 3 and the back room.");
+  assert.deepEqual(interpretWorldRequest("chocolate", { pendingProduct: stock.productRequest }).plan.steps,
+    [scan(iceCream, "sales", { zoneId: "aisle-03" }), scan(iceCream, "reserve")]);
 });
 
 test("reserve branch is skipped if one exact shelf slot is occupied", () => {

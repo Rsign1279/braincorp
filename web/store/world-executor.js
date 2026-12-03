@@ -136,7 +136,10 @@ function subjects(step, result) {
     ? `${row.name} · ${row.quantity} ${row.quantity === 1 ? "unit" : "units"}`
     : `${row.name} · ${row.status === "blocked" ? "route blocked" : "count unverified"}`);
   const remaining = result.rows.length - lines.length;
-  return `${label}: ${lines.join(". ")}${remaining ? `. ${remaining} more in the evidence` : ""}.`;
+  const missing = result.unmappedScopes?.map(scope => scope === "reserve"
+    ? "Back-room stock is unverified because this product has no mapped reserve bin."
+    : "Sales-floor stock is unverified because this product has no mapped shelf.");
+  return [`${label}: ${lines.join(". ")}${remaining ? `. ${remaining} more in the evidence` : ""}.`, ...(missing ?? [])].join(" ");
 }
 
 export function executeWorldPlan(plan, ctx) {
@@ -229,11 +232,15 @@ export function executeWorldPlan(plan, ctx) {
     const locations = scopedLocations(step);
     const rows = [];
     function finishInspection() {
-      const unverified = step.action === "scan" && (!rows.length || rows.some(row => row.status !== "verified"));
+      const unmappedScopes = step.action === "scan" && step.itemId && step.scope === "all" && !step.zoneId && !step.locationId
+        ? [["sales", "shelf"], ["reserve", "reserve"]].filter(([, kind]) => !locations.some(row => row.kind === kind)).map(([scope]) => scope)
+        : [];
+      const unverified = step.action === "scan" && (!rows.length || unmappedScopes.length > 0 || rows.some(row => row.status !== "verified"));
       const verifiedUnits = rows.reduce((sum, row) => sum + (row.verifiedUnits ?? 0), 0);
       const status = step.action === "lookup" ? rows.length ? "complete" : "unmapped"
         : !rows.length || unverified && !verifiedUnits ? "unknown" : verifiedUnits > 0 ? "found" : "empty";
       const outcome = { itemId: step.itemId ?? null, zoneId: step.zoneId ?? null, locationId: step.locationId ?? null, scope: step.scope, status, unverified, rows };
+      if (unmappedScopes.length) outcome.unmappedScopes = unmappedScopes;
       if (step.action === "scan" && unverified) needsReview = true;
       recordStep(step, { ...outcome, summary: subjects(step, outcome) });
     }

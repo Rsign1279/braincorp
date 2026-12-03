@@ -309,7 +309,7 @@ export async function handleAgentRequest(request, { fetchImpl = fetch, serverGro
       const message = replySummary(output);
       if (message) return Response.json({ intent: passiveReply("help", message), message }, { headers: NO_STORE });
     }
-    const result = parseIntent(output, key);
+    const result = advisory ? null : parseIntent(output, key);
     if (!result) {
       const choice = provider === "groq" ? data?.choices?.[0] : null;
       const parsed = typeof output === "string" ? parseJSON(output) : null;

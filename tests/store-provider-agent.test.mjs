@@ -387,9 +387,10 @@ test("Groq output fields must match their action and describe a complete simulat
 
 test("conversational questions request plain Groq text and never produce a dispatch", async () => {
   const message = "I can scan shelves and check where products are in the simulated store.";
-  const response = await handleAgentRequest(request({ kind: "chat", text: "What are your limits in this sandbox?" }, {
+  const makeRequest = () => request({ kind: "chat", text: "What are your limits in this sandbox?" }, {
     Authorization: `Bearer ${groqKey}`,
-  }), {
+  });
+  const response = await handleAgentRequest(makeRequest(), {
     fetchImpl(_url, options) {
       const payload = JSON.parse(options.body);
       assert.equal(payload.response_format, undefined);
@@ -402,6 +403,14 @@ test("conversational questions request plain Groq text and never produce a dispa
     message,
     intent: { action: "help", mission: null, itemId: null, zoneId: null, text: null, channel: null, message },
   });
+  const paddedAction = JSON.stringify(fullProposal).replace("{", `{${" ".repeat(4200)}`);
+  const oversized = await handleAgentRequest(makeRequest(), {
+    fetchImpl: () => Response.json({
+      choices: [{ finish_reason: "stop", message: { role: "assistant", content: paddedAction } }],
+    }),
+  });
+  assert.equal(oversized.status, 502);
+  assert.equal((await oversized.json()).code, "invalid_intent");
 });
 
 test("switching providers aborts old requests and Groq only supports browser voice", async () => {

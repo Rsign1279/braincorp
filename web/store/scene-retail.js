@@ -281,9 +281,11 @@ function addCeilingGrid(group, structure, constrained) {
 function addDockAndServiceArchitecture(group, structure) {
   // Stockroom loading opening: slatted roll-up shutter, guide rails, header and
   // exterior-grade yellow/black dock bumpers.
-  const shutterX = -50.05, shutterZ = -34.18, shutterW = 4.7;
-  structure.part(shutter, shutterW, 3.35, .085, shutterX, 2.36, shutterZ + .11);
-  for (let y = .82; y < 4.02; y += .22) structure.part(galvanized, shutterW - .22, .026, .018, shutterX, y, shutterZ + .165);
+  const { a, b } = FLOOR.openings.find(({ id }) => id === "stockroom-door");
+  const shutterX = (a[0] + b[0]) / 2, shutterZ = a[1], shutterW = b[0] - a[0];
+  // The shutter is raised above the mapped opening used by stockroom missions.
+  structure.part(shutter, shutterW, 1.03, .085, shutterX, 3.52, shutterZ + .11);
+  for (let y = 3.07; y < 4.02; y += .18) structure.part(galvanized, shutterW - .22, .026, .018, shutterX, y, shutterZ + .165);
   for (const side of [-1, 1]) {
     structure.part(galvanized, .13, 3.62, .13, shutterX + side * (shutterW / 2 + .1), 2.32, shutterZ + .12);
     structure.part(blackRubber, .28, .92, .28, shutterX + side * 2.86, .46, shutterZ + .28);

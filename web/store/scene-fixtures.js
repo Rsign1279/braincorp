@@ -702,10 +702,10 @@ export function buildFixtures(scene, constrained) {
     }
     batch.part(tint, w * .95, .012, depth, center, .009, z + d - .19);
     if (w < 2.3 || d < 1.52) continue;
-    const signZ = z + d - Math.min(.66, d / 3);
+    const signZ = z + d * .62;
     if (w > 4.4 && d > 4.4) {
-      batch.part(dark, width + .16, .59, .076, center, 2.47, signZ);
-      signs.add(zone.name, zone.subareas?.join(" · ") ?? "", width, .54, center, 2.47, signZ + .04, accent);
+      batch.part(dark, width + .16, .49, .076, center, 3.08, signZ);
+      signs.add(zone.name, zone.subareas?.join(" · ") ?? "", width, .44, center, 3.08, signZ + .04, accent);
     }
     signs.add(zone.name, "", Math.min(width, 5.6), .55, center, .021, z + d - Math.min(.47, d / 5), accent, 0, true);
   }

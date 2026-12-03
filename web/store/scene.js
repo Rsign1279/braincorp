@@ -826,14 +826,14 @@ export async function createStoreScene(canvas) {
       camera = chase;
       facing.set(Math.sin(angle), 0, Math.cos(angle));
       side.set(facing.z, 0, -facing.x);
-      preferredEye.copy(group.position).addScaledVector(facing, -3.15).addScaledVector(side, .84);
+      preferredEye.copy(group.position).addScaledVector(facing, -3.55).addScaledVector(side, .84);
       preferredEye.y = 1.76;
       chaseSubject.set(group.position.x, .55, group.position.z);
       clearFollowBoom(preferredEye, chaseSubject);
       const moving = x !== tx || z !== tz;
       const lead = Math.min(moving ? 1.48 : 1, preferredEye.distanceTo(chaseSubject) * .43);
       preferredLook.copy(group.position).addScaledVector(facing, lead);
-      preferredLook.y = 1.29;
+      preferredLook.y = 1.06;
       cameraMoving = !followReady || chaseTarget.distanceToSquared(preferredEye) > .0002 ||
         chaseLook.distanceToSquared(preferredLook) > .0002;
       chaseTarget.lerp(preferredEye, followReady ? 1 - Math.exp(-step * (travel > .44 ? 11 : 6.8)) : 1);

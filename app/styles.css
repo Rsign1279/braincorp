@@ -34,6 +34,7 @@
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
+html { color-scheme: dark; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font-text); overflow-x: clip; }
 button, input, select { font: inherit; }
 a { color: var(--ink); }

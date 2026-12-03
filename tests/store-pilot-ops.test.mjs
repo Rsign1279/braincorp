@@ -4,15 +4,21 @@ import { capture, shelfEvidence } from "../web/autonomy/vision.js";
 import { createStoreInventory, occupiedShelfSlots, removeShelfUnit } from "../web/store/inventory.js";
 import { createPilotOpsState, opsOperations, runPilotOps } from "../web/store/pilot-ops.js";
 
-function harness() {
+function harness({ secondary = false } = {}) {
   const inventory = createStoreInventory();
   const ledger = createPilotOpsState();
   inventory.pilot = { ops: ledger };
   const targets = new Map(Object.entries({ dock: "Service dock", stockroom: "Reserve stockroom", "customer-service": "Customer Service", "aisle-08": "Aisle 08", electronics: "Electronics", milk: "Milk cooler", registers: "Checkout" }).map(([id, name]) => [id, { id, name }]));
+  if (secondary) {
+    targets.get("aisle-08").rect = [0, 0, 3, 2];
+    targets.set("dairy", { id: "dairy", name: "Dairy", rect: [4, 0, 3, 2] });
+  }
   const items = new Map(Object.entries({ "rolled-oats": "Whole grain oats", milk: "Whole milk", "2-percent-milk": "2% milk", "skim-milk": "Skim milk", "rechargeable-aa": "Rechargeable AA batteries" }).map(([id, label]) => [id, { sku: id.toUpperCase(), label }]));
   const productLocations = [["rolled-oats", "aisle-08"], ["milk", "milk"], ["2-percent-milk", "milk"], ["skim-milk", "milk"], ["rechargeable-aa", "electronics"]].map(([itemId, zone]) => ({ itemId, item: items.get(itemId), target: targets.get(zone) }));
   const blocked = new Set();
-  const options = { captureFrame: capture };
+  const privateOnly = new Set(["stockroom"]);
+  const notifications = [];
+  const options = { captureFrame: capture, acknowledgmentRecipient: null };
 
   function start(operation, args = {}) {
     const pending = [];
@@ -22,24 +28,38 @@ function harness() {
     const enqueue = (label, next, duration = 600) => pending.push({ label, run: () => { state.elapsed += duration; next(); } });
     const ctx = {
       state, storeInventory: inventory, items, targets, productLocations, dock: targets.get("dock"), captureFrame: options.captureFrame,
-      drive(target, after, phase, fail) {
+      planRoute(target, options) {
+        return blocked.has(target.id) || (options?.publicOnly && privateOnly.has(target.id)) ? null : [[0, 0], [1, 0]];
+      },
+      drive(target, after, phase, fail, options) {
         enqueue("drive", () => {
-          if (blocked.has(target.id)) return fail();
+          if (blocked.has(target.id) || (options?.publicOnly && privateOnly.has(target.id))) return fail();
           state.focus = target;
           after();
         });
       },
-      scan(target, item, after) {
+      scan(target, item, after, { initialQty = 2, onUnverified } = {}) {
         enqueue("scan", () => {
-          const itemId = item.sku.toLowerCase();
-          const occupied = occupiedShelfSlots(inventory, target.id, itemId);
-          const labels = [`ST:BAY:${target.id.toUpperCase()}`, ...[1, 2].map(slot => occupied.includes(slot) ? `ST:SKU:${item.sku}` : `ST:LOC:EMPTY-${slot}`)];
+          const bayLabel = `ST:BAY:${target.id.toUpperCase()}`;
+          const occupied = item && occupiedShelfSlots(inventory, target.id, item.sku.toLowerCase(), initialQty);
+          const labels = [bayLabel, ...(item ? [1, 2].map(slot => occupied.includes(slot) ? `ST:SKU:${item.sku}` : `ST:LOC:EMPTY-${slot}`) : [])];
           state.frame = options.captureFrame(labels);
+          if (!labels.every((label, index) => state.frame.detections.some(hit => index === hit.index && label === hit.value))) {
+            if (onUnverified) return onUnverified();
+            result = { status: "needs-review", message: "Scan was unverified" };
+            return;
+          }
           after(shelfEvidence(state.frame, state.elapsed));
         });
       },
       wait(label, phase, duration, next) { enqueue(label, next, duration); },
-      notify(asset, message, next) { enqueue("acknowledgment", next); },
+      notify(asset, message, next, reply, channel, recipient) {
+        enqueue("acknowledgment", () => {
+          notifications.push({ asset: asset.label, recipient });
+          state.payload = { status: "acknowledged", recipient: options.acknowledgmentRecipient ?? recipient ?? "Jordan" };
+          next();
+        });
+      },
       record(message) { log.push(message); },
       finish(message, status, evidence) { result = { message, status, evidence }; },
     };
@@ -56,7 +76,7 @@ function harness() {
     };
   }
 
-  return { ledger, blocked, inventory, options, start, run: (operation, args) => start(operation, args).run() };
+  return { ledger, blocked, privateOnly, notifications, inventory, options, start, run: (operation, args) => start(operation, args).run() };
 }
 
 test("receiving compares independently seeded tags and quantities before posting once", () => {
@@ -198,4 +218,162 @@ test("a customer guide scans the exact variant and checkout reports simulated st
   assert.equal(run("toString").status, "needs-review");
   assert.equal(run("receive-shipment", { ref: "SHIP-101", qty: 2 }).status, "needs-review");
   assert(Object.values(opsOperations).every(spec => spec.label && spec.examples.length));
+});
+
+test("receiving rejects inactive, empty, and duplicate expected manifests without posting a case", () => {
+  const corruptions = [
+    manifest => { manifest.status = "cancelled"; },
+    manifest => { manifest.expected = []; manifest.observed = []; },
+    manifest => { manifest.expected.push({ ...manifest.expected[0] }); },
+  ];
+  for (const corrupt of corruptions) {
+    const { ledger, run } = harness();
+    corrupt(ledger.manifests[0]);
+    assert.equal(run("receive-shipment", { ref: "SHIP-101" }).status, "needs-review");
+    assert(!ledger.containers.some(asset => asset.manifestId === "SHIP-101"));
+  }
+});
+
+test("shipment trace keeps unposted, in-flight, and verified custody distinguishable", () => {
+  const { ledger, run, blocked } = harness();
+  const expected = run("trace-shipment", { ref: "CASE-101A" });
+  assert.equal(expected.status, "needs-review");
+  assert.equal(expected.evidence.lines[0].status, "receipt unverified");
+  assert.equal(expected.evidence.lines[0].currentZoneId, null);
+  run("receive-shipment", { ref: "SHIP-101" });
+  blocked.add("stockroom");
+  run("transfer-container", { ref: "CASE-101A", zoneId: "stockroom" });
+  const trace = run("trace-shipment", { ref: "CASE-101A" }).evidence.lines[0];
+  assert.deepEqual([trace.status, trace.currentZoneId, trace.lastVerifiedZoneId, trace.destinationZoneId], ["in transit", null, "dock", "stockroom"]);
+  assert(trace.receivedAt > 0);
+  blocked.clear();
+  run("transfer-container", { ref: "CASE-101A", zoneId: "stockroom" });
+  run("confirm-handoff", { ref: "CASE-101A" });
+  const receipt = run("trace-shipment", { ref: "SHIP-101" });
+  assert.equal(receipt.evidence.lines[0].currentZoneId, "stockroom");
+  assert.deepEqual(receipt.evidence.lines[0].trail.map(row => row.kind), ["picked-up", "arrived", "handoff"]);
+  assert.equal(receipt.evidence.lines[1].currentZoneId, "dock");
+  assert.equal(ledger.containers.filter(asset => asset.manifestId === "SHIP-101").length, 2);
+});
+
+test("waiting stock and custody counts separate receiving, damage, holds, and unverified locations", () => {
+  const { ledger, blocked, run } = harness();
+  const dock = run("waiting-stock", { itemId: "rolled-oats", zoneId: "dock" });
+  assert.equal(dock.status, "complete");
+  assert(dock.evidence.observations.some(row => row.assetId === "PALLET-101" && row.verifiedUnits === 12));
+  run("pick-order", { ref: "ORDER-101" });
+  ledger.containers.find(asset => asset.id === "TOTE-101").condition = "damaged";
+  ledger.containers.find(asset => asset.id === "PALLET-101").status = "on hold";
+  blocked.add("stockroom");
+  const custody = run("inventory-states", { itemId: "rolled-oats" });
+  assert.equal(custody.status, "needs-review");
+  assert.deepEqual(custody.evidence.inaccessible, ["stockroom"]);
+  assert.deepEqual(custody.evidence.checkedZones, ["dock"]);
+  assert.equal(custody.evidence.byState["reserved for an order"], 1);
+  assert.equal(custody.evidence.byState.damaged, 1);
+  assert.equal(custody.evidence.byState["on hold"], 1);
+  assert.equal(custody.evidence.observations.find(row => row.assetId === "TOTE-104").verifiedUnits, null);
+  assert.equal(run("transfer-container", { ref: "TOTE-101", zoneId: "electronics" }).status, "needs-review");
+});
+
+test("supply and equipment handoffs require prior approval and finish with the assigned virtual team", () => {
+  const { run, ledger, blocked, notifications, options } = harness();
+  const request = { ref: "SUPPLY-101", zoneId: "electronics" };
+  assert.equal(run("deliver-supplies", request).status, "needs-review");
+  assert.equal(run("transfer-container", request).status, "needs-review");
+  assert.equal(run("approve-handoff", { ...request, zoneId: "registers" }).status, "needs-review");
+  const approval = run("approve-handoff", request).evidence.approval;
+  assert.equal(approval.recipient, "Electronics team");
+  blocked.add("electronics");
+  assert.equal(run("deliver-supplies", request).status, "needs-review");
+  assert.equal(run("approve-handoff", { ...request, zoneId: "customer-service" }).status, "needs-review");
+  assert.equal(notifications.length, 0);
+  blocked.clear();
+  options.acknowledgmentRecipient = "Front-end team";
+  assert.equal(run("deliver-supplies", request).status, "needs-review");
+  assert.equal(ledger.containers.find(asset => asset.id === request.ref).status, "awaiting handoff");
+  options.acknowledgmentRecipient = null;
+  const delivery = run("deliver-supplies", request);
+  assert.equal(delivery.evidence.receipt.approvalSequence, approval.sequence);
+  assert.deepEqual(notifications, Array.from({ length: 2 }, () => ({ asset: "SUPPLY-101", recipient: "Electronics team" })));
+  assert.equal(run("deliver-supplies", request).evidence.receipt.sequence, delivery.evidence.receipt.sequence);
+  assert.equal(ledger.events.filter(event => event.kind === "handoff" && event.assetId === request.ref).length, 1);
+  assert.equal(run("approve-handoff", { ref: "JACK-101", zoneId: "electronics" }).status, "needs-review");
+  assert.equal(run("approve-handoff", { ref: "SUPPLY-102", zoneId: "registers" }).status, "complete");
+});
+
+test("secondary-display order picking consumes the shared display state before resorting to reserve totes", () => {
+  const { run, inventory } = harness({ secondary: true });
+  removeShelfUnit(inventory, "aisle-08", "rolled-oats", 1);
+  removeShelfUnit(inventory, "aisle-08", "rolled-oats", 2);
+  const picked = run("pick-order", { ref: "ORDER-101" });
+  assert.equal(picked.evidence.lines[0].picks[0].zoneId, "aisle-08-endcap");
+  assert.equal(inventory.pilot.displayUnits["aisle-08-endcap"], 0);
+  assert.equal(picked.evidence.lines[0].picks[0].assetId, null);
+});
+
+test("customer guidance follows a public path, scans exact alternatives, and never visits reserve", () => {
+  const { run, start, privateOnly, inventory } = harness({ secondary: true });
+  removeShelfUnit(inventory, "milk", "milk", 1);
+  removeShelfUnit(inventory, "milk", "milk", 2);
+  const secondDisplay = start("customer-guide", { itemId: "milk" });
+  const guidance = secondDisplay.run();
+  assert.equal(guidance.evidence.location, "dairy-secondary-cooler");
+  assert.equal(guidance.evidence.accessibleRoute.verified, true);
+  assert.equal(guidance.evidence.visibleUnits, 1);
+  assert(!secondDisplay.state.visited.includes("stockroom"));
+  privateOnly.add("milk");
+  const restricted = run("customer-guide", { itemId: "skim-milk" });
+  assert.equal(restricted.status, "needs-review");
+  assert.equal(restricted.evidence.observations[0].reason, "no clear public route");
+  assert.equal(run("guide-associate", { zoneId: "stockroom" }).evidence.team, "Stockroom team");
+});
+
+test("customer availability checks approved reserve and routes unresolved requests to the department", () => {
+  const { run, inventory, notifications, options } = harness();
+  for (const itemId of ["2-percent-milk", "skim-milk"]) {
+    removeShelfUnit(inventory, "milk", itemId, 1);
+    removeShelfUnit(inventory, "milk", itemId, 2);
+  }
+  const stocked = run("customer-availability", { itemId: "2-percent-milk" });
+  assert.equal(stocked.status, "complete");
+  assert.deepEqual([stocked.evidence.visibleUnits, stocked.evidence.reserveUnits], [0, 2]);
+  assert.equal(stocked.evidence.reserve[0].locationId, "TOTE-102");
+  assert.equal(notifications[0].recipient, "Dairy team");
+  const unknown = run("customer-availability", { itemId: "skim-milk" });
+  assert.equal(unknown.status, "needs-review");
+  assert.equal(unknown.evidence.reserveUnits, null);
+  options.captureFrame = labels => capture(labels, { occluded: true });
+  const unreadable = run("customer-availability", { itemId: "2-percent-milk" });
+  assert.equal(unreadable.status, "needs-review");
+  assert.deepEqual([unreadable.evidence.visibleUnits, unreadable.evidence.reserveUnits], [null, null]);
+  assert.equal(notifications.length, 2);
+});
+
+test("the open-work queue assigns roles and retains escalations through retries", () => {
+  const { run, start, ledger, notifications } = harness();
+  const active = start("associate-request", { zoneId: "electronics" });
+  assert.equal(ledger.requests[0].assignedTo, "Electronics team");
+  assert.equal(run("associate-escalate", { ref: "REQ-1" }).evidence.request.status, "escalated");
+  assert.equal(active.run().evidence.request.status, "escalated");
+  assert.equal(run("associate-request", { zoneId: "electronics" }).evidence.request.id, "REQ-1");
+  assert.equal(notifications.length, 1);
+  const queue = run("open-work", { zoneId: "electronics" }).evidence;
+  assert.equal(queue.total, 1);
+  assert.deepEqual([queue.tasks[0].id, queue.tasks[0].assignee, queue.tasks[0].priority], ["REQ-1", "Virtual shift lead", 1]);
+  assert.equal(run("associate-close", { ref: "REQ-1" }).evidence.closure.operationalWorkVerified, false);
+  assert.equal(run("open-work", { zoneId: "electronics" }).evidence.total, 0);
+});
+
+test("the shift lead handles unavailable departments and sees verified open evidence from other workflows", () => {
+  const { run, ledger, notifications, inventory } = harness();
+  ledger.unavailableTeams.push("Electronics team");
+  const request = run("associate-request", { zoneId: "electronics" });
+  assert.equal(request.evidence.request.status, "escalated");
+  assert.equal(notifications[0].recipient, "Virtual shift lead");
+  inventory.pilot.exceptions = { reported: [{ id: "FIX-E1", zoneId: "electronics" }] };
+  inventory.pilot.stockDiscrepancies = { aa: { itemId: "rechargeable-aa", locationId: "electronics", zoneId: "electronics" } };
+  inventory.pilot.pendingRestockVerification = { slotReceipt: { destination: "electronics" } };
+  const queue = run("open-work", { zoneId: "electronics" }).evidence;
+  assert.deepEqual(queue.tasks.map(row => row.id), ["FIX-E1", "PILOT-TOTE-01", "REQ-1", "electronics/rechargeable-aa"]);
 });

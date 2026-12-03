@@ -38,6 +38,8 @@ export function layDown(inventory, cargo, position, zoneId, pickupPosition) {
     originZoneId: cargo.originZoneId ?? null,
     originZoneLabel: cargo.originZoneLabel ?? null,
     originSlot: cargo.originSlot ?? null,
+    condition: cargo.condition ?? "intact",
+    conditionSource: cargo.conditionSource ?? "simulated placement ledger",
   };
   inventory.floorItems = [...inventory.floorItems, placed];
   inventory.lastPlacedId = placed.placementId;

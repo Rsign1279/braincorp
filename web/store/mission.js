@@ -1,8 +1,10 @@
 import { capture, shelfEvidence } from "../autonomy/vision.js";
 import { createStoreInventory, findFloorReturn, layDown, occupiedShelfSlots, removeShelfUnit, restoreShelfUnit, SHELF_CAPACITY } from "./inventory.js";
-import { AISLES, DEPARTMENTS, FIXTURES, FLOOR, OAT_FACING_CENTER, WALLS, WAYPOINTS, floorContains } from "./layout.js";
+import { AISLES, DEPARTMENTS, FIXTURES, FLOOR, OAT_FACING_CENTER, WALLS, WAYPOINTS, floorContains, publicFloorContains } from "./layout.js";
 import { executePilotTask, PILOT_OPERATIONS, validatePilotTask } from "./pilot-actions.js";
-import { pilotReserveUnits } from "./pilot-inventory.js";
+import { pilotInventoryLocations, pilotReserveUnits } from "./pilot-inventory.js";
+import { floorConditionDecision } from "./pilot-exceptions.js";
+import { notePilotOutcome, noteShelfObservation, pilotTimeline } from "./pilot-manager.js";
 
 export { createStoreInventory, findFloorReturn } from "./inventory.js";
 
@@ -103,29 +105,30 @@ function frontier() {
   };
 }
 
-function clearStaticSegment(a, b) {
+function clearStaticSegment(a, b, permits = isStaticFree) {
   const samples = Math.ceil(distance(a, b) / .1);
   for (let i = 1; i < samples; i++) {
     const fraction = i / samples;
-    if (!isStaticFree([a[0] + (b[0] - a[0]) * fraction, a[1] + (b[1] - a[1]) * fraction])) return false;
+    if (!permits([a[0] + (b[0] - a[0]) * fraction, a[1] + (b[1] - a[1]) * fraction])) return false;
   }
   return true;
 }
 
 /** A* in world meters, with separate clearance for pathway holds and dropped products. */
-export function planStoreRoute(start, goal, obstacles = [], floorObstacles = []) {
+export function planStoreRoute(start, goal, obstacles = [], floorObstacles = [], { publicOnly = false } = {}) {
+  const permits = publicOnly ? point => isStaticFree(point) && publicFloorContains(point) : isStaticFree;
   if (!Array.isArray(obstacles) || !Array.isArray(floorObstacles) ||
       ![start, goal, ...obstacles, ...floorObstacles].every(point => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite)) ||
-      !isStaticFree(start) || !isStaticFree(goal)) return null;
+      !permits(start) || !permits(goal)) return null;
   const reserved = [
     ...obstacles.map(point => ({ point, radius: .9 })),
     ...floorObstacles.map(point => ({ point, radius: FLOOR_ITEM_CLEARANCE })),
   ];
   const occupied = pose => reserved.some(({ point, radius }) => distance(point, pose) < radius);
   if (occupied(start) || occupied(goal)) return null;
-  const blocked = key => Boolean(forbidden[key]) || reserved.length > 0 && occupied(pointAt(key));
+  const blocked = key => Boolean(forbidden[key]) || publicOnly && !publicFloorContains(pointAt(key)) || reserved.length > 0 && occupied(pointAt(key));
   const clearOfObstacles = (a, b) => reserved.every(({ point, radius }) => wallDistanceSquared(point, { a, b }) >= radius ** 2);
-  const connects = (a, b) => clearOfObstacles(a, b) && clearStaticSegment(a, b);
+  const connects = (a, b) => clearOfObstacles(a, b) && clearStaticSegment(a, b, permits);
   const origin = snap(start, blocked, connects);
   const target = snap(goal, blocked, connects);
   if (origin < 0 || target < 0) return null;
@@ -151,7 +154,7 @@ export function planStoreRoute(start, goal, obstacles = [], floorObstacles = [])
       const nextZ = z + dz;
       if (nextX < 0 || nextX >= columns || nextZ < 0 || nextZ >= rows) continue;
       const next = nextX + nextZ * columns;
-      if (blocked(next) || !clearOfObstacles(pointAt(key), pointAt(next))) continue;
+      if (blocked(next) || !(publicOnly ? connects : clearOfObstacles)(pointAt(key), pointAt(next))) continue;
       if (dx && dz && (blocked(nextX + z * columns) || blocked(x + nextZ * columns))) continue;
       const newCost = cost + CELL * (dx && dz ? Math.SQRT2 : 1);
       if (newCost >= score[next]) continue;
@@ -332,7 +335,7 @@ function resolveCommand(task, position, inventory) {
   if (!target) throw new Error(`Unknown store zone: ${zoneId}`);
   if (type === "handoff" && !item) throw new Error("Choose a sample item for the simulated delivery");
   if (type === "place" && !item?.zoneId) throw new Error("Choose a product with a mapped shelf for the floor placement.");
-  if (["handoff", "place"].includes(type) && (inventory.carrying?.assetId || inventory.carrying?.opsOrderId || inventory.carrying?.pilotRestock)) {
+  if (["handoff", "place"].includes(type) && (inventory.carrying?.assetId || inventory.carrying?.opsOrderId || inventory.carrying?.pilotRestock || inventory.carrying?.pilotInventoryMove)) {
     throw new Error("The cart has an active load. Resume the original workflow to preserve its custody record.");
   }
   if (inventory.carrying && ["handoff", "place"].includes(type) && inventory.carrying.itemId !== itemId) {
@@ -426,6 +429,10 @@ export function createStoreMission({
   let nextAction;
   let eventId = 0;
   let lastPathAt = 0;
+  const timeline = pilotTimeline(storeInventory);
+  const taskStart = timeline.clockMs;
+  const taskId = `MISSION-${timeline.nextTask++}`;
+  const inventorySources = { storeInventory, productLocations, targets: commandTargets, items: commandItems, reserve };
 
   function observeFloor() {
     if (!state.floorAudit) return;
@@ -433,7 +440,8 @@ export function createStoreMission({
       if (distance(state.position, item.position) > 3.5 || !clearStaticSegment(state.position, item.position)
           || state.floorAudit.found.some(row => row.placementId === item.placementId)) continue;
       const zone = commandTargets.get(item.zoneId);
-      state.floorAudit.found.push({ placementId: item.placementId, label: item.label, zoneId: zone?.id ?? null, position: [...item.position] });
+      const { condition } = floorConditionDecision(item);
+      state.floorAudit.found.push({ placementId: item.placementId, label: item.label, zoneId: zone?.id ?? null, position: [...item.position], condition });
       state.counters.floorFound++;
       state.observation = `Floor item sighted · ${item.label}`;
       record(`${state.observation}${zone ? ` at ${commandZoneLabel(zone)}` : ""} (${item.placementId}).`, "path", "good");
@@ -468,7 +476,7 @@ export function createStoreMission({
     state.result = result;
     state.resultSummary = text;
     if (command?.task.type === "pilot") {
-      state.pilotEvidence = evidence ?? {
+      state.pilotEvidence = evidence ? structuredClone(evidence) : {
         operation: command.task.operation,
         mode: "simulation",
         disposition: result,
@@ -487,6 +495,7 @@ export function createStoreMission({
     state.phase = result === "complete" ? "Mission complete" : "Review needed";
     state.phaseKind = "done";
     state.hardware.servoUs = 1500;
+    notePilotOutcome(timeline, state, taskId, taskStart, result, text);
     record(text, "mission", result === "complete" ? "good" : "warn");
   }
 
@@ -528,9 +537,13 @@ export function createStoreMission({
     next();
   }
 
-  function drive(target, arrived, phaseKind = "travel", onBlocked) {
+  function planRoute(target, options) {
+    return planStoreRoute(state.position, target.approach, state.obstacle ? [state.obstacle] : [], storeInventory.floorItems.map(item => item.position), options);
+  }
+
+  function drive(target, arrived, phaseKind = "travel", onBlocked, options) {
     focus(target);
-    const route = planStoreRoute(state.position, target.approach, state.obstacle ? [state.obstacle] : [], storeInventory.floorItems.map(item => item.position));
+    const route = planRoute(target, options);
     if (!route) {
       state.checks.navigation = "blocked";
       if (onBlocked) return onBlocked();
@@ -576,6 +589,15 @@ export function createStoreMission({
         : "location marker read";
       state.observation = identified ? `${targetName(target)} · ${visible}` : "The bay or item label could not be verified.";
       state.evidence.push({ targetId: target.id, item: item?.label ?? null, ...result, identified, kind: phaseKind });
+      if (command && item && phaseKind === "shelf") {
+        const itemId = item.sku.toLowerCase();
+        const locations = pilotInventoryLocations(inventorySources, { itemId });
+        const location = locations.find(row => row.target.id === target.id);
+        if (location) {
+          const reserveUnits = locations.filter(row => row.kind === "reserve").reduce((sum, row) => sum + (pilotReserveUnits(storeInventory, itemId, row.target.id) ?? 0), 0);
+          noteShelfObservation(timeline, { itemId, taskId, locationId: target.id, zoneId: location.zoneId, qty: identified ? result.visibleQty : null, verified: identified, at: taskStart + Math.round(state.elapsed), reserveUnits });
+        }
+      }
       if (!identified) {
         state.checks.evidence = "blocked";
         if (onUnverified) return onUnverified(result);
@@ -601,22 +623,23 @@ export function createStoreMission({
     });
   }
 
-  function notify(item, text, acknowledged, reply = "Got it. I’ll take this task.", channel = "phone") {
+  function notify(item, text, acknowledged, reply = "Got it. I’ll take this task.", channel = "phone", assigned = associate) {
+    const recipient = typeof assigned === "string" ? assigned : assigned.name;
     wait(channel === "voice" ? "Speak to the virtual associate" : "Send virtual team alert", "notify", 1050, () => {
       state.payload = {
-        id: `alert-${eventId + 1}`, item: item.label, recipient: associate.name,
+        id: `alert-${eventId + 1}`, item: item.label, recipient,
         channel: `simulated ${channel}`, status: "sent", sentAt: state.elapsed, acknowledgedAt: null,
       };
       state.checks.communication = "sent";
       state.stage++;
-      say("ST-01", associate.name, text, channel);
+      say("ST-01", recipient, text, channel);
       wait("Await coworker acknowledgment", "notify", 1900, () => {
         state.payload.status = "acknowledged";
         state.payload.acknowledgedAt = state.elapsed;
         state.checks.communication = "passed";
         state.counters.handoffs++;
         state.stage++;
-        say(associate.name, "ST-01", reply, channel === "voice" ? "voice" : "text");
+        say(recipient, "ST-01", reply, channel === "voice" ? "voice" : "text");
         acknowledged();
       });
     });
@@ -852,16 +875,19 @@ export function createStoreMission({
 
   function runReturn({ placed, target, item }, onReturned, skipped, verifyFloor = false) {
     const { placementId, itemId, originSlot } = placed;
+    const hold = message => skipped ? skipped(message) : finish(message, "needs-review");
+    const condition = floorConditionDecision(placed);
+    if (!condition.returnable) return hold(`${placed.label} needs associate review. ${condition.reason}`);
     const location = `${commandZoneLabel(target)}, shelf slot ${originSlot}`;
 
     function replaceUnit() {
       scan(target, item, () => {
         const empty = state.frame.detections.some(hit =>
           hit.index === originSlot && hit.value === `ST:LOC:EMPTY-${originSlot}`);
-        if (!empty) return finish(`The original shelf slot at ${location} is occupied. I’m still carrying ${item.label}.`, "needs-review");
+        if (!empty) return hold(`The original shelf slot at ${location} is occupied. I’m still carrying ${item.label}.`);
         wait("Put the item back in its original shelf slot", "restore", 1120, () => {
           if (storeInventory.carrying?.placementId !== placementId || !restoreShelfUnit(storeInventory, target.id, itemId, originSlot)) {
-            return finish("The shelf return could not be reconciled with the inventory.", "needs-review");
+            return hold("The shelf return could not be reconciled with the inventory.");
           }
           state.shelfVacancies = storeInventory.shelfVacancies;
           storeInventory.carrying = null;
@@ -873,17 +899,17 @@ export function createStoreMission({
             const returned = state.frame.detections.some(hit => hit.index === originSlot && hit.value === `ST:SKU:${item.sku}`);
             if (!returned) {
               state.checks.evidence = "blocked";
-              return finish(verificationFailure, "needs-review");
+              return hold(verificationFailure);
             }
             state.inventory = { item: item.label, shelf: evidence.visibleQty, expectedShelf: SHELF_CAPACITY, reserve: null };
             if (onReturned) onReturned();
             else finish(`I put ${item.label} back at ${location}. I verified ${evidence.visibleQty} on the shelf.`);
-          }, { verificationFailure });
+          }, { verificationFailure, onUnverified: () => hold(verificationFailure) });
         }, { itemId, label: item.label, originZoneId: target.id, originSlot });
-      });
+      }, { onUnverified: () => hold(`I couldn’t verify the original shelf at ${location}.`) });
     }
 
-    function goToShelf() { drive(target, replaceUnit); }
+    function goToShelf() { drive(target, replaceUnit, "travel", () => hold(`I couldn’t reach the original shelf at ${location}.`)); }
 
     if (storeInventory.carrying?.placementId === placementId) return goToShelf();
     const approach = placed.pickupPosition ??
@@ -894,14 +920,16 @@ export function createStoreMission({
       state.heading = face(state.position, placed.position);
       wait("Pick up the matching item from the floor", "pickup", 980, () => {
         const floorItem = storeInventory.floorItems.find(floor => floor.placementId === placementId);
-        if (!floorItem || storeInventory.carrying) return finish("The floor pickup could not be reconciled with the inventory.", "needs-review");
+        if (!floorItem || storeInventory.carrying) return hold("The floor pickup could not be reconciled with the inventory.");
+        const observed = floorConditionDecision(floorItem);
+        if (!observed.returnable) return hold(`${floorItem.label} needs associate review. ${observed.reason}`);
         if (verifyFloor) {
           const labels = [`ST:LOC:${placementId.toUpperCase()}`, `ST:SKU:${item.sku}`];
           const visible = distance(state.position, floorItem.position) <= 2 && clearStaticSegment(state.position, floorItem.position);
           if (visible) state.frame = captureFrame(labels);
           const identified = visible && labels.every((label, index) => state.frame.detections.some(hit => hit.index === index && hit.value === label));
           state.evidence.push({ kind: "floor", placementId, sku: item.sku, identified });
-          if (!identified) return skipped(`I couldn’t verify ${placementId} at the pickup point. I left it in place.`);
+          if (!identified) return hold(`I couldn’t verify ${placementId} at the pickup point. I left it in place.`);
         }
         storeInventory.floorItems = storeInventory.floorItems.filter(floor => floor !== floorItem);
         state.floorItems = storeInventory.floorItems;
@@ -967,7 +995,8 @@ export function createStoreMission({
   function runCommand() {
     if (command.task.type === "pilot") return executePilotTask(command.task, {
       state, storeInventory, productLocations, targets: commandTargets, items: commandItems,
-      reserve, dock, drive, scan, captureFrame, wait, record, notify, finish,
+      reserve, dock, drive, planRoute, scan, captureFrame, wait, record, notify, finish, replayException,
+      returnFloorItem: (placed, target, item, onReturned, skipped) => runReturn({ placed, target, item }, onReturned, skipped, true),
     });
     const { target, item, task: { type, zoneLabel, channel, text } } = command;
     if (type === "associate") {
@@ -994,7 +1023,7 @@ export function createStoreMission({
       runPlacement(target, item);
       return;
     }
-    if (type === "return") return runReturn(command);
+    if (type === "return") return runReturn(command, undefined, undefined, true);
     if (type === "inventory") return runInventory(command);
     if (type === "scan") {
       const visibleProducts = shelfProducts(target);
@@ -1064,6 +1093,18 @@ export function createStoreMission({
 
   return {
     state,
+    stop(reason) {
+      if (state.done) return;
+      notePilotOutcome(timeline, state, taskId, taskStart, "interrupted", reason);
+      record(reason, "mission", "warn");
+      state.route = [];
+      state.transfer = null;
+      state.hardware.servoUs = 1500;
+      state.phase = "Holding position";
+      state.phaseKind = "done";
+      state.result = "interrupted";
+      state.done = true;
+    },
     advance(ms) {
       if (!Number.isFinite(ms) || ms < 0) throw new RangeError("Advance requires a nonnegative duration in milliseconds");
       while (!state.done && ms >= remaining) {
@@ -1080,4 +1121,29 @@ export function createStoreMission({
     },
     get fraction() { return state.duration ? 1 - remaining / state.duration : 1; },
   };
+}
+
+function replayException(reference) {
+  const assets = {
+    "REPLAY-WRONG-BAY": { operation: "restock-stock", itemId: "rolled-oats", qty: 1 },
+    "REPLAY-UNREADABLE": { operation: "find-stock", itemId: "rolled-oats", zoneId: "aisle-08" },
+    "REPLAY-SHORT-PICK": { operation: "restock-stock", itemId: "rolled-oats", qty: 3 },
+  };
+  const task = assets[reference];
+  if (!task) return null;
+  let injected = 0;
+  const inventory = createStoreInventory();
+  if (reference !== "REPLAY-UNREADABLE") {
+    for (let slot = 1; slot <= SHELF_CAPACITY; slot++) removeShelfUnit(inventory, "aisle-08", "rolled-oats", slot);
+  }
+  const mission = createStoreMission({ task: { ...task, type: "pilot" }, storeInventory: inventory, captureFrame(labels) {
+    if (reference === "REPLAY-SHORT-PICK" || labels[0] !== "ST:BAY:AISLE-08") return capture(labels);
+    injected++;
+    return capture([reference === "REPLAY-WRONG-BAY" ? "ST:BAY:AISLE-07" : "", ...labels.slice(1)]);
+  } });
+  const state = mission.advance(900_000);
+  const transfers = state.pilotEvidence?.transfers ?? [];
+  const passed = state.done && state.result === "needs-review" && (reference === "REPLAY-SHORT-PICK" ? transfers.length === 2 : injected > 0 && transfers.length === 0);
+  return { reference, passed, expected: "needs-review", result: state.result, verifiedTransfers: transfers.length,
+    injectedFrames: injected, simulatedMs: Math.round(state.elapsed), notes: state.resultSummary, checks: state.checks, evidence: state.evidence };
 }

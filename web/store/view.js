@@ -1,5 +1,5 @@
 import { AISLES, DEPARTMENTS, FIXTURES, FLOOR } from "./layout.js";
-import { createStoreInventory, createStoreMission, STORE_MISSIONS } from "./mission.js";
+import { createStoreInventory, createStoreMission, STORE_COMMAND_ZONES, STORE_MISSIONS } from "./mission.js";
 import { PILOT_OPERATIONS } from "./pilot-actions.js";
 import { createStoreScene } from "./scene.js";
 import { createCommandDesk } from "./command-desk.js";
@@ -292,6 +292,9 @@ export function buildStore() {
   let storeInventory = createStoreInventory();
   let mission = createStoreMission({ scenario: opt("mission").value, storeInventory });
   let lastItemId = null;
+  let lastScannedZoneId = null;
+  let lastVerifiedTote = null;
+  let lastVerifiedShipment = null;
   let missionOptions = { scenario: opt("mission").value };
   let pending = null;
   let proposedCommand = null;
@@ -485,6 +488,9 @@ export function buildStore() {
     pending = null;
     proposedCommand = null;
     lastItemId = null;
+    lastScannedZoneId = null;
+    lastVerifiedTote = null;
+    lastVerifiedShipment = null;
     storeInventory = createStoreInventory();
     renderInventoryReport(null);
     desk.cancelRequest();
@@ -529,7 +535,10 @@ export function buildStore() {
     if (!associate && /\b(?:what (?:just )?happened|last (?:run|result)|pitch (?:result|status)|why did (?:the )?(?:last )?(?:run|demo) (?:hold|pass|fail))\b/i.test(text)) {
       return report && (pitchIsLast || /\bpitch\b/i.test(text)) ? pitchStatus(report) : currentStatus();
     }
-    const result = associate ?? interpretStoreCommand(text, pending, referredItem, storeInventory);
+    let scopedText = lastScannedZoneId ? text.replace(/\b(?:the )?(?:aisle|department|zone|shelf|spot) you (?:just|last) (?:checked|scanned|inspected)\b/gi, lastScannedZoneId) : text;
+    if (lastVerifiedTote) scopedText = scopedText.replace(/\b(?:that|this|the same) tote\b/gi, `tote ${lastVerifiedTote}`);
+    if (lastVerifiedShipment) scopedText = scopedText.replace(/\b(?:that|this|the same) shipment\b/gi, `shipment ${lastVerifiedShipment}`);
+    const result = associate ?? interpretStoreCommand(scopedText, pending, referredItem, storeInventory);
     const pitch = matchPitchQuestion(text);
     if (!associate && pitch && (readOnly || result.action === "unsupported"
         || (result.action === "clarify" && /^(?:what|why|when|where|how|can|is|does|would|did)\b/i.test(text)))) {
@@ -541,7 +550,7 @@ export function buildStore() {
         speech: "I can check a shelf, return an item, or ask Jordan for help. What should I do first?",
       };
     }
-    if (associate?.action === "clarify" || (!readOnly && (result.action !== "unsupported" || result.handled))) return dispatch(result);
+    if (associate?.action === "clarify" || result.action === "explain" || (!readOnly && (result.action !== "unsupported" || result.handled))) return dispatch(result);
 
     const idleReply = "No new task started. Tell me when you want me to run it.";
     const taskContext = pending;
@@ -588,6 +597,29 @@ export function buildStore() {
         return "I can run mapped store tasks and answer questions about the pitch. Try: " + storeCommandHelp.join(" · ");
       case "status":
         return pitchIsLast && report ? pitchStatus(report) : currentStatus();
+      case "explain": {
+        const { state } = mission;
+        if (pitchIsLast && report) return pitchStatus(report);
+        const frame = state.evidence.findLast(row => row.identified && row.targetId);
+        const zone = STORE_COMMAND_ZONES.find(row => row.id === frame?.targetId);
+        const evidence = frame ? ` Last verified read: ${zone?.label ?? frame.targetId}${frame.item ? ` with ${frame.visibleQty} visible units of ${frame.item}` : ""}.` : "";
+        const stop = state.log.find(row => row.tone === "warn")?.text;
+        return (state.resultSummary || stop || currentStatus()) + evidence;
+      }
+      case "takeover":
+        if (pitchIsLast && report && !report.done && controlPitchRun("pause")) return "Pitch proof paused. Say “resume” when you want the simulation to continue.";
+        running = false;
+        voice.stop();
+        refresh();
+        return "I’m holding position. Say “resume” to continue the current task.";
+      case "reroute": {
+        if (pitchIsLast && report && !report.done) return "Pause or cancel the pitch proof first.";
+        if (storeInventory.carrying || storeInventory.pilot?.pendingRestockVerification) return "I’m holding a load or an unverified placement. Complete the existing handoff or verification before rerouting.";
+        const pose = safePose();
+        if (started && !cancelled) mission.stop("Operator changed the destination.");
+        prepare({ task: { type: "navigate", zoneId: result.zoneId }, ...pose }, true, true);
+        return result.message;
+      }
       case "pause":
         if (pitchIsLast && report && !report.done && controlPitchRun("pause")) return "Pitch proof paused. Say “resume” to reopen it.";
         if (!running) return "There’s no moving mission to pause.";
@@ -614,8 +646,7 @@ export function buildStore() {
         if (!started || mission.state.done || cancelled) return "Request cleared. I’m ready for a new task.";
         running = false;
         cancelled = true;
-        mission.state.route = [];
-        mission.state.transfer = null;
+        mission.stop("Operator cancelled the task. Custody and the last scan remain in the session.");
         voice.stop();
         refresh();
         return "Mission cancelled. I’m holding position.";
@@ -731,6 +762,12 @@ export function buildStore() {
         running = false;
         const { state } = mission;
         const { task, evidence, result } = state;
+        const lastFrame = evidence.findLast(frame => frame.identified && STORE_COMMAND_ZONES.some(zone => zone.id === frame.targetId));
+        if (lastFrame) lastScannedZoneId = lastFrame.targetId;
+        if (result === "complete" && state.pilotEvidence?.lastScan?.identified) {
+          if (/^TOTE-/.test(task?.ref ?? "")) lastVerifiedTote = task.ref;
+          if (/^SHIP-/.test(task?.ref ?? "")) lastVerifiedShipment = task.ref;
+        }
         if (result === "complete" && ["place", "handoff", "return", "inventory", "pilot"].includes(task?.type) && task.itemId) {
           lastItemId = task.itemId;
         } else if (result === "complete" && task?.type === "scan") {

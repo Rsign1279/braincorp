@@ -7,6 +7,7 @@ const FAILURE_TEXT = {
   credits_required: "Check the API balance for this key.",
   providers_busy: "The configured assistant providers are cooling down. Try again shortly.",
   server_busy: "StockTrace is handling other provider requests. Try again shortly.",
+  session_busy: "This tab already has assistant requests in progress. Wait for a reply and try again.",
   rate_limited: "is rate limited. Try again shortly.",
   timed_out: "took too long to respond.",
   invalid_text: "Enter a short message without API credentials.",
@@ -20,12 +21,13 @@ const FAILURE_TEXT = {
 const labeledFailures = new Set(["key_rejected", "rate_limited", "timed_out", "invalid_audio", "invalid_intent", "provider_error"]);
 
 export class AssistantProviderError extends Error {
-  constructor(code, provider) {
+  constructor(code, provider, retryAfter) {
     const recognizedCode = Object.hasOwn(FAILURE_TEXT, code) ? code : "provider_error";
     const label = assistantProviderNames[provider] ?? "The assistant provider";
     super(labeledFailures.has(recognizedCode) ? `${label} ${FAILURE_TEXT[recognizedCode]}` : FAILURE_TEXT[recognizedCode]);
     this.name = "AssistantProviderError";
     this.code = recognizedCode;
+    if (/^[1-9]\d{0,2}$/.test(retryAfter ?? "")) this.retryAfterSeconds = Number(retryAfter);
   }
 }
 
@@ -35,6 +37,7 @@ export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } 
   let managed = false;
   let defaultProvider = null;
   let connection = new AbortController();
+  const session = globalThis.crypto?.randomUUID?.();
 
   function updateKey(value, nextProvider, useServerKey = false) {
     if (key === value && provider === nextProvider && managed === useServerKey) return;
@@ -54,6 +57,7 @@ export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } 
     let response;
     const headers = { "Content-Type": "application/json" };
     if (key) headers.Authorization = `Bearer ${key}`;
+    else if (managed && session) headers["X-StockTrace-Session"] = session;
     try {
       response = await fetchImpl(ROUTE, {
         method: "POST",
@@ -75,7 +79,7 @@ export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } 
       ? attributed : connectedProvider;
     if (!response.ok) {
       const body = await response.json().catch(() => null);
-      throw new AssistantProviderError(body?.code, actualProvider);
+      throw new AssistantProviderError(body?.code, actualProvider, response.headers.get("Retry-After"));
     }
     return { response, active, actualProvider };
   }

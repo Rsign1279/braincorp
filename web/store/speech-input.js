@@ -66,7 +66,7 @@ export function createSpeechInput({
     let recognition;
     try {
       recognition = new Recognition();
-      recognition.lang = language;
+      recognition.lang = typeof language === "function" ? language() : language;
       recognition.continuous = false;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;

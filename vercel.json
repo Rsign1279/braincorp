@@ -3,6 +3,9 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "functions": {
+    "api/store-agent.mjs": { "supportsCancellation": true }
+  },
   "rewrites": [
     {
       "source": "/",

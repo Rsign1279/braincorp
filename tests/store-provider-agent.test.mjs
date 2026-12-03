@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, request as httpRequest } from "node:http";
 import test from "node:test";
 import deploymentAgent, { handleAgentRequest, handleNodeRequest } from "../api/store-agent.mjs";
+import { createManagedAdmission } from "../server/store-provider-admission.mjs";
 import { createProviderAgent, AssistantProviderError } from "../web/store/provider-agent.js";
 import { PILOT_OPERATIONS } from "../web/store/pilot-actions.js";
 
@@ -21,27 +22,78 @@ const fullProposal = {
 };
 const audio = new Uint8Array([73, 68, 51, 4, 0, 0, 0, 0, 0, 0, 255, 227, 0, 1]);
 
-test("managed requests limit warm-instance concurrency and release slots after completion", async () => {
-  const managed = () => new Request(origin + path, { method: "POST", headers: { "Content-Type": "application/json", Origin: origin }, body: JSON.stringify({ kind: "chat", text: "Scan electronics" }) });
-  const releases = [];
-  let startAll;
-  const started = new Promise(resolve => { startAll = resolve; });
-  const config = { serverXaiKey: "xai-mock-concurrency-test-01", fetchImpl: () => new Promise(resolve => {
-    releases.push(resolve);
-    if (releases.length === 8) startAll();
-  }) };
-  const active = Array.from({ length: 8 }, () => handleAgentRequest(managed(), config));
-  await started;
+test("twelve independent app clients share eight managed HTTP slots", { timeout: 5000 }, async () => {
+  let markFirstWave;
+  let releaseFirstWave;
+  const firstWave = new Promise(resolve => { markFirstWave = resolve; });
+  const firstWaveGate = new Promise(resolve => { releaseFirstWave = resolve; });
+  let upstreamActive = 0;
+  let upstreamPeak = 0;
+  let upstreamCalls = 0;
+  const server = createServer((req, res) => handleNodeRequest(req, res, {
+    localGroqKey: "gsk_mock-concurrency-test-012345",
+    async fetchImpl(url, options) {
+      assert.equal(url, "https://api.groq.com/openai/v1/chat/completions");
+      assert.equal(options.headers["X-StockTrace-Session"], undefined);
+      upstreamActive++;
+      upstreamCalls++;
+      upstreamPeak = Math.max(upstreamPeak, upstreamActive);
+      if (upstreamCalls === 8) markFirstWave();
+      await firstWaveGate;
+      upstreamActive--;
+      return groqOutput(fullProposal);
+    },
+  }));
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   try {
-    const busy = await handleAgentRequest(managed(), config);
-    assert.equal(busy.status, 429);
-    assert.equal((await busy.json()).code, "server_busy");
-    assert.equal(releases.length, 8);
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const tabs = Array.from({ length: 12 }, () => createProviderAgent({ fetchImpl: (route, init) => fetch(base + route, init) }));
+    await Promise.all(tabs.map(tab => tab.connectManaged()));
+    assert(tabs.every(tab => tab.managed && tab.provider === "groq"));
+    const jobs = tabs.slice(0, 8).map(tab => tab.ask("Scan electronics"));
+    await firstWave;
+    jobs.push(...tabs.slice(8).map(tab => tab.ask("Scan electronics")));
+    const sameTab = [tabs[0].ask("Scan electronics"), tabs[0].ask("Scan electronics")];
+    const sameTabResults = Promise.allSettled(sameTab);
+    await assert.rejects(Promise.race(sameTab), { code: "session_busy", retryAfterSeconds: 2 });
+    assert.equal(upstreamCalls, 8);
+    releaseFirstWave();
+    const results = await Promise.all(jobs);
+    assert(results.every(({ provider, intent }) => provider === "groq" && intent.zoneId === "electronics"));
+    assert.equal((await sameTabResults).filter(result => result.status === "fulfilled").length, 1);
+    assert.equal(upstreamPeak, 8);
+    assert.equal(upstreamCalls, 13);
+    assert.equal((await tabs[0].ask("Scan electronics")).intent.zoneId, "electronics");
   } finally {
-    for (const release of releases) release(output(fullProposal));
+    releaseFirstWave();
+    await new Promise(resolve => server.close(resolve));
   }
-  assert((await Promise.all(active)).every(result => result.ok));
-  assert((await handleAgentRequest(managed(), { ...config, fetchImpl: async () => output(fullProposal) })).ok);
+});
+
+test("managed admission is FIFO and frees canceled, expired, and released work", async () => {
+  const admit = createManagedAdmission({ concurrency: 1, queueSize: 3, queueWaitMs: 100 });
+  const session = index => `12345678-1234-4234-abcd-${String(index).padStart(12, "0")}`;
+  const signal = new AbortController().signal;
+  const active = await admit(signal, session(1));
+  const order = [];
+  const cancel = new AbortController();
+  const firstWaiting = admit(signal, session(1)).then(slot => { order.push(1); return slot; });
+  const canceled = admit(cancel.signal, session(2));
+  const thirdWaiting = admit(signal, session(3)).then(slot => { order.push(3); return slot; });
+  assert.deepEqual(admit(signal, session(1)), { reason: "session_busy" });
+  assert.deepEqual(admit(signal, session(4)), { reason: "server_busy" });
+  cancel.abort();
+  assert.deepEqual(await canceled, { reason: "aborted" });
+  const fourthWaiting = admit(signal, session(2)).then(slot => { order.push(2); return slot; });
+  active.release();
+  active.release();
+  (await firstWaiting).release();
+  (await thirdWaiting).release();
+  const fourthSlot = await fourthWaiting;
+  assert.deepEqual(order, [1, 3, 2]);
+  assert.deepEqual(await admit(signal, session(2)), { reason: "server_busy" });
+  fourthSlot.release();
+  (await admit(signal, session(2))).release();
 });
 
 function request(body = { kind: "chat", text: "Scan electronics" }, headers = {}) {
@@ -775,10 +827,121 @@ test("managed failover is bounded, and an exhausted pool receives a bounded retr
   assert.deepEqual(seen, keys);
 });
 
+test("managed auth failures rotate keys and never change the route of a personal request", async () => {
+  const primary = "xai-retired-primary-mock-012345";
+  const secondary = "gsk_model-permissions-mock-012345";
+  const fallback = "gsk_auth-healthy-mock-012345";
+  const calls = [];
+  const settings = {
+    serverXaiKey: primary,
+    serverGroqKey: secondary,
+    serverFallbackKeys: fallback,
+    fetchImpl(url, { headers, body }) {
+      const secret = headers.Authorization.slice(7);
+      calls.push(secret);
+      assert(![primary, secondary, fallback].some(candidate => body.includes(candidate)));
+      if (secret === primary) return Response.json({ error: primary }, { status: 401 });
+      if (secret === secondary && url.endsWith("completions")) return Response.json({ error: secondary }, { status: 403 });
+      return url.endsWith("speech") ? new Response(wav) : groqOutput(fullProposal);
+    },
+  };
+  const run = (kind, personalKey) => {
+    const req = request({ kind, text: "Scan Electronics." });
+    if (personalKey) req.headers.set("authorization", `Bearer ${personalKey}`);
+    else req.headers.delete("authorization");
+    return handleAgentRequest(req, settings);
+  };
+  const chat = await run("chat");
+  assert.equal(chat.status, 200);
+  assert.equal(chat.headers.get("x-stocktrace-provider"), "groq");
+  assert.deepEqual(calls, [primary, secondary, fallback]);
+  const speech = await run("voice");
+  assert.equal(speech.headers.get("content-type"), "audio/wav");
+  assert.deepEqual(calls.slice(3), [secondary]);
+  const personal = await run("chat", primary);
+  assert.equal(personal.status, 401);
+  assert.equal(personal.headers.get("x-stocktrace-provider"), "grok");
+  assert.equal((await personal.json()).code, "key_rejected");
+  assert.deepEqual(calls.slice(4), [primary]);
+});
+
+test("managed Groq speech can use another credential if Orpheus terms have not been enabled", async () => {
+  const first = "gsk_pending-terms-mock-012345";
+  const second = "gsk_enabled-terms-mock-012345";
+  const calls = [];
+  const settings = {
+    serverGroqKey: first,
+    serverFallbackKeys: second,
+    fetchImpl(_url, { headers }) {
+      const secret = headers.Authorization.slice(7);
+      calls.push(secret);
+      if (secret === first) return Response.json({ error: { code: "model_terms_required" } }, { status: 400 });
+      assert.equal(secret, second);
+      return new Response(wav);
+    },
+  };
+  const run = () => {
+    const req = request({ kind: "voice", text: "Standing by." });
+    req.headers.delete("authorization");
+    return handleAgentRequest(req, settings);
+  };
+  const firstVoice = await run();
+  assert.equal(firstVoice.headers.get("content-type"), "audio/wav");
+  assert.deepEqual(new Uint8Array(await firstVoice.arrayBuffer()), wav);
+  assert.equal((await run()).status, 200);
+  assert.deepEqual(calls, [first, second, second]);
+});
+
+test("a request queued before an upstream rate limit skips that credential once admitted", { timeout: 5000 }, async () => {
+  const primary = "xai-queued-cooldown-mock-012345";
+  const fallback = "gsk_queued-cooldown-mock-012345";
+  const primaryReplies = [];
+  let markSaturated;
+  const saturated = new Promise(resolve => { markSaturated = resolve; });
+  let fallbackCalls = 0;
+  const settings = {
+    serverXaiKey: primary,
+    serverGroqKey: fallback,
+    fetchImpl(_url, { headers }) {
+      if (headers.Authorization === `Bearer ${primary}`) {
+        return new Promise(resolve => {
+          primaryReplies.push(resolve);
+          if (primaryReplies.length === 8) markSaturated();
+        });
+      }
+      assert.equal(headers.Authorization, `Bearer ${fallback}`);
+      fallbackCalls++;
+      return groqOutput(fullProposal);
+    },
+  };
+  const run = () => {
+    const req = request();
+    req.headers.delete("authorization");
+    return handleAgentRequest(req, settings);
+  };
+  const wave = Array.from({ length: 8 }, run);
+  await saturated;
+  const queued = run();
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(primaryReplies.length, 8);
+    assert.equal(fallbackCalls, 0);
+    primaryReplies[0](new Response(null, { status: 429, headers: { "Retry-After": "30" } }));
+    assert.equal((await queued).headers.get("x-stocktrace-provider"), "groq");
+    assert.equal(primaryReplies.length, 8);
+    assert.equal(fallbackCalls, 2);
+  } finally {
+    for (const finish of primaryReplies) finish(output(fullProposal));
+    await Promise.all(wave);
+  }
+});
+
 test("the browser attributes the provider that actually served managed chat and speech", async () => {
   const agent = createProviderAgent({
     fetchImpl(_url, options) {
       if (!options.method) return Response.json({ provider: "grok" });
+      if (options.headers.Authorization) assert(!options.headers["X-StockTrace-Session"]);
+      else assert.match(options.headers["X-StockTrace-Session"], /^(?:[0-9a-f]+-){4}[0-9a-f]+$/i);
       const headers = { "X-StockTrace-Provider": "groq" };
       return JSON.parse(options.body).kind === "voice"
         ? new Response(wav, { headers: { ...headers, "Content-Type": "audio/wav" } })

@@ -19,6 +19,11 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     <div class="ops-audio-controls">
       <button class="ops-quiet" type="button" data-mute aria-pressed="false">Mute microphone</button>
       <button class="ops-quiet" type="button" data-voice aria-pressed="false">Spoken replies</button>
+      <label class="ops-sr" for="ops-dictation-language">Dictation language</label>
+      <select id="ops-dictation-language" name="dictation-language">
+        <option value="en-US">English (US)</option>
+        <option value="en-GB">English (UK)</option>
+      </select>
       <span data-connection>Local assistant</span>
     </div>
     <p class="ops-speech-status" role="status"></p>
@@ -49,6 +54,8 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
   const relay = find("[data-send]");
   const status = find("[data-command-status]");
   const speechStatus = find(".ops-speech-status");
+  const language = find("#ops-dictation-language");
+  if (/^en[-_]gb$/i.test(navigator.language)) language.value = "en-GB";
   const dialog = find("dialog");
   const settings = find("[data-settings]");
   const toggle = find(".ops-command-toggle");
@@ -99,6 +106,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
   }
 
   const speech = createSpeechInput({
+    language: () => language.value,
     onState({ state, message: text }) {
       speechState = state;
       hearsSpeech = false;
@@ -127,6 +135,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
       submit(text, "voice");
     },
   });
+  language.addEventListener("change", () => speech.cancel());
   mic.disabled = !speech.supported;
   mute.disabled = !speech.supported;
   mic.setAttribute("aria-label", "Start dictation");

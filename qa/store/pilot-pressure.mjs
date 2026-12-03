@@ -327,7 +327,10 @@ async function pilotStories() {
     check("pilot workflow outcomes", `${name} · short pick and approved alternative`, () => {
       const ledger = createStoreInventory();
       const ref = "ORDER-102";
-      assert.equal(run("pick-order", { ref }, ledger).pilotEvidence.status, "short pick");
+      assert(removeShelfUnit(ledger, "milk", "milk", 2));
+      const short = run("pick-order", { ref }, ledger).pilotEvidence;
+      assert.equal(short.status, "short pick");
+      assert.equal(short.lines[0].picked, 2);
       assert.equal(run("approve-substitution", { ref, itemId: "rolled-oats" }, ledger).result, "needs-review");
       const options = run("suggest-substitution", { ref }, ledger).pilotEvidence.options;
       assert(options.some(option => option.itemId === "2-percent-milk"));

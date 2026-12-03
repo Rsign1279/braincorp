@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { identifyAssistantProvider } from "../web/store/assistant-provider.js";
 
 const COOLDOWN_LIMIT = 64;
-const MAX_ATTEMPTS = 3;
+export const MAX_PROVIDER_ATTEMPTS = 3;
 const cooldowns = new Map();
 
 export function providerCandidates(authorization, { serverXaiKey, serverGroqKey, serverFallbackKeys }) {
@@ -37,13 +37,16 @@ function cooldownMs(status, retryAfter, now) {
   const retryDelay = Number.isFinite(seconds) ? seconds : retryAfter ? Date.parse(retryAfter) - now : NaN;
   if (Number.isFinite(retryDelay) && retryDelay >= 0) return Math.max(1000, Math.min(retryDelay, 120000));
   if (status === 402) return 60000;
+  if (status === 401 || status === 403) return 120000;
   return status === 429 ? 30000 : 3000;
 }
 
 export function deferCandidate(kind, key, status, retryAfter, now = Date.now()) {
-  const id = fingerprint(kind, key);
+  // Invalid credentials affect every operation. An operation's model permissions may differ.
+  const id = fingerprint(status === 401 ? "credential" : kind, key);
+  const until = Math.max(cooldowns.get(id) ?? 0, now + cooldownMs(status, retryAfter, now));
   cooldowns.delete(id);
-  cooldowns.set(id, now + cooldownMs(status, retryAfter, now));
+  cooldowns.set(id, until);
   if (cooldowns.size > COOLDOWN_LIMIT) cooldowns.delete(cooldowns.keys().next().value);
 }
 
@@ -51,17 +54,18 @@ export function availableCandidates(candidates, kind, managed, now = Date.now())
   if (!managed) return { candidates, retryAfter: 0 };
   let firstReady = Infinity;
   const ready = candidates.filter(({ key }) => {
-    const id = fingerprint(kind, key);
-    const until = cooldowns.get(id);
-    if (!until || until <= now) {
-      if (until) cooldowns.delete(id);
-      return true;
-    }
+    const until = Math.max(...["credential", kind].map(scope => {
+      const id = fingerprint(scope, key);
+      const expiry = cooldowns.get(id) ?? 0;
+      if (expiry && expiry <= now) cooldowns.delete(id);
+      return expiry;
+    }));
+    if (until <= now) return true;
     firstReady = Math.min(firstReady, until);
     return false;
   });
   return {
-    candidates: ready.slice(0, MAX_ATTEMPTS),
+    candidates: ready.slice(0, MAX_PROVIDER_ATTEMPTS),
     retryAfter: ready.length || !Number.isFinite(firstReady) ? 0 : Math.ceil((firstReady - now) / 1000),
   };
 }

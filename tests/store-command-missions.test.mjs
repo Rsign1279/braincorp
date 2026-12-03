@@ -315,8 +315,9 @@ test("returns the exact floor carton to its original slot after an intervening m
   assert.equal(restored.cargo.originSlot, 1);
   assert.equal(restored.floorItems.length, 0);
   assert.equal(restored.shelfVacancies.length, 0);
-  assert.equal(restored.evidence.length, 2);
-  assert.deepEqual(restored.evidence.map(({ visibleQty }) => visibleQty), [1, 2]);
+  assert.equal(restored.evidence.length, 3);
+  assert.deepEqual(restored.evidence[0], { kind: "floor", placementId: placed.placementId, sku: "MILK", identified: true });
+  assert.deepEqual(restored.evidence.slice(1).map(({ visibleQty }) => visibleQty), [1, 2]);
   assert.match(restored.resultSummary, /I put Whole milk back.*shelf slot 1.*verified 2/i);
   assert.throws(() => createStoreMission({ task: { type: "return", placementId: placed.placementId }, storeInventory }), /no longer waiting/i);
 });
@@ -373,7 +374,7 @@ test("a restored carton is never reported as verified when its final scan is unr
   let frames = 0;
   const takeBack = createStoreMission({
     task: { type: "return", placementId: placement.placementId }, storeInventory,
-    captureFrame: labels => capture(labels, { occluded: ++frames === 2 }),
+    captureFrame: labels => capture(labels, { occluded: ++frames === 3 }),
   }).advance(1_000_000);
   assert.equal(takeBack.result, "needs-review");
   assert.equal(takeBack.checks.evidence, "blocked");

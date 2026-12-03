@@ -1,0 +1,1773 @@
+{
+  "scope": "StockTrace local parser and simulated store workflows, including interleaved isolated session state",
+  "measured": {
+    "simulator": true,
+    "browser": false,
+    "paidProvider": false,
+    "microphone": false,
+    "physicalCart": false,
+    "liveStore": false
+  },
+  "operations": 72,
+  "cases": 1594,
+  "passed": 1594,
+  "failed": 0,
+  "assertionScore": 100,
+  "simulatedMs": 43371201,
+  "wallMs": 24302,
+  "endurance": {
+    "targetSimulatedMs": 10800000,
+    "elapsedSimulatedMs": 11209383,
+    "wallMs": 5748,
+    "missions": 37,
+    "byScenario": {
+      "sweep": 8,
+      "floor-search": 8,
+      "path": 7,
+      "stock": 7,
+      "assist": 7
+    }
+  },
+  "pressure": {
+    "cases": 198,
+    "failures": [],
+    "scenarios": [
+      {
+        "area": "concurrent simulator sessions",
+        "case": "receipt idempotence · profile 1",
+        "passed": true
+      },
+      {
+        "area": "concurrent simulator sessions",
+        "case": "receipt idempotence · profile 2",
+        "passed": true
+      },
+      {
+        "area": "concurrent simulator sessions",
+        "case": "receipt idempotence · profile 3",
+        "passed": true
+      },
+      {
+        "area": "concurrent simulator sessions",
+        "case": "independent order line reservations · profile 1",
+        "passed": true
+      },
+      {
+        "area": "concurrent simulator sessions",
+        "case": "independent order line reservations · profile 2",
+        "passed": true
+      },
+      {
+        "area": "concurrent simulator sessions",
+        "case": "independent order line reservations · profile 3",
+        "passed": true
+      },
+      {
+        "area": "concurrent simulator sessions",
+        "case": "independent custody tracking · profile 1",
+        "passed": true
+      },
+      {
+        "area": "concurrent simulator sessions",
+        "case": "independent custody tracking · profile 2",
+        "passed": true
+      },
+      {
+        "area": "concurrent simulator sessions",
+        "case": "independent custody tracking · profile 3",
+        "passed": true
+      },
+      {
+        "area": "receiving faults",
+        "case": "masked labels leave the independent correct receipt available",
+        "passed": true
+      },
+      {
+        "area": "receiving faults",
+        "case": "wrong case labels leave the independent correct receipt available",
+        "passed": true
+      },
+      {
+        "area": "receiving faults",
+        "case": "wrong SKU labels leave the independent correct receipt available",
+        "passed": true
+      },
+      {
+        "area": "receiving faults",
+        "case": "cancelled requires review before custody posting",
+        "passed": true
+      },
+      {
+        "area": "receiving faults",
+        "case": "duplicate expected line requires review before custody posting",
+        "passed": true
+      },
+      {
+        "area": "receiving faults",
+        "case": "empty manifest requires review before custody posting",
+        "passed": true
+      },
+      {
+        "area": "floor condition",
+        "case": "leaking blocks direct return and full-store recovery without changing provenance",
+        "passed": true
+      },
+      {
+        "area": "floor condition",
+        "case": "opened blocks direct return and full-store recovery without changing provenance",
+        "passed": true
+      },
+      {
+        "area": "floor condition",
+        "case": "contaminated blocks direct return and full-store recovery without changing provenance",
+        "passed": true
+      },
+      {
+        "area": "floor condition",
+        "case": "recalled blocks direct return and full-store recovery without changing provenance",
+        "passed": true
+      },
+      {
+        "area": "floor condition",
+        "case": "temperature-sensitive blocks direct return and full-store recovery without changing provenance",
+        "passed": true
+      },
+      {
+        "area": "floor condition",
+        "case": "unverified blocks direct return and full-store recovery without changing provenance",
+        "passed": true
+      },
+      {
+        "area": "environmental evidence",
+        "case": "clearance at another checkpoint cannot close a same-ID obstruction",
+        "passed": true
+      },
+      {
+        "area": "manager evidence",
+        "case": "only a fresh correctly scoped scan closes a seeded empty-shelf gap",
+        "passed": true
+      },
+      {
+        "area": "manager evidence",
+        "case": "closing an associate request leaves earlier evidence unchanged",
+        "passed": true
+      },
+      {
+        "area": "manager evidence",
+        "case": "REPLAY-WRONG-BAY catches a real synthetic exception without changing the operator's stock",
+        "passed": true
+      },
+      {
+        "area": "manager evidence",
+        "case": "REPLAY-UNREADABLE catches a real synthetic exception without changing the operator's stock",
+        "passed": true
+      },
+      {
+        "area": "manager evidence",
+        "case": "REPLAY-SHORT-PICK catches a real synthetic exception without changing the operator's stock",
+        "passed": true
+      },
+      {
+        "area": "interruptions",
+        "case": "cart job retained at pickup · profile 1",
+        "passed": true
+      },
+      {
+        "area": "interruptions",
+        "case": "restock after pickup · profile 1",
+        "passed": true
+      },
+      {
+        "area": "interruptions",
+        "case": "restock after placement · profile 1",
+        "passed": true
+      },
+      {
+        "area": "interruptions",
+        "case": "cart job retained at pickup · profile 2",
+        "passed": true
+      },
+      {
+        "area": "interruptions",
+        "case": "restock after pickup · profile 2",
+        "passed": true
+      },
+      {
+        "area": "interruptions",
+        "case": "restock after placement · profile 2",
+        "passed": true
+      },
+      {
+        "area": "interruptions",
+        "case": "cart job retained at pickup · profile 3",
+        "passed": true
+      },
+      {
+        "area": "interruptions",
+        "case": "restock after pickup · profile 3",
+        "passed": true
+      },
+      {
+        "area": "interruptions",
+        "case": "restock after placement · profile 3",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "catalog-product has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "catalog-product validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "find-stock has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "find-stock validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "cycle-count has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "cycle-count validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "reconcile-stock has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "reconcile-stock validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "recount-discrepancies has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "recount-discrepancies validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "stock-history has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "stock-history validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "stock-lifecycle has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "stock-lifecycle validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "audit-planogram has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "audit-planogram validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "find-misplaced has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "find-misplaced validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "correct-misplaced has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "correct-misplaced validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "audit-price-tags has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "audit-price-tags validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "audit-promotion has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "audit-promotion validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "prioritize-restock has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "prioritize-restock validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "plan-restock-routes has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "plan-restock-routes validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "verify-restock has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "verify-restock validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "restock-stock has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "restock-stock validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "restock-endcap has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "restock-endcap validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "replenish-promotion has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "replenish-promotion validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "return-overstock has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "return-overstock validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "return-leftovers has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "return-leftovers validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "receiving-audit has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "receiving-audit validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "receive-shipment has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "receive-shipment validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "trace-shipment has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "trace-shipment validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "waiting-stock has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "waiting-stock validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "inventory-states has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "inventory-states validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "locate-container has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "locate-container validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "transfer-container has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "transfer-container validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "confirm-handoff has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "confirm-handoff validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "approve-handoff has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "approve-handoff validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "deliver-supplies has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "deliver-supplies validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "staging-audit has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "staging-audit validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "return-container has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "return-container validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "pick-order has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "pick-order validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "suggest-substitution has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "suggest-substitution validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "approve-substitution has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "approve-substitution validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "stage-order has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "stage-order validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "fulfillment-status has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "fulfillment-status validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "associate-request has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "associate-request validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "associate-ack has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "associate-ack validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "associate-escalate has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "associate-escalate validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "associate-close has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "associate-close validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "shift-summary has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "shift-summary validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "open-work has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "open-work validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "guide-associate has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "guide-associate validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "customer-guide has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "customer-guide validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "customer-availability has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "customer-availability validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "checkout-assist has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "checkout-assist validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "checkout-escalate has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "checkout-escalate validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "inspect-conditions has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "inspect-conditions validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "recheck-obstruction has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "recheck-obstruction validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "monitor-store-conditions has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "monitor-store-conditions validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "check-expiry has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "check-expiry validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "check-rotation has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "check-rotation validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "check-cold-chain has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "check-cold-chain validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "find-recall has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "find-recall validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "verify-hold has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "verify-hold validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "report-damage has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "report-damage validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "approve-exception-handoff has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "approve-exception-handoff validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "verify-exception-receipt has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "verify-exception-receipt validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "track-go-backs has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "track-go-backs validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "route-go-backs has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "route-go-backs validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "audit-seasonal has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "audit-seasonal validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "check-opening has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "check-opening validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "check-closing has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "check-closing validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "handoff-shift-issues has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "handoff-shift-issues validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "review-interruption has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "review-interruption validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "task-board has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "task-board validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "shelf-outages has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "shelf-outages validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "recurring-exceptions has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "recurring-exceptions validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "replenishment-metrics has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "replenishment-metrics validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "compare-replenishment has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "compare-replenishment validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "command catalog",
+        "case": "replay-exception has playable public examples",
+        "passed": true
+      },
+      {
+        "area": "operation metadata",
+        "case": "replay-exception validates required, optional, unknown and malformed arguments",
+        "passed": true
+      },
+      {
+        "area": "plain English",
+        "case": "Can you check what milk is left on every display, and also in the back room?",
+        "passed": true
+      },
+      {
+        "area": "plain English",
+        "case": "Search reserve bins for oats",
+        "passed": true
+      },
+      {
+        "area": "plain English",
+        "case": "Find every place we stock 2 percent milk",
+        "passed": true
+      },
+      {
+        "area": "plain English",
+        "case": "Can you ask someone from Electronics to help?",
+        "passed": true
+      },
+      {
+        "area": "plain English",
+        "case": "Show me what we got done and what still needs work for the next shift",
+        "passed": true
+      },
+      {
+        "area": "plain English",
+        "case": "I need a recount of those inventory discrepancies",
+        "passed": true
+      },
+      {
+        "area": "plain English",
+        "case": "I’d like a detailed product lookup for chocolate milk",
+        "passed": true
+      },
+      {
+        "area": "plain English",
+        "case": "Backflip over the shelving",
+        "passed": true
+      },
+      {
+        "area": "plain English",
+        "case": "Search the whole store for items on the ground and return them to their original shelf",
+        "passed": true
+      },
+      {
+        "area": "plain English",
+        "case": "Find all pallets and totes waiting in receiving",
+        "passed": true
+      },
+      {
+        "area": "plain English",
+        "case": "Check what got left behind in staging",
+        "passed": true
+      },
+      {
+        "area": "plain English",
+        "case": "Could you see if any whole milk is on the shelf or in reserve?",
+        "passed": true
+      },
+      {
+        "area": "plain English",
+        "case": "How many jigsaw puzzles did we find on the aisle, at the endcap, and in reserve?",
+        "passed": true
+      },
+      {
+        "area": "plain English",
+        "case": "Where can I find every place that sells skim milk?",
+        "passed": true
+      },
+      {
+        "area": "plain English",
+        "case": "Could you see if we have any extra oats anywhere in the back?",
+        "passed": true
+      },
+      {
+        "area": "plain English",
+        "case": "Before I go, tell me what is pending for the next shift",
+        "passed": true
+      },
+      {
+        "area": "plain English",
+        "case": "Find everything we’re still waiting to bring out from receiving, including pallets",
+        "passed": true
+      },
+      {
+        "area": "endurance",
+        "case": "one cart and ledger run for three accelerated simulated hours",
+        "passed": true
+      }
+    ]
+  },
+  "pilot": {
+    "scope": "Local plain-language interpreter, action validator, and seeded store simulation",
+    "measured": {
+      "simulation": true,
+      "physicalCart": false,
+      "liveStore": false,
+      "paidProvider": false,
+      "microphone": false
+    },
+    "timingProfiles": [
+      {
+        "name": "single advance",
+        "ticksMs": [
+          3600000
+        ]
+      },
+      {
+        "name": "variable updates",
+        "ticksMs": [
+          16.7,
+          90,
+          340,
+          700,
+          2500
+        ]
+      },
+      {
+        "name": "delayed updates",
+        "ticksMs": [
+          150,
+          1700,
+          5400,
+          11000
+        ]
+      }
+    ],
+    "cases": 1396,
+    "passed": 1396,
+    "failed": 0,
+    "simulatedMs": 26238669,
+    "failures": [],
+    "wallMs": 14871,
+    "simulationAssertionScore": 100,
+    "categories": {
+      "legacy commands": {
+        "cases": 27,
+        "passed": 27,
+        "failed": 0
+      },
+      "legacy missions": {
+        "cases": 18,
+        "passed": 18,
+        "failed": 0
+      },
+      "shelf evidence": {
+        "cases": 27,
+        "passed": 27,
+        "failed": 0
+      },
+      "floor provenance": {
+        "cases": 18,
+        "passed": 18,
+        "failed": 0
+      },
+      "associate communication": {
+        "cases": 3,
+        "passed": 3,
+        "failed": 0
+      },
+      "pilot phrases": {
+        "cases": 435,
+        "passed": 435,
+        "failed": 0
+      },
+      "pilot action guards": {
+        "cases": 577,
+        "passed": 577,
+        "failed": 0
+      },
+      "pilot missions": {
+        "cases": 216,
+        "passed": 216,
+        "failed": 0
+      },
+      "reviewer-found language regressions": {
+        "cases": 39,
+        "passed": 39,
+        "failed": 0
+      },
+      "pilot workflow outcomes": {
+        "cases": 36,
+        "passed": 36,
+        "failed": 0
+      }
+    },
+    "operations": {
+      "catalog-product": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "find-stock": {
+        "cases": 36,
+        "passed": 36,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "cycle-count": {
+        "cases": 21,
+        "passed": 21,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "reconcile-stock": {
+        "cases": 17,
+        "passed": 17,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "recount-discrepancies": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "stock-history": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "stock-lifecycle": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "audit-planogram": {
+        "cases": 17,
+        "passed": 17,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "find-misplaced": {
+        "cases": 17,
+        "passed": 17,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "correct-misplaced": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "audit-price-tags": {
+        "cases": 17,
+        "passed": 17,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "audit-promotion": {
+        "cases": 17,
+        "passed": 17,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "prioritize-restock": {
+        "cases": 17,
+        "passed": 17,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "plan-restock-routes": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "verify-restock": {
+        "cases": 17,
+        "passed": 17,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "restock-stock": {
+        "cases": 27,
+        "passed": 27,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "restock-endcap": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "replenish-promotion": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "return-overstock": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "return-leftovers": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "receiving-audit": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "receive-shipment": {
+        "cases": 19,
+        "passed": 19,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "trace-shipment": {
+        "cases": 17,
+        "passed": 17,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "waiting-stock": {
+        "cases": 17,
+        "passed": 17,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "inventory-states": {
+        "cases": 17,
+        "passed": 17,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "locate-container": {
+        "cases": 17,
+        "passed": 17,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "transfer-container": {
+        "cases": 16,
+        "passed": 16,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "confirm-handoff": {
+        "cases": 16,
+        "passed": 16,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "approve-handoff": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "deliver-supplies": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "staging-audit": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "return-container": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "pick-order": {
+        "cases": 16,
+        "passed": 16,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "suggest-substitution": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "approve-substitution": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "stage-order": {
+        "cases": 16,
+        "passed": 16,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "fulfillment-status": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "associate-request": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "associate-ack": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "associate-escalate": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "associate-close": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "shift-summary": {
+        "cases": 16,
+        "passed": 16,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "open-work": {
+        "cases": 17,
+        "passed": 17,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "guide-associate": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "customer-guide": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "customer-availability": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "checkout-assist": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "checkout-escalate": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "inspect-conditions": {
+        "cases": 37,
+        "passed": 37,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "recheck-obstruction": {
+        "cases": 28,
+        "passed": 28,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "monitor-store-conditions": {
+        "cases": 25,
+        "passed": 25,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "check-expiry": {
+        "cases": 25,
+        "passed": 25,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "check-rotation": {
+        "cases": 25,
+        "passed": 25,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "check-cold-chain": {
+        "cases": 28,
+        "passed": 28,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "find-recall": {
+        "cases": 25,
+        "passed": 25,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "verify-hold": {
+        "cases": 28,
+        "passed": 28,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "report-damage": {
+        "cases": 28,
+        "passed": 28,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "approve-exception-handoff": {
+        "cases": 21,
+        "passed": 21,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "verify-exception-receipt": {
+        "cases": 21,
+        "passed": 21,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "track-go-backs": {
+        "cases": 25,
+        "passed": 25,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "route-go-backs": {
+        "cases": 21,
+        "passed": 21,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "audit-seasonal": {
+        "cases": 25,
+        "passed": 25,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "check-opening": {
+        "cases": 25,
+        "passed": 25,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "check-closing": {
+        "cases": 25,
+        "passed": 25,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "handoff-shift-issues": {
+        "cases": 21,
+        "passed": 21,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "review-interruption": {
+        "cases": 25,
+        "passed": 25,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "task-board": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "shelf-outages": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "recurring-exceptions": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "replenishment-metrics": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      },
+      "compare-replenishment": {
+        "cases": 13,
+        "passed": 13,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 0,
+          "needs-review": 3
+        }
+      },
+      "replay-exception": {
+        "cases": 21,
+        "passed": 21,
+        "failed": 0,
+        "missionOutcomes": {
+          "complete": 3,
+          "needs-review": 0
+        }
+      }
+    }
+  }
+}

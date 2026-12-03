@@ -2,6 +2,7 @@ import { AISLES, DEPARTMENTS } from "./layout.js";
 import { CURRENT_CART_SPOT, STORE_COMMAND_ITEMS as missionItems, STORE_COMMAND_ZONES } from "./mission.js";
 import { PILOT_OPERATIONS, validatePilotTask } from "./pilot-actions.js";
 import { matchPilotOperation } from "./pilot-language.js";
+import { pilotCatalogByBarcode } from "./pilot-inventory.js";
 
 export const storeCommandHelp = [
   "Scan the whole store",
@@ -23,6 +24,9 @@ export const storeCommandHelp = [
   "Drop off oats at Customer Service",
   "Assist a customer",
   "Run the pitch restock demo",
+  "Look up barcode 0291042600031",
+  "Trace shipment SHIP-101",
+  "Show the manager task board",
   "Status",
 ];
 
@@ -33,6 +37,7 @@ const itemAliases = {
   milk: ["carton of milk", "cartons of milk", "milk carton", "milk cartons", "whole milk", "whole dairy milk", "carton of whole milk"],
   "2-percent-milk": ["2 percent milk", "two percent milk", "2 milk", "reduced fat milk", "carton of 2 percent milk", "carton of two percent milk", "carton of 2 milk"],
   "skim-milk": ["skim", "skimmed milk", "nonfat milk", "non fat milk", "fat free milk", "carton of skim milk"],
+  puzzle: ["jigsaw puzzle", "jigsaw puzzles", "landscape jigsaw", "500 piece puzzle", "500 piece jigsaw puzzle"],
 };
 
 export const STORE_COMMAND_ITEMS = Object.fromEntries(missionItems.map(({ id, label, zoneId }) => [
@@ -67,7 +72,7 @@ const zoneAliases = {
   "restrooms-north": ["restroom", "bathroom", "bathrooms", "north bathrooms", "north restrooms", "north restroom"],
   "restrooms-south": ["restroom", "bathroom", "bathrooms", "south bathrooms", "south restrooms", "south restroom"],
   "sporting-goods": ["sports", "sporting", "sports gear"],
-  "stockroom": ["stock room", "backroom", "back room", "back of house", "reserve room", "reserve stockroom"],
+  "stockroom": ["stock room", "backroom", "back room", "back", "back of house", "reserve", "reserve room", "reserve stockroom"],
   "tire-lube": ["tire and lube", "tire center", "tire centre", "tire shop", "tyre centre"],
 };
 
@@ -513,12 +518,19 @@ function pilotRequest(input, text, pending, lastItemId) {
     return reply("clarify", "Give me a positive whole number of units before I move stock.", { pending });
   }
   const zones = new Map();
+  const allLocations = operation === "find-stock" &&
+    /\b(?:place|locations?|displays?|shelf|shelves|aisles?\b(?! \d)|endcaps?|sales floor)\b/.test(text) &&
+    /\b(?:back room|stockroom|reserve|in the back)\b/.test(text);
+  if (operation === "find-stock" && !allLocations && /\b(?:reserve (?:bins?|aisles?)|back room bins?|stockroom bins?)\b/.test(text)) zones.set("stockroom", byZoneId.get("stockroom"));
   let unknownZone = false;
-  const productText = policy.zone ? text.replace(/\b(at|in|to|inside|from|by|near) (.+?)(?= (?:at|in|to|inside|from|by|near|for|with|and)\b|$)/g, (clause, preposition, segment) => {
+  const zoneText = operation === "associate-request" ? text.replace(/ (?:to help|for help)$/, "")
+    : operation === "waiting-stock" ? text.replace(/ including .+$/, "") : text;
+  const productText = policy.zone ? zoneText.replace(/\b(at|in|to|inside|from|by|near) (.+?)(?= (?:at|in|to|inside|from|by|near|for|with|and)\b|$)/g, (clause, preposition, segment) => {
     const matches = destination(segment);
-    for (const zone of matches) zones.set(zone.id, zone);
-    const generalScope = /^(?:the )?(?:whole |entire )?(?:store|all locations|all aisles|quarantine|hold|hold area)$/.test(segment);
-    if (!matches.length && /^(?:at|in|inside|near)$/.test(preposition) && !generalScope) {
+    for (const zone of matches) if (!allLocations) zones.set(zone.id, zone);
+    const generalScope = /^(?:the )?(?:whole |entire )?(?:store|all locations|all aisles|quarantine|hold|hold area|overstock|reserve|reserve bins?)$/.test(segment);
+    if (!matches.length && /^(?:at|in|inside|near)$/.test(preposition) && !generalScope
+        && !(allLocations && /^(?:the )?(?:shelf|shelves|aisle|endcap|endcaps|sales floor)$/.test(segment))) {
       unknownZone = true;
     }
     return matches.length ? " " : clause;
@@ -532,14 +544,18 @@ function pilotRequest(input, text, pending, lastItemId) {
   const products = new Set();
   if (policy.item && (matched || !zones.size || draft.itemId === null && draft.zoneId !== null)) {
     for (let start = 0; start < words.length; start++) {
-      for (let end = Math.min(words.length, start + 7); end > start; end--) {
+      for (let end = Math.min(words.length, start + 8); end > start; end--) {
         const id = itemIndex.get(words.slice(start, end).join(" "));
         if (id) { products.add(id); start = end - 1; break; }
       }
     }
-    if (!products.size && lastItemId && /\b(?:(?:same|that|this) (?:item|product)|it)\b/.test(text)) products.add(lastItemId);
+    if (lastItemId && /\b(?:(?:same|that|this)(?: exact)? (?:item|product)|it)\b/.test(text) && !products.size) products.add(lastItemId);
+    if (milkItem(lastItemId) && /\b(?:this|that|same|exact|specific) (?:(?:exact|same) )?(?:(?:type|kind) of )?milk\b/.test(text) && products.size === 1 && products.has("milk")) {
+      products.delete("milk");
+      products.add(lastItemId);
+    }
   }
-  const references = policy.ref ? [...new Set((String(input).toUpperCase().match(/\b(?:SHIP(?:MENT)?|TOTE|PALLET|CART|JACK|EQUIP(?:MENT)?|ORDER|LOT|MLK|OAT|RECALL|HOLD|TASK|REQUEST|HAZARD|DAMAGE|INCIDENT|WALK|GLASS|EXIT|FIX|STAGE|WORK|BIN|O|PO|CHK|GO|CASE|ALERT|REQ)-(?:[A-Z0-9]+)(?:-[A-Z0-9]+){0,2}\b/g) ?? []))] : [];
+  const references = policy.ref ? [...new Set((String(input).toUpperCase().match(/\b(?:SHIP(?:MENT)?|TOTE|PALLET|CART|JACK|EQUIP(?:MENT)?|ORDER|LOT|MLK|OAT|RECALL|HOLD|TASK|REQUEST|HAZARD|DAMAGE|INCIDENT|WALK|GLASS|EXIT|FIX|STAGE|WORK|BIN|O|PO|CHK|GO|CASE|ALERT|REQ|SUPPLY|MISPLACED|REPLAY|DISP|SIGN|ACCESS|SPILL)-(?:[A-Z0-9]+)(?:-[A-Z0-9]+){0,2}\b/g) ?? []))] : [];
   const rawQuantity = policy.qty && /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:units?|cases?|items?|cartons?|totes?|packs?)\b/.exec(text)?.[1];
   const qty = rawQuantity ? /^\d+$/.test(rawQuantity) ? Number(rawQuantity) : cardinal.indexOf(rawQuantity) + 1 : null;
   if (!matched && !products.size && !zones.size && !references.length && !qty) return null;
@@ -607,12 +623,33 @@ function stockSubject(text, lastItemId) {
 }
 
 export function interpretStoreCommand(input, pending = null, lastItemId = null, stockContext = {}) {
-  const text = commandText(input);
+  const text = commandText(input).replace(/^help me (?=find|locate|check|scan)/, "").replace(/^before i go (?=tell|show|give)/, "");
 
   if (!text) return reply("clarify", "Type or say a command. Try “Scan aisle 8” or “Help.”", { pending });
+  if (/^(?:why did (?:you|the cart) (?:stop|pause|hold|verify|mark (?:it|that) verified)|why (?:did you |was (?:it|that) )?verif(?:y|ied)|what did you verify)\b/.test(text)) return reply("explain", "Checking the mission log.", { pending });
   if (isReadOnlyStoreRequest(input)) return reply("unsupported", "I’ll keep the cart where it is.", { pending });
-  if (/^(?:find|check|scan|look up) (?:the )?(?:upc|gtin|barcode|product|sku) \d{8,14}$/.test(text)) {
-    return reply("unsupported", "That numeric barcode isn’t in the simulator’s catalog. Give me a product name or a registered StockTrace SKU.", { handled: true, pending });
+  if (/\bmilk\b/.test(text) &&
+      /\b(?:lactose free|lactose reduced|non dairy|oat milk|soy milk|almond milk|plant based|chocolate|vanilla|organic|1 percent|one percent|zero percent|\d+ gallon|half gallon|one gallon|pints?|quarts?|\d+ ml|(?:[2-9]|two|three|four) (?:l|litres?|liters?))\b/.test(text)) {
+    return reply("unsupported", "That milk variant or pack size isn’t in the simulator’s catalog. The 1 L fixtures cover whole, 2%, and skim milk.", { handled: true, pending });
+  }
+  const barcode = /^(?:(?:find|check|scan|look up|identify) (?:(?:the|this|that) )?(?:(?:upc|gtin|barcode|product|sku) )?)?(\d{8,14})(?: and tell me (?:where it is|what it is|its location))?$/.exec(text)?.[1];
+  if (barcode) {
+    const product = pilotCatalogByBarcode(barcode);
+    return product ? reply("pilot", "I’ll look up that exact barcode and check its mapped locations.", { operation: "catalog-product", itemId: product.itemId })
+      : reply("unsupported", "That numeric barcode isn’t in the simulator’s catalog. Give me a product name or a registered StockTrace SKU.", { handled: true, pending });
+  }
+  const exactSku = /\bsku\s+([a-z\d]+(?:-[a-z\d]+)+)\b/i.exec(String(input))?.[1].toLowerCase();
+  if (exactSku && !Object.hasOwn(STORE_COMMAND_ITEMS, exactSku)) {
+    return reply("unsupported", "That exact SKU isn’t in the simulator’s catalog.", { handled: true, pending });
+  }
+  if (/^(?:let me )?(?:take over|manual hold|manual takeover)(?: (?:the |of the )?(?:cart|robot|steering|controls?))?$/.test(text)) {
+    return reply("takeover", "Holding position for you.", { pending });
+  }
+  const reroute = /^(?:re ?route|change (?:the |my )?(?:route|destination)) (?:the (?:cart|robot) )?(?:to|towards?) (.+)$/.exec(text);
+  if (reroute) {
+    const locations = destination(reroute[1]);
+    return locations.length === 1 ? reply("reroute", "I’ll replan to the requested stop.", { zoneId: locations[0].id })
+      : reply("clarify", "Which single mapped location should I reroute to?");
   }
   if (/[,.;!–—]\s*(?:never mind|nevermind|scratch that)[.!?]*\s*$/i.test(String(input))) return reply("cancel", "Canceling the current request.");
   if (/^(?:help|commands|what can you do|what (?:can|should) i (?:say|ask)|show (?:me )?(?:the )?commands)$/.test(text)) {

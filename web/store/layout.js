@@ -89,6 +89,10 @@ export function floorContains(point) {
   return contains(point, FLOOR.outline) || contains(point, FLOOR.stockroom);
 }
 
+export function publicFloorContains(point) {
+  return contains(point, FLOOR.outline) && !contains(point, FLOOR.stockroom);
+}
+
 const aisleRows = [
   [471, "Fish", "fresh"],
   [438, "Floral", "fresh"],

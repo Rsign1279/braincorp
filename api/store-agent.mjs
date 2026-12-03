@@ -4,7 +4,8 @@ import { isReadOnlyStoreRequest } from "../web/store/commands.js";
 import { CURRENT_CART_SPOT, STORE_COMMAND_ITEMS, STORE_COMMAND_ZONES } from "../web/store/mission.js";
 import { PILOT_OPERATIONS } from "../web/store/pilot-actions.js";
 import { assistantProviderNames, GROQ_VOICE_LIMIT, identifyAssistantProvider, isLoopbackHost, redactAssistantKeys } from "../web/store/assistant-provider.js";
-import { availableCandidates, deferCandidate, isRetryableStatus, providerCandidates } from "./store-provider-pool.mjs";
+import { createManagedAdmission } from "../server/store-provider-admission.mjs";
+import { availableCandidates, deferCandidate, isRetryableStatus, MAX_PROVIDER_ATTEMPTS, providerCandidates } from "../server/store-provider-pool.mjs";
 
 const CHAT_URLS = {
   grok: "https://api.x.ai/v1/responses",
@@ -22,8 +23,7 @@ const ITEMS = STORE_COMMAND_ITEMS.map(item => item.id);
 const CORE_RESPONSE_KEYS = ["action", "mission", "zoneId", "itemId", "placementId", "channel", "text", "message"];
 const RESPONSE_KEYS = [...CORE_RESPONSE_KEYS, "operation", "ref", "qty"];
 const PASSIVE_ACTIONS = new Set(["help", "status", "clarify", "unsupported"]);
-const MANAGED_IN_FLIGHT_LIMIT = 8;
-let managedInFlight = 0;
+const admitManaged = createManagedAdmission();
 const NO_STORE = {
   "Cache-Control": "private, no-store",
   "X-Content-Type-Options": "nosniff",
@@ -325,17 +325,24 @@ function isWav(bytes) {
   return false;
 }
 
-async function requestProvider({ candidates, managed, fetchImpl, request, voice, text, context, history, advisory }) {
+async function requestProvider({ candidates, managed, fetchImpl, request, voice, text, context, history, advisory, startedAt }) {
   const kind = voice ? "voice" : "chat";
   const budget = voice ? 12000 : 24000;
-  const deadline = AbortSignal.timeout(budget);
-  const startedAt = performance.now();
-  for (const [index, { key, provider }] of candidates.entries()) {
+  const timeRemaining = () => Math.max(1, Math.floor(budget - (performance.now() - startedAt)));
+  const deadline = AbortSignal.timeout(timeRemaining());
+  let untried = candidates;
+  for (let index = 0; index < MAX_PROVIDER_ATTEMPTS; index++) {
+    const available = availableCandidates(untried, kind, managed);
+    const candidate = available.candidates[0];
+    if (!candidate) return { provider: candidates[0]?.provider, retryAfter: available.retryAfter };
+    const { key, provider } = candidate;
     if (request.signal.aborted || deadline.aborted) return { provider, timedOut: deadline.aborted };
-    const remaining = Math.max(1, Math.floor(budget - (performance.now() - startedAt)));
-    const canRetry = managed && index + 1 < candidates.length;
-    const attempt = AbortSignal.timeout(canRetry ? Math.ceil(remaining / (candidates.length - index)) : remaining);
+    untried = untried.filter(entry => entry.key !== key);
+    const attemptsLeft = MAX_PROVIDER_ATTEMPTS - index;
+    const attempt = AbortSignal.timeout(Math.ceil(timeRemaining() / Math.min(attemptsLeft, available.candidates.length)));
     const signal = AbortSignal.any([deadline, request.signal, attempt]);
+    const canRetry = () => managed && attemptsLeft > 1 && !deadline.aborted && !request.signal.aborted
+      && availableCandidates(untried, kind, managed).candidates.length > 0;
     try {
       const response = await fetchImpl(voice ? VOICE_URLS[provider] : CHAT_URLS[provider], {
         method: "POST",
@@ -344,22 +351,35 @@ async function requestProvider({ candidates, managed, fetchImpl, request, voice,
         signal,
         redirect: "error",
       });
-      const retryable = isRetryableStatus(response.status);
-      if (managed && retryable) deferCandidate(kind, key, response.status, response.headers.get("retry-after"));
       if (response.ok) {
         const bytes = await boundedBytes(response.body, voice ? 1048576 : 65536);
         return { response, key, provider, signal, bytes };
       }
-      if (!canRetry || !retryable) return { response, key, provider, signal };
-      await response.body?.cancel().catch(() => {});
+      const retryStatus = isRetryableStatus(response.status) || [401, 403].includes(response.status);
+      const interpretError = voice && (!retryStatus || !canRetry());
+      let reason;
+      if (interpretError) {
+        const errorBytes = await boundedBytes(response.body, 8192);
+        const code = errorBytes ? parseJSON(new TextDecoder().decode(errorBytes))?.error?.code : null;
+        if (typeof code === "string" && /^[a-z][a-z0-9_-]{0,60}$/.test(code)) reason = code;
+      }
+      const voiceTerms = voice && provider === "groq" && reason === "model_terms_required";
+      const rotate = managed && (retryStatus || voiceTerms);
+      if (rotate) deferCandidate(kind, key, voiceTerms ? 403 : response.status, response.headers.get("retry-after"));
+      if (!interpretError) void response.body?.cancel().catch(() => {});
+      if (!rotate || !canRetry()) return { response, key, provider, signal, reason, voiceTerms };
     } catch (error) {
       if (request.signal.aborted) return { provider };
       const timedOut = deadline.aborted || attempt.aborted;
       const retryable = timedOut || error instanceof TypeError;
       if (managed && retryable) deferCandidate(kind, key, timedOut ? 408 : 503);
-      if (!canRetry || !retryable || deadline.aborted) return { provider, timedOut };
+      if (!retryable || !canRetry()) return { provider, timedOut };
     }
   }
+}
+
+function providersBusy(retryAfter) {
+  return failure(429, "providers_busy", "The configured assistant providers are cooling down. Try again shortly.", { "Retry-After": String(retryAfter) });
 }
 
 export async function handleAgentRequest(request, {
@@ -404,21 +424,27 @@ export async function handleAgentRequest(request, {
 
   const eligible = configured.filter(({ provider }) => !voice || provider !== "groq" || text.length <= GROQ_VOICE_LIMIT);
   const { candidates, retryAfter } = availableCandidates(eligible, input.kind, managed);
-  if (!candidates.length) return failure(429, "providers_busy", "The configured assistant providers are cooling down. Try again shortly.", { "Retry-After": String(retryAfter) });
-  if (managed && managedInFlight >= MANAGED_IN_FLIGHT_LIMIT) {
+  if (!candidates.length) return providersBusy(retryAfter);
+  const advisory = !voice && isReadOnlyStoreRequest(text);
+  const startedAt = performance.now();
+  const admission = managed ? await admitManaged(request.signal, request.headers.get("x-stocktrace-session")) : null;
+  if (admission?.reason === "aborted") return failure(499, "disconnected", "This assistant request was canceled.");
+  if (admission?.reason === "session_busy") {
+    return failure(429, "session_busy", "This tab already has assistant requests in progress. Wait for a reply and try again.", { "Retry-After": "2" });
+  }
+  if (admission?.reason === "server_busy") {
     return failure(429, "server_busy", "StockTrace is handling other provider requests. Try again shortly.", { "Retry-After": "2" });
   }
-  const advisory = !voice && isReadOnlyStoreRequest(text);
-  if (managed) managedInFlight++;
   let attempt;
   try {
     attempt = await requestProvider({
-      candidates, managed, fetchImpl, request, voice, text, context, history: voice ? [] : safeHistory(input.history), advisory,
+      candidates: eligible, managed, fetchImpl, request, voice, text, context, history: voice ? [] : safeHistory(input.history), advisory, startedAt,
     });
   } finally {
-    if (managed) managedInFlight--;
+    admission?.release();
   }
-  const { response, key, provider, signal, bytes } = attempt;
+  if (attempt.retryAfter) return providersBusy(attempt.retryAfter);
+  const { response, key, provider, signal, bytes, reason, voiceTerms } = attempt;
   const label = assistantProviderNames[provider];
   const headers = { ...NO_STORE, "X-StockTrace-Provider": provider };
   if (!response) return attempt.timedOut
@@ -427,14 +453,15 @@ export async function handleAgentRequest(request, {
   try {
     if (!response.ok) {
       if (voice) {
-        const bytes = await boundedBytes(response.body, 8192);
-        const error = bytes ? parseJSON(new TextDecoder().decode(bytes))?.error : null;
-        const reason = /^[a-z][a-z0-9_-]{0,60}$/.test(error?.code ?? "") ? error.code : undefined;
         console.warn("Store assistant speech request failed", { provider, status: response.status, reason });
-        if (provider === "groq" && reason === "model_terms_required") {
+        if (voiceTerms) {
           return failure(403, "voice_terms_required", "Groq requires the account owner to enable Orpheus English.", headers);
         }
-      } else await response.body?.cancel();
+      }
+      if (managed && response.status === 429) {
+        const { retryAfter } = availableCandidates(eligible, input.kind, managed);
+        if (retryAfter) headers["Retry-After"] = String(retryAfter);
+      }
       return providerError(response.status, label, headers);
     }
     if (voice) {

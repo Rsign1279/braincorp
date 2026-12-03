@@ -291,6 +291,7 @@ body.fx .store-ops .ops-chat-message p { font-size: 13px; margin: 0; overflow-wr
 .store-ops .ops-mic[aria-pressed="true"] { color: #0a1b25; background: var(--ops-mint); border-color: var(--ops-mint); }
 .ops-audio-controls { flex: none; margin: 4px 0 1px; }
 .ops-audio-controls .ops-quiet { padding-inline: 5px; }
+.ops-audio-controls select { width: auto; min-height: 28px; font: inherit; font-size: .76rem; }
 .ops-audio-controls > span { color: #9bd3e7; }
 body.fx .store-ops :is(.ops-speech-status, .ops-scope) {
   flex: none; margin: 2px 0 0; color: var(--ops-muted); font-size: 11px; line-height: 1.35;

@@ -1,11 +1,13 @@
 import { inventoryOperations, runPilotInventory } from "./pilot-inventory.js";
 import { opsOperations, runPilotOps } from "./pilot-ops.js";
 import { exceptionOperations, runPilotExceptions } from "./pilot-exceptions.js";
+import { managerOperations, runPilotManager } from "./pilot-manager.js";
 
 const groups = [
   [inventoryOperations, runPilotInventory],
   [opsOperations, runPilotOps],
   [exceptionOperations, runPilotExceptions],
+  [managerOperations, runPilotManager],
 ];
 
 export const PILOT_OPERATIONS = Object.freeze(Object.assign({}, ...groups.map(([operations]) => operations)));

@@ -4,7 +4,7 @@ import { capture } from "../web/autonomy/vision.js";
 import { interpretStoreCommand } from "../web/store/commands.js";
 import { occupiedShelfSlots, removeShelfUnit } from "../web/store/inventory.js";
 import { createStoreInventory, createStoreMission } from "../web/store/mission.js";
-import { pilotReserveUnits } from "../web/store/pilot-inventory.js";
+import { pilotCatalogByBarcode, pilotReserveUnits } from "../web/store/pilot-inventory.js";
 
 const oats = "rolled-oats";
 const aisle = "aisle-08";
@@ -168,4 +168,121 @@ test("wrong-tote pickup and an unreadable search leave quantities unverified or 
   assert.equal(search.pilotEvidence.verifiedLocations, 0);
   assert(search.pilotEvidence.rows.every(row => row.visibleUnits === null));
   assert.match(search.resultSummary, /couldn’t verify any locations/i);
+});
+
+test("the registered numeric catalog resolves exact products, preserves variants, and retains each verified camera frame", () => {
+  const product = pilotCatalogByBarcode("0291042600031");
+  assert.deepEqual(product, { itemId: "2-percent-milk", barcode: "0291042600031", variant: "2% reduced-fat milk", size: "1 L", packCount: 1 });
+  assert.equal(pilotCatalogByBarcode("0291042600032"), null);
+  assert.equal(interpretStoreCommand("Find barcode 0291042600032").action, "unsupported");
+  const state = run("Find barcode 0291042600031");
+  assert.equal(state.pilotEvidence.product.itemId, "2-percent-milk");
+  assert(state.pilotEvidence.rows.every(row => row.itemId === product.itemId));
+  const verified = state.pilotEvidence.rows.find(row => row.locationId === "milk");
+  assert.equal(verified.cameraImage.width, 99);
+  assert.equal(verified.cameraImage.darkPixels.length, Math.ceil(verified.cameraImage.width * verified.cameraImage.height / 4));
+  assert.match(verified.cameraImage.darkPixels, /[^0]/);
+});
+
+test("evidence-backed recount checks exact discrepancies and keeps earlier evidence", () => {
+  const inventory = createStoreInventory();
+  const mismatch = labels => labels[0] === "ST:BAY:AISLE-08" ? capture([labels[0], labels[1], "ST:LOC:EMPTY-2"]) : capture(labels);
+  const before = run("Reconcile stock for oats", inventory, mismatch);
+  assert.equal(before.pilotEvidence.discrepancies, 1);
+  const recount = run("Recount discrepancies for oats", inventory);
+  assert.equal(recount.result, "complete");
+  assert.deepEqual(recount.pilotEvidence.rows.map(row => [row.locationId, row.previousDiscrepancy.variance, row.variance]), [[aisle, -1, 0]]);
+  const history = run("Show stock count history for oats", inventory);
+  assert.deepEqual(history.pilotEvidence.rows.filter(row => row.locationId === aisle).map(row => [row.sequence, row.visibleUnits]), [[1, 1], [2, 2]]);
+  assert.deepEqual(history.pilotEvidence.pending, []);
+});
+
+test("wrong-slot search reports exact and unknown observations and only corrects a verified, vacant destination", () => {
+  const inventory = createStoreInventory();
+  const unknown = labels => labels[0] === "ST:BAY:AISLE-08" && labels.length === 3
+    ? capture([labels[0], "ST:SKU:UNTRACKED", labels[2]]) : capture(labels);
+  const found = run("Find misplaced merchandise across the sales floor", inventory, unknown);
+  assert(found.pilotEvidence.rows.some(row => row.itemId === null && row.skuLabel === "ST:SKU:UNTRACKED" && row.status === "associate review"));
+  assert(found.pilotEvidence.rows.some(row => row.id === "MISPLACED-103" && row.verified));
+  assert.equal(run("Return misplaced item MISPLACED-101 to its shelf", inventory).result, "needs-review");
+  assert.equal(run("Return misplaced item MISPLACED-102 to its shelf", inventory).result, "needs-review");
+  assert.equal(inventory.carrying, null);
+  const returned = run("Return misplaced item MISPLACED-103 to its shelf", inventory);
+  assert.equal(returned.result, "complete");
+  assert.equal(returned.pilotEvidence.rows[0].placement.slot, 1);
+  assert.equal(inventory.pilot.displayUnits["toys-endcap"], 1);
+  assert.equal(run("Return misplaced item MISPLACED-103 to its shelf", inventory).result, "needs-review");
+  assert.equal(inventory.pilot.displayUnits["toys-endcap"], 1);
+});
+
+test("endcap and promotion replenishment preserve exact shelf counts, source inventory, and route allocations", () => {
+  for (const sentence of ["Restock the endcap with jigsaw puzzles", "Replenish the jigsaw puzzle promotion"]) {
+    const inventory = createStoreInventory();
+    const planned = run("Plan replenishment routes", inventory);
+    assert(planned.pilotEvidence.routePlan.some(plan => plan.sourceId === "stock-pallet-c"
+      && plan.stops.some(stop => stop.destinationId === "toys-endcap" && stop.trips === 1)));
+    const promoted = run(sentence, inventory);
+    assert.equal(promoted.result, "complete", promoted.resultSummary);
+    assert.equal(promoted.pilotEvidence.shelfAfter.locationId, "toys-endcap");
+    assert.equal(promoted.pilotEvidence.shelfAfter.visibleUnits, 1);
+    assert.equal(pilotReserveUnits(inventory, "puzzle", "stock-pallet-c"), 0);
+    assert.deepEqual(occupiedShelfSlots(inventory, "toys", "puzzle"), [1, 2]);
+    const verified = run("Verify restock for jigsaw puzzle", inventory);
+    assert.equal(verified.pilotEvidence.transfer.transfer.destination, "toys-endcap");
+  }
+});
+
+test("an interrupted restock declines a changed amount and can return the loaded unit to its exact reserve bin", () => {
+  const inventory = createStoreInventory();
+  assert(removeShelfUnit(inventory, aisle, oats, 1));
+  assert(removeShelfUnit(inventory, aisle, oats, 2));
+  let scans = 0;
+  const blockSecondShelfRead = labels => labels[0] === "ST:BAY:AISLE-08" && ++scans === 2 ? capture(labels, { occluded: true }) : capture(labels);
+  const interrupted = run("Restock two units of oats", inventory, blockSecondShelfRead);
+  assert.equal(interrupted.result, "needs-review");
+  assert.equal(inventory.carrying.itemId, oats);
+  const changed = run("Restock one unit of oats", inventory);
+  assert.equal(changed.result, "needs-review");
+  assert.match(changed.resultSummary, /interrupted restock was for 2 units/);
+  assert.equal(inventory.carrying.itemId, oats);
+  assert.deepEqual(occupiedShelfSlots(inventory, aisle, oats), []);
+  assert.equal(pilotReserveUnits(inventory, oats), 1);
+  const returned = run("Return the leftover restock unit to reserve", inventory);
+  assert.equal(returned.result, "complete", returned.resultSummary);
+  assert.equal(returned.pilotEvidence.receipt.toteId, "PILOT-TOTE-01");
+  assert.equal(returned.pilotEvidence.receipt.binId, "stock-pallet-b");
+  assert.equal(pilotReserveUnits(inventory, oats), 2);
+  assert.equal(inventory.carrying, null);
+});
+
+test("a separate receipt verification preserves the original interrupted restock progress", () => {
+  const inventory = createStoreInventory();
+  assert(removeShelfUnit(inventory, aisle, oats, 1));
+  assert(removeShelfUnit(inventory, aisle, oats, 2));
+  let scans = 0;
+  const blockPlacementCheck = labels => labels[0] === "ST:BAY:AISLE-08" && ++scans === 3 ? capture(labels, { occluded: true }) : capture(labels);
+  assert.equal(run("Restock two units of oats", inventory, blockPlacementCheck).result, "needs-review");
+  assert.equal(run("Verify restock for oats in Aisle 8", inventory).result, "needs-review");
+  const resumed = run("Restock two units of oats", inventory);
+  assert.equal(resumed.result, "complete", resumed.resultSummary);
+  assert.equal(resumed.pilotEvidence.shelfBefore.visibleUnits, 0);
+  assert.deepEqual(resumed.pilotEvidence.transfers.map(row => row.slot), [1, 2]);
+  assert.equal(pilotReserveUnits(inventory, oats), 0);
+});
+
+test("overstock placement stays pending on a failed rescan and cannot be deposited twice", () => {
+  const inventory = createStoreInventory();
+  let bins = 0;
+  const unreadable = labels => labels[0] === "ST:BAY:STOCK-PALLET-C" && ++bins === 3 ? capture(labels, { occluded: true }) : capture(labels);
+  const interrupted = run("Return jigsaw puzzle overstock to reserve", inventory, unreadable);
+  assert.equal(interrupted.result, "needs-review");
+  assert.equal(inventory.pilot.pendingReserveReturn.binId, "stock-pallet-c");
+  assert.equal(pilotReserveUnits(inventory, "puzzle", "stock-pallet-c"), 2);
+  assert.equal(inventory.carrying, null);
+  const returned = run("Return jigsaw puzzle overstock to reserve", inventory);
+  assert.equal(returned.result, "complete", returned.resultSummary);
+  assert.equal(inventory.pilot.pendingReserveReturn, null);
+  assert.equal(pilotReserveUnits(inventory, "puzzle", "stock-pallet-c"), 2);
+  assert.match(run("Return jigsaw puzzle overstock to reserve", inventory).resultSummary, /No tagged overstock/);
+  assert.equal(pilotReserveUnits(inventory, "puzzle", "stock-pallet-c"), 2);
 });

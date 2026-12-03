@@ -2,13 +2,16 @@ import { Readable } from "node:stream";
 import { validateAssistantIntent } from "../web/store/assistant-actions.js";
 import { isReadOnlyStoreRequest } from "../web/store/commands.js";
 import { CURRENT_CART_SPOT, STORE_COMMAND_ITEMS, STORE_COMMAND_ZONES } from "../web/store/mission.js";
-import { assistantProviderNames, identifyAssistantProvider, isLoopbackHost, redactAssistantKeys } from "../web/store/assistant-provider.js";
+import { assistantProviderNames, GROQ_VOICE_LIMIT, identifyAssistantProvider, isLoopbackHost, redactAssistantKeys } from "../web/store/assistant-provider.js";
 
 const CHAT_URLS = {
   grok: "https://api.x.ai/v1/responses",
   groq: "https://api.groq.com/openai/v1/chat/completions",
 };
-const VOICE_URL = "https://api.x.ai/v1/tts";
+const VOICE_URLS = {
+  grok: "https://api.x.ai/v1/tts",
+  groq: "https://api.groq.com/openai/v1/audio/speech",
+};
 const ACTIONS = ["mission", "scan", "navigate", "handoff", "place", "associate", "status", "help", "pause", "resume", "cancel", "clarify"];
 const MISSIONS = ["sweep", "stock", "path", "assist", "restock"];
 const CHANNELS = ["voice", "text", "phone"];
@@ -227,7 +230,15 @@ function chatRequest(provider, text, context, history, advisory) {
   };
 }
 
-function voiceRequest(text) {
+function voiceRequest(text, provider) {
+  if (provider === "groq") {
+    return {
+      model: "canopylabs/orpheus-v1-english",
+      input: text,
+      voice: "troy",
+      response_format: "wav",
+    };
+  }
   return {
     text,
     voice_id: "leo",
@@ -241,6 +252,12 @@ function isMp3(bytes) {
     (bytes[0] === 73 && bytes[1] === 68 && bytes[2] === 51) ||
     (bytes[0] === 255 && (bytes[1] & 224) === 224)
   );
+}
+
+function isWav(bytes) {
+  return bytes?.length >= 44 &&
+    bytes[0] === 82 && bytes[1] === 73 && bytes[2] === 70 && bytes[3] === 70 &&
+    bytes[8] === 87 && bytes[9] === 65 && bytes[10] === 86 && bytes[11] === 69;
 }
 
 export async function handleAgentRequest(request, { fetchImpl = fetch, serverGroqKey } = {}) {
@@ -275,21 +292,21 @@ export async function handleAgentRequest(request, { fetchImpl = fetch, serverGro
     return failure(400, "invalid_request", "Choose chat or voice.");
   }
   const voice = input.kind === "voice";
-  if (voice && provider !== "grok") return failure(400, "voice_unavailable", "Groq replies use your browser’s voice.");
-  const text = plain(input.text, voice ? 360 : 500);
+  const voiceLimit = provider === "groq" ? GROQ_VOICE_LIMIT : 360;
+  const text = plain(input.text, voice ? voiceLimit : 500);
   const context = voice ? null : safeContext(input.context, input.pending);
   if (!text || text !== redactAssistantKeys(text)) {
     return failure(400, "invalid_text", "Enter a short message without API credentials.");
   }
 
-  const deadline = AbortSignal.timeout(24000);
+  const deadline = AbortSignal.timeout(voice ? 12000 : 24000);
   const signal = typeof AbortSignal.any === "function" ? AbortSignal.any([deadline, request.signal]) : deadline;
   const advisory = !voice && isReadOnlyStoreRequest(text);
   try {
-    const response = await fetchImpl(voice ? VOICE_URL : CHAT_URLS[provider], {
+    const response = await fetchImpl(voice ? VOICE_URLS[provider] : CHAT_URLS[provider], {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify(voice ? voiceRequest(text) : chatRequest(provider, text, context, safeHistory(input.history), advisory)),
+      body: JSON.stringify(voice ? voiceRequest(text, provider) : chatRequest(provider, text, context, safeHistory(input.history), advisory)),
       signal,
       redirect: "error",
     });
@@ -299,9 +316,10 @@ export async function handleAgentRequest(request, { fetchImpl = fetch, serverGro
     }
     const bytes = await boundedBytes(response.body, voice ? 1048576 : 65536);
     if (voice) {
-      return isMp3(bytes)
-        ? new Response(bytes, { headers: { ...NO_STORE, "Content-Type": "audio/mpeg" } })
-        : failure(502, "invalid_audio", "Grok returned unusable audio.");
+      const wav = provider === "groq";
+      return (wav ? isWav(bytes) : isMp3(bytes))
+        ? new Response(bytes, { headers: { ...NO_STORE, "Content-Type": wav ? "audio/wav" : "audio/mpeg" } })
+        : failure(502, "invalid_audio", `${label} returned unusable audio.`);
     }
     const data = bytes ? parseJSON(new TextDecoder().decode(bytes)) : null;
     const output = assistantOutput(data, provider);

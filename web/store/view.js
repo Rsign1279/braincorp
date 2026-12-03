@@ -453,6 +453,12 @@ export function buildStore() {
         || (result.action === "clarify" && /^(?:what|why|when|where|how|can|is|does|would|did)\b/i.test(text)))) {
       return pitch.answer + (report && ["stale", "wrong-tote", "verification", "fresh-shelf", "partial"].includes(pitch.id) ? " " + pitchStatus(report) : "");
     }
+    if (!readOnly && result.action === "help") {
+      return {
+        text: dispatch(result),
+        speech: "I can check a shelf, bring a sample to a mapped stop, or ask Jordan for help. What should I do first?",
+      };
+    }
     if (associate?.action === "clarify" || (!readOnly && (result.action !== "unsupported" || result.handled))) return dispatch(result);
 
     const idleReply = "No new task started. Tell me when you want me to run it.";

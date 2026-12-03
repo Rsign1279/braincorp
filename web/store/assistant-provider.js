@@ -1,4 +1,5 @@
 export const assistantProviderNames = { grok: "Grok", groq: "Groq" };
+export const GROQ_VOICE_LIMIT = 200;
 
 export function identifyAssistantProvider(key) {
   if (typeof key !== "string") return null;

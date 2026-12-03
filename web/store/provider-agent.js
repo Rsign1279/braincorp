@@ -12,7 +12,6 @@ const FAILURE_TEXT = {
   invalid_intent: "returned an unusable proposal.",
   provider_error: "is currently unavailable.",
   disconnected: "The provider connection changed before this reply arrived.",
-  voice_unavailable: "Groq replies use your browser’s voice.",
 };
 
 const labeledFailures = new Set(["key_rejected", "rate_limited", "timed_out", "invalid_audio", "invalid_intent", "provider_error"]);
@@ -78,7 +77,7 @@ export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } 
     get configured() { return provider !== null; },
     get provider() { return provider; },
     get managed() { return managed; },
-    get remoteVoice() { return provider === "grok"; },
+    get remoteVoice() { return provider !== null; },
     async connectManaged() {
       if (provider) return;
       const active = connection.signal;
@@ -112,9 +111,9 @@ export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } 
       return proposal;
     },
     async voice(text, { signal } = {}) {
-      if (provider === "groq") throw new AssistantProviderError("voice_unavailable");
       const { response, active, connectedProvider } = await post({ kind: "voice", text }, signal);
-      if (response.headers.get("content-type")?.split(";")[0] !== "audio/mpeg") throw new AssistantProviderError("invalid_audio", connectedProvider);
+      const expectedType = connectedProvider === "groq" ? "audio/wav" : "audio/mpeg";
+      if (response.headers.get("content-type")?.split(";")[0] !== expectedType) throw new AssistantProviderError("invalid_audio", connectedProvider);
       const blob = await response.blob();
       if (active.aborted) throw new AssistantProviderError("disconnected");
       if (signal?.aborted) throw signal.reason;

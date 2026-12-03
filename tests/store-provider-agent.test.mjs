@@ -5,6 +5,9 @@ import deploymentAgent, { handleAgentRequest, handleNodeRequest } from "../api/s
 import { createProviderAgent, AssistantProviderError } from "../web/store/provider-agent.js";
 
 const origin = "https://stocktrace.example";
+const wav = new Uint8Array(46);
+wav.set(Buffer.from("RIFF"), 0);
+wav.set(Buffer.from("WAVE"), 8);
 const path = "/api/store-agent";
 const key = "xai-mock-provider-key-012345";
 const authorization = `Bearer ${key}`;
@@ -170,6 +173,32 @@ test("voice uses the provider MP3 endpoint with a fixed original built-in voice"
   assert.deepEqual(new Uint8Array(await response.arrayBuffer()), audio);
 });
 
+test("shared Groq key generates WAV speech through the fixed Troy voice", async () => {
+  const req = request({
+    kind: "voice", text: "I found a carton of milk.", voice: "client-selected", model: "client-selected",
+  });
+  req.headers.delete("Authorization");
+  const response = await handleAgentRequest(req, {
+    serverGroqKey: groqKey,
+    fetchImpl(url, options) {
+      assert.equal(url, "https://api.groq.com/openai/v1/audio/speech");
+      assert.equal(options.headers.Authorization, `Bearer ${groqKey}`);
+      assert.equal(options.redirect, "error");
+      assert.deepEqual(JSON.parse(options.body), {
+        model: "canopylabs/orpheus-v1-english",
+        input: "I found a carton of milk.",
+        voice: "troy",
+        response_format: "wav",
+      });
+      return new Response(wav);
+    },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), "audio/wav");
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()), wav);
+});
+
 test("browser stores its key only in memory and sends voice through the same-origin proxy", async () => {
   const agent = createProviderAgent({
     fetchImpl(url, options) {
@@ -302,7 +331,7 @@ test("Groq discards invalid outputs and sends the key only to its chat API", asy
   assert.equal(rejected.status, 401);
   assert.deepEqual(await rejected.json(), { code: "key_rejected", message: "Groq rejected this key or its permissions." });
   for (const [kind, text, code] of [
-    ["voice", "Standing by.", "voice_unavailable"],
+    ["voice", "x".repeat(201), "invalid_text"],
     ["chat", groqKey, "invalid_text"],
     ["chat", key, "invalid_text"],
   ]) {
@@ -413,7 +442,7 @@ test("conversational questions request plain Groq text and never produce a dispa
   assert.equal((await oversized.json()).code, "invalid_intent");
 });
 
-test("switching providers aborts old requests and Groq only supports browser voice", async () => {
+test("switching providers aborts old requests and plays audio for the current provider", async () => {
   let finishOld;
   let oldSignal;
   const requests = [];
@@ -426,7 +455,10 @@ test("switching providers aborts old requests and Groq only supports browser voi
         return new Promise(resolve => { finishOld = resolve; });
       }
       assert.equal(options.headers.Authorization, `Bearer ${groqKey}`);
-      assert.deepEqual(JSON.parse(options.body), { kind: "chat", text: "Hello" });
+      const body = JSON.parse(options.body);
+      assert.equal(body.text, "Hello");
+      if (body.kind === "voice") return new Response(wav, { headers: { "Content-Type": "audio/wav" } });
+      assert.equal(body.kind, "chat");
       return Response.json({ intent: fullProposal, message: fullProposal.message });
     },
   });
@@ -438,11 +470,11 @@ test("switching providers aborts old requests and Groq only supports browser voi
   finishOld(Response.json({ intent: fullProposal, message: fullProposal.message }));
   await stale;
   assert.equal(agent.provider, "groq");
-  assert.equal(agent.remoteVoice, false);
-  await assert.rejects(agent.voice("Hello"), { code: "voice_unavailable" });
+  assert.equal(agent.remoteVoice, true);
   assert.equal(requests.length, 1);
+  assert.equal((await agent.voice("Hello")).type, "audio/wav");
   assert.deepEqual((await agent.ask("Hello")).intent, fullProposal);
-  assert.equal(requests.length, 2);
+  assert.equal(requests.length, 3);
 });
 
 test("a private preview uses the stored key only on direct loopback requests", async () => {
@@ -506,16 +538,20 @@ test("the browser discovers a private provider without receiving or keeping its 
       assert.equal(options.headers.Authorization, undefined);
       assert(!options.body.includes(groqKey));
       assert(!options.body.includes(key));
+      if (JSON.parse(options.body).kind === "voice") {
+        return new Response(wav, { headers: { "Content-Type": "audio/wav" } });
+      }
       return Response.json({ intent: fullProposal, message: fullProposal.message });
     },
   });
   await agent.connectManaged();
   assert.equal(agent.managed, true);
-  assert.equal(agent.remoteVoice, false);
+  assert.equal(agent.remoteVoice, true);
   agent.setKey(key);
   agent.clearKey();
   assert.equal(agent.provider, "groq");
   assert.deepEqual((await agent.ask("Check the battery shelf")).intent, fullProposal);
+  assert.equal((await agent.voice("Ready when you are.")).type, "audio/wav");
 });
 
 test("the deployed route uses its Groq secret for visitors and reveals only provider status", async t => {

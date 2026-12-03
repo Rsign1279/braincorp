@@ -69,7 +69,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     else onActivity(muted ? "muted" : "idle");
   }
 
-  function message(text, who = "assistant", readAloud = false, provider = false) {
+  function message(text, who = "assistant", readAloud = false, provider = false, speech = text) {
     const row = document.createElement("div");
     row.className = "ops-chat-message";
     row.dataset.sender = who;
@@ -82,7 +82,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     log.append(row);
     while (log.children.length > 25) log.firstElementChild.remove();
     log.scrollTop = log.scrollHeight;
-    if (who === "assistant" && readAloud) speak(text);
+    if (who === "assistant" && readAloud) speak(speech);
   }
 
   const speech = createSpeechInput({
@@ -154,7 +154,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
       if (controller.signal.aborted || !panel.isConnected || !reply) return;
       const text = typeof reply === "string" ? reply : reply.text;
       remember({ role: "user", text: request }, { role: "assistant", text });
-      message(text, "assistant", true, reply.provider);
+      message(text, "assistant", true, reply.provider, reply.speech);
     } catch {
       if (!controller.signal.aborted) message("I couldn’t process that request. Try again or use a mapped store command.");
     } finally {

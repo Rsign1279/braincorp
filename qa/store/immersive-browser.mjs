@@ -68,13 +68,19 @@ function installBrowserDoubles() {
 
   const revoke = URL.revokeObjectURL.bind(URL);
   URL.revokeObjectURL = url => { activity.releasedAudio.push(url); revoke(url); };
+  let playingAudio;
+  activity.finishProviderAudio = () => playingAudio?.onended?.();
   window.Audio = class {
     constructor(url) { this.url = url; }
     async play() {
+      playingAudio = this;
       activity.providerAudio.push(this.url);
       queueMicrotask(() => this.onplaying?.());
     }
-    pause() { activity.pausedAudio++; }
+    pause() {
+      if (playingAudio === this) playingAudio = undefined;
+      activity.pausedAudio++;
+    }
   };
   let utterance;
   activity.finishSpeaking = () => {
@@ -192,7 +198,12 @@ try {
       return;
     }
     if (body?.kind === "voice") {
-      await route.fulfill({ status: 200, contentType: "audio/mpeg", body: Buffer.from("ID3 fixture") });
+      const groq = request.headers().authorization === `Bearer ${groqTestKey}`;
+      await route.fulfill({
+        status: 200,
+        contentType: groq ? "audio/wav" : "audio/mpeg",
+        body: Buffer.from(groq ? "RIFF fixture" : "ID3 fixture"),
+      });
       return;
     }
     const payload = { action: "navigate", mission: null, zoneId: "chemicals", itemId: null, channel: null, text: null, message: "Proposed navigation." };
@@ -365,9 +376,21 @@ try {
   results.push("disconnect stops remote requests and simulated Jordan acknowledgement remains local");
   await connect(groqTestKey, /Groq enabled/);
   const groqFirstRequest = requests.length;
+  const browserSpeechCount = await page.evaluate(() => window.__immersiveActivity.spoken.length);
   await spokenToggle(page).click();
   await orb(page, "speaking");
-  await page.evaluate(() => window.__immersiveActivity.finishSpeaking());
+  await page.evaluate(() => window.__immersiveActivity.finishProviderAudio());
+  await orb(page, "idle");
+  const helpVoice = page.waitForRequest(request =>
+    request.url().endsWith("/api/store-agent") && request.method() === "POST" &&
+    request.postDataJSON()?.kind === "voice" && /what should i do first/i.test(request.postDataJSON().text));
+  await send("Help");
+  await reply(page, /try.*scan the whole store/i);
+  const spokenHelp = (await helpVoice).postDataJSON().text;
+  assert(spokenHelp.length <= 200 && !spokenHelp.includes("Scan the whole store"));
+  await orb(page, "speaking");
+  await page.evaluate(() => window.__immersiveActivity.finishProviderAudio());
+  await orb(page, "idle");
   await page.evaluate(text => { window.__immersiveActivity.nextUtterance = text; }, promptMilk);
   await page.getByRole("button", { name: "Start dictation", exact: true }).click();
   await orb(page, "listening");
@@ -375,23 +398,32 @@ try {
   await reply(page, /(?:go to|heading to) the milk cooler/i);
   await orb(page, "speaking");
   assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "pending");
-  await page.evaluate(() => window.__immersiveActivity.finishSpeaking());
+  const countAudio = page.waitForRequest(request =>
+    request.url().endsWith("/api/store-agent") && request.method() === "POST" &&
+    request.postDataJSON()?.kind === "voice" && /found 2 cartons of milk/i.test(request.postDataJSON().text));
+  await page.evaluate(() => window.__immersiveActivity.finishProviderAudio());
   await reply(page, /found 2 cartons of milk in the cooler/i);
+  await countAudio;
+  await orb(page, "speaking");
   assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "complete");
   assert.match(await page.locator("[data-field=inventory]").textContent(), /Shelf 2 of 2 expected/);
-  assert((await page.evaluate(() => window.__immersiveActivity.spoken)).some(text => /found 2 cartons of milk/i.test(text)));
-  assert.equal(requests.length, groqFirstRequest, "the explicit stock check, including spoken replies, stays local");
+  assert.equal(await page.evaluate(() => window.__immersiveActivity.spoken.length), browserSpeechCount);
+  const voiceRequests = requests.slice(groqFirstRequest);
+  assert(voiceRequests.every(request => request.kind === "voice" && request.authorizedGroq && !request.hasCredentialInBody),
+    "Groq supplies audio while the stock check runs locally");
+  await spokenToggle(page).click();
+  const callsBeforeFollowup = requests.length;
   await send(promptMilkFollowup);
   await reply(page, /confirmed two cartons/i);
-  const groqRequests = requests.slice(groqFirstRequest);
-  assert.equal(groqRequests.length, 1, "only the conversational follow-up uses Groq, with no separate audio request");
+  const groqRequests = requests.slice(callsBeforeFollowup);
+  assert.equal(groqRequests.length, 1, "the conversational follow-up uses Groq chat with spoken replies off");
   assert(groqRequests.every(request => request.kind === "chat" && request.authorizedGroq && !request.hasCredentialInBody));
   assert(groqRequests[0].history.some(entry => entry.role === "assistant" && /found 2 cartons of milk/.test(entry.text)));
   await send(groqTestKey);
   await dialog.waitFor();
   assert(!await controls(page).chat.textContent().then(content => content.includes(groqTestKey)));
-  assert.equal(requests.length, groqFirstRequest + 1, "a key pasted into chat should never be sent");
-  results.push("spoken stock check dispatches locally, reports a verified count aloud, and Groq receives only the conversational follow-up");
+  assert.equal(requests.length, callsBeforeFollowup + 1, "a key pasted into chat should never be sent");
+  results.push("Groq speaks concise guidance and the verified count while the dictated stock check dispatches locally");
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
 
   const callsBeforeNavigation = requests.length;

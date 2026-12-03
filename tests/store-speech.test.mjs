@@ -6,6 +6,7 @@ function fixture({ prefixed = false, secure = true, startError, stopError, timer
   const instances = [];
   const states = [];
   const drafts = [];
+  const activity = [];
   class Recognition {
     constructor() {
       instances.push(this);
@@ -32,8 +33,9 @@ function fixture({ prefixed = false, secure = true, startError, stopError, timer
     browser,
     onState: state => states.push(state),
     onTranscript: text => drafts.push(text),
+    onActivity: (hearing, strength) => activity.push({ hearing, strength }),
   });
-  return { input, instances, states, drafts };
+  return { input, instances, states, drafts, activity };
 }
 
 function result(transcript, isFinal = true) {
@@ -51,7 +53,7 @@ test("browser dictation waits for start and delivers only a final transcript", (
   assert.equal(recognition.started, true);
   assert.equal(recognition.lang, "en-GB");
   assert.equal(recognition.continuous, false);
-  assert.equal(recognition.interimResults, false);
+  assert.equal(recognition.interimResults, true);
   recognition.onstart();
   recognition.onresult({ resultIndex: 0, results: [result("batter", false)] });
   assert.deepEqual(drafts, []);
@@ -76,6 +78,22 @@ test("webkit fallback can stop while waiting for the final transcript", () => {
   assert.equal(recognition.stops, 1);
   assert.deepEqual(drafts, ["Oatmeal, please"]);
   assert.deepEqual(states.map(({ state }) => state), ["starting", "stopping", "idle"]);
+});
+
+test("interim speech animates the assistant and defers dispatch until the full request is final", () => {
+  const { input, instances, activity, drafts } = fixture();
+  input.start();
+  const [recognition] = instances;
+  recognition.onstart();
+  recognition.onsoundstart();
+  recognition.onresult({ results: [result("Put the milk back"), result("in the", false)] });
+  assert.deepEqual(drafts, []);
+  assert.deepEqual(activity, [{ hearing: true, strength: .36 }, { hearing: true, strength: .95 }]);
+  recognition.onresult({ resultIndex: 1, results: [result("Put the milk back"), result("in its exact aisle.")] });
+  assert.deepEqual(drafts, ["Put the milk back in its exact aisle."]);
+  recognition.onspeechend();
+  assert.deepEqual(activity.at(-1), { hearing: false, strength: 0 });
+  recognition.onend();
 });
 
 test("cancel aborts, unbinds handlers, and ignores events from an earlier session", () => {

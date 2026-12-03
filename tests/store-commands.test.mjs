@@ -210,7 +210,7 @@ test("explicit reserve checks distinguish the oats exercise from other inventory
   for (const text of ["Scan reserve stockroom", "Look in the back room"]) {
     assert.deepEqual(intent(text), { action: "scan", zoneId: "stockroom" }, text);
   }
-  assert.equal(command("How many milk cartons are in the stockroom?").handled, true);
+  assert.deepEqual(intent("How many milk cartons are in the stockroom?"), { action: "inventory", itemId: "milk", zoneId: "stockroom" });
 });
 
 test("pickup wording, floor location and item count cannot silently change what runs", () => {
@@ -251,6 +251,101 @@ test("clarifications retain product and location through corrections and unrelat
   assert.deepEqual(intent("Actually, put it down right here", question.pending), { action: "place", itemId: "milk", zoneId: "here" });
   const destination = command("Take milk to");
   assert.deepEqual(intent("Bring it to Customer Service", destination.pending), { action: "handoff", itemId: "milk", zoneId: "customer-service" });
+});
+
+const placedWholeMilk = { placementId: "floor-1", itemId: "milk", zoneId: "dairy", originZoneId: "milk" };
+const placedReducedFat = { placementId: "floor-2", itemId: "2-percent-milk", zoneId: "here", originZoneId: "milk" };
+const onFloor = { floorItems: [placedReducedFat], lastPlacedId: placedReducedFat.placementId };
+
+test("regular-English returns stay bound to the tracked placement and original aisle", () => {
+  for (const input of [
+    "Put the milk back into its aisle that you took it from.",
+    "The milk that landed on the floor, the one that I asked you to put on the floor, put it right back in its exact, very aisle.",
+    "Yo, you know the thing that you just put on the ground that I asked you to do earlier? Put it right back on the shelf that you got it from.",
+    "Return 2% milk to the milk cooler.",
+    "Put the milk back where you got it.",
+    "Put it back.",
+  ]) {
+    const result = command(input, null, "2-percent-milk", onFloor);
+    assert.equal(result.action, "return", input);
+    assert.equal(result.itemId, "2-percent-milk", input);
+    assert.equal(result.placementId, "floor-2", input);
+    assert.equal(result.zoneId, undefined, "the engine derives the shelf from provenance");
+  }
+  for (const input of ["Return 2% milk to Toys", "Put 2% milk right back on aisle 8", "Put back the milk on aisle 8"]) {
+    assert.equal(command(input, null, null, onFloor).action, "unsupported", input);
+  }
+  assert.equal(command("Put it back", null, null, { ...onFloor, floorItems: [] }).action, "clarify");
+  const interrupted = command("Put it back", null, null, { carrying: placedReducedFat });
+  assert.equal(interrupted.placementId, "floor-2", "a canceled pickup keeps the same parcel while it is carried");
+  assert.equal(command("Don’t put the milk back.", null, null, onFloor).action, "unsupported");
+  for (const input of ["The milk on the floor, don’t actually put it back.", "The milk on the floor, should we put it back?"]) {
+    assert.equal(isReadOnlyStoreRequest(input), true, input);
+    assert.notEqual(command(input, null, null, onFloor).action, "return", input);
+  }
+});
+
+test("ambiguous dairy returns ask which placement and preserve the selected item", () => {
+  const context = { floorItems: [placedWholeMilk, placedReducedFat], lastPlacedId: "floor-2" };
+  const first = command("Put the milk back on its original shelf", null, null, context);
+  assert.equal(first.action, "clarify");
+  assert.deepEqual(first.pending.placementChoices, ["floor-1", "floor-2"]);
+  const follow = command("The second one", first.pending, null, context);
+  assert.equal(follow.placementId, "floor-2");
+  assert.equal(follow.itemId, "2-percent-milk");
+  assert.equal(command("2", first.pending, null, context).placementId, "floor-2");
+  assert.equal(command("2nd", first.pending, null, context).placementId, "floor-2");
+  const named = command("Whole milk", first.pending, null, context);
+  assert.equal(named.placementId, "floor-1");
+  const latest = command("Put the milk you just left on the floor back", null, null, context);
+  assert.equal(latest.placementId, "floor-2");
+  assert.equal(command("Return both milks", null, null, context).action, "unsupported");
+});
+
+test("inventory and scans preserve the precise milk variant or ask which one", () => {
+  const scan = command("Scan the shelf for that exact type of milk", null, "2-percent-milk", onFloor);
+  assert.equal(scan.action, "scan");
+  assert.equal(scan.zoneId, "milk");
+  assert.equal(scan.itemId, "2-percent-milk");
+  const contextual = command("Check inventory for this exact type of milk", null, null, onFloor);
+  assert.equal(contextual.action, "inventory");
+  assert.equal(contextual.itemId, "2-percent-milk");
+  const ambiguous = command("Check inventory for this exact type of milk");
+  assert.equal(ambiguous.action, "clarify");
+  assert.equal(command("skim", ambiguous.pending).itemId, "skim-milk");
+  assert.equal(command("Check inventory for oat milk").action, "unsupported");
+  assert.equal(command("Scan the shelf for lactose-free milk").action, "unsupported");
+  assert.equal(command("Get 2% milk and put it on the floor here").itemId, "2-percent-milk");
+  const report = command("Deliver the status for how much of each item we have on the shelf, in the aisle, and in the back room.");
+  assert.equal(report.action, "inventory");
+  assert.equal(report.itemId, undefined);
+  assert.equal(report.zoneId, undefined);
+  assert.equal(command("Check inventory for skim milk in the back room").zoneId, "stockroom");
+  assert.deepEqual(intent("How many cartons of 2 percent milk are on the shelf?"), { action: "scan", zoneId: "milk", itemId: "2-percent-milk" });
+  assert.deepEqual(intent("How many cartons of 2% milk do we have on the shelf?"), { action: "scan", zoneId: "milk", itemId: "2-percent-milk" });
+  assert.equal(command("Check inventory for exactly this milk", null, "skim-milk").itemId, "skim-milk");
+  assert.deepEqual(intent("Check the back room for skim milk"), { action: "inventory", itemId: "skim-milk", zoneId: "stockroom" });
+  assert.equal(command("Check the back room for that exact type of milk", null, "2-percent-milk", onFloor).itemId, "2-percent-milk");
+});
+
+test("ordinary directions work without guessing negative aisles or a conflicting shelf return destination", () => {
+  assert.deepEqual(intent("Go to the milk aisle"), { action: "navigate", zoneId: "milk" });
+  assert.deepEqual(intent("Head down to aisle 08"), { action: "navigate", zoneId: "aisle-08" });
+  const rejected = command("Go to aisle -1");
+  assert.equal(rejected.action, "clarify");
+  assert.deepEqual(intent("Aisle 1", rejected.pending), { action: "navigate", zoneId: "aisle-01" });
+  for (const request of ["Put it back where you left it", "Return the milk to where I am", "Return the milk to where you parked in Electronics"]) {
+    assert.equal(command(request, null, "milk", onFloor).action, "unsupported", request);
+  }
+});
+
+test("acrobatics receive a local store-permissions refusal", () => {
+  for (const input of ["Do a backflip", "Can you do a back flip?", "Make the robot do a front flip", "Try a wheelie"]) {
+    const result = command(input, null, null, onFloor);
+    assert.equal(result.action, "unsupported", input);
+    assert.equal(result.handled, true, input);
+    assert.match(result.message, /outside the cart’s store permissions/i);
+  }
 });
 
 test("quoted, hypothetical and negative instructions never start a task or move the cart", () => {

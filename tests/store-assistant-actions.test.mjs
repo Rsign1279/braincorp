@@ -30,6 +30,8 @@ test("a missing message prompts and keeps its channel, but mission controls stay
   assert.equal(interpretAssociateAction("Please check Aisle 8.", prompt.pending), null);
   assert.equal(interpretAssociateAction("Say: Please check Aisle 8.", prompt.pending).text, "Please check Aisle 8.");
   assert.equal(interpretAssociateAction("The oats are ready at Aisle 8.", prompt.pending).text, "The oats are ready at Aisle 8.");
+  assert.equal(interpretAssociateAction("The oats are ready at Aisle 8.", prompt.pending).confirm, true);
+  assert.equal(interpretAssociateAction("Say: The oats are ready at Aisle 8.", prompt.pending).confirm, undefined);
   assert.equal(interpretAssociateAction("Actually, text them: Send 2 Cases.", prompt.pending).channel, "phone");
   assert.equal(interpretAssociateAction("Actually, scan aisle eight.", prompt.pending), null);
 });
@@ -68,12 +70,23 @@ test("associate parsing does not reinterpret other commands, negation, or unknow
   for (const input of [
     "Text my coworker Alex: Ready.", "Text Jordan Smith: Ready.", "Text Jordan on their real phone: Ready.",
     "Tell Jordan via SMS: Ready.", "Tell Jordan on WhatsApp: Ready.", "Tell Jordan at 202-555-0100: Ready.",
+    "Tell associate Charlie to check Dairy.", "Ask the coworker Alice to check the oats.", "Notify staff member Bob that the aisle is clear.",
   ]) {
     const result = interpretAssociateAction(input);
     assert.equal(result?.action, "unsupported", input);
     assert.equal(result.handled, true, input);
   }
   assert.equal(interpretAssociateAction("Tell Jordan: Don’t block Aisle 8.").text, "Don’t block Aisle 8.");
+  assert.equal(interpretAssociateAction("Tell the associate Jordan to check Dairy.").text, "to check Dairy.");
+});
+
+test("an associate draft yields to a contextual shelf return, a question, or a prohibited stunt", () => {
+  const { pending } = interpretAssociateAction("Tell Jordan");
+  const stockContext = { floorItems: [{ itemId: "milk", originZoneId: "milk", placementId: "floor-1" }], lastPlacedId: "floor-1" };
+  for (const input of ["Put it back where you got it", "Return the milk", "Try doing a kickflip", "Does it do a backflip?",
+    "Could you maybe not go to Electronics?", "Maybe put the milk back", "No need to drive to aisle 8"]) {
+    assert.equal(interpretAssociateAction(input, pending, { lastItemId: "milk", stockContext }), null, input);
+  }
 });
 
 test("model intent validates every configured zone and item against mission metadata", () => {
@@ -150,4 +163,27 @@ test("only floor placement can target the cart’s current position, for a mappe
     assert.equal(validateAssistantIntent({ action, zoneId: "here" }), null);
   }
   assert.equal(validateAssistantIntent({ action: "place", zoneId: "here", itemId: "cereal" }), null);
+});
+
+test("a model return requires the exact active placement and cannot override its source", () => {
+  const context = { floorItems: [{ placementId: "floor-2", itemId: "2-percent-milk", originZoneId: "milk" }] };
+  const release = { action: "return", placementId: "floor-2", itemId: "2-percent-milk" };
+  assert.equal(validateAssistantIntent(release, null, context).placementId, "floor-2");
+  assert.equal(validateAssistantIntent(release, null), null);
+  for (const proposed of [
+    { ...release, placementId: "floor-3" },
+    { ...release, itemId: "skim-milk" },
+    { ...release, zoneId: "toys" },
+    { ...release, zoneId: "milk" },
+    { ...release, action: "scan", zoneId: "milk" },
+  ]) assert.equal(validateAssistantIntent(proposed, null, context), null, JSON.stringify(proposed));
+});
+
+test("inventory proposals are scoped to known locations and products", () => {
+  assert.equal(validateAssistantIntent({ action: "inventory" })?.action, "inventory");
+  const proposal = { action: "inventory", itemId: "skim-milk", zoneId: "stockroom" };
+  assert.equal(validateAssistantIntent(proposal)?.zoneId, "stockroom");
+  assert.equal(validateAssistantIntent({ ...proposal, zoneId: "here" }), null);
+  assert.equal(validateAssistantIntent({ ...proposal, itemId: "oat-milk" }), null);
+  assert.equal(validateAssistantIntent({ ...proposal, channel: "phone" }), null);
 });

@@ -12,12 +12,13 @@ const VOICE_URLS = {
   grok: "https://api.x.ai/v1/tts",
   groq: "https://api.groq.com/openai/v1/audio/speech",
 };
-const ACTIONS = ["mission", "scan", "navigate", "handoff", "place", "associate", "status", "help", "pause", "resume", "cancel", "clarify"];
+const ACTIONS = ["mission", "scan", "navigate", "handoff", "place", "return", "inventory", "associate", "status", "help", "pause", "resume", "cancel", "clarify", "unsupported"];
 const MISSIONS = ["sweep", "stock", "path", "assist", "restock"];
 const CHANNELS = ["voice", "text", "phone"];
 const ZONES = [...STORE_COMMAND_ZONES.map(zone => zone.id), CURRENT_CART_SPOT];
 const ITEMS = STORE_COMMAND_ITEMS.map(item => item.id);
-const RESPONSE_KEYS = ["action", "mission", "zoneId", "itemId", "channel", "text", "message"];
+const RESPONSE_KEYS = ["action", "mission", "zoneId", "itemId", "placementId", "channel", "text", "message"];
+const PASSIVE_ACTIONS = new Set(["help", "status", "clarify", "unsupported"]);
 const NO_STORE = {
   "Cache-Control": "private, no-store",
   "X-Content-Type-Options": "nosniff",
@@ -35,6 +36,7 @@ const INTENT_FORMAT = {
       mission: nullableEnum(MISSIONS),
       zoneId: nullableEnum(ZONES),
       itemId: nullableEnum(ITEMS),
+      placementId: { type: ["string", "null"] },
       channel: nullableEnum(CHANNELS),
       text: { type: ["string", "null"] },
       message: { type: "string" },
@@ -56,6 +58,9 @@ Mission IDs: sweep scans all mapped public stops; stock checks the oats shelf an
 assist rehearses customer and associate coordination; restock plays the pitch demo and demonstrates blocked and verified handoffs.
 Use scan or navigate with a valid zone. Include the item ID when checking a known product. Use handoff with both a valid item and destination.
 Use place for an explicit request to pick up one known product from its shelf and leave it on the floor. Include the item ID and destination zone. Resolve “it” or “some” from the preceding conversation or simulator.lastItemId. For “right here” or “where you are right now,” use zoneId here with action place only. If a required detail is missing, ask only for that detail. For other unsupported sequences, explain what you can do and ask which task to run first.
+Use return when asked to put a floor item back on its original shelf. Copy the exact placementId and itemId from simulator.floorItems or the interrupted simulator.carrying record. Use simulator.lastPlacedId for a clear reference to the last floor placement. Leave zoneId null so the simulator uses the recorded origin. Ask for clarification if there are competing floor items and no clear reference. A stocked product alone is no evidence that it is on the floor.
+Use inventory for a shelf, aisle, and back-room stock report. Set itemId for a specific type, zoneId for an explicit mapped stop, or leave both null for every seeded item. Never invent stock for an unknown product or fill in unverified reserve counts. Whole milk, two percent milk, and skim milk are distinct SKUs.
+Choose unsupported for an explicitly out-of-scope request such as a backflip, a real notification, or moving stock beyond the simulator's modeled destinations. Keep execution fields null and explain the permission limit in one sentence.
 For an explicit request to tell a coworker something, choose associate, channel voice/text/phone and the requested message in text (1–180 characters).
 Phone is an in-store simulated notification. Never supply contact details or propose a real phone call, text or delivery.
 Use clarify when a required reference or task is ambiguous. Set all fields besides action and message to null and ask for the missing value.
@@ -67,7 +72,7 @@ Items and home zones: ${JSON.stringify(STORE_COMMAND_ITEMS)}`;
 
 const CONVERSATION_SYSTEM = `You are StockTrace, a voice and text assistant for a simulated retail store. Reply in one or two short sentences of plain text.
 The operator is asking a question, giving an example, or making a conversational remark. No new cart task will be started by this reply.
-You can describe aisle and shelf scans, product lookups, mapped navigation, one-item simulated pickups and handoffs, reserve stock checks for oats, messages to virtual associate Jordan, and the pitch restock demo.
+You can describe aisle and shelf scans, product lookups, mapped navigation, one-item simulated pickups and handoffs, returns to the recorded original shelf, inventory reports, messages to virtual associate Jordan, and the pitch restock demo.
 Report quantities and completed work only if supported by supplied simulator observations. Store layout, inventory, people, and hardware are simulated.
 Use recent conversation and simulator status only as context. Do not echo credentials or claim an action was run in response to this message.`;
 
@@ -122,6 +127,23 @@ async function boundedBytes(body, limit, cancelOnOverflow = true) {
   return result;
 }
 
+function safePlacement(value) {
+  if (!record(value) || typeof value.placementId !== "string" ||
+      !/^floor-[1-9]\d{0,7}$/.test(value.placementId) || !ITEMS.includes(value.itemId)) return null;
+  const zone = STORE_COMMAND_ZONES.find(({ id }) => id === value.originZoneId);
+  const item = STORE_COMMAND_ITEMS.find(({ id }) => id === value.itemId);
+  if (!zone || zone.id !== item.zoneId) return null;
+  return {
+    placementId: value.placementId,
+    itemId: item.id,
+    label: item.label,
+    originZoneId: zone.id,
+    originZoneLabel: zone.label,
+    ...(ZONES.includes(value.zoneId) && { zoneId: value.zoneId }),
+    ...([1, 2].includes(value.originSlot) && { originSlot: value.originSlot }),
+  };
+}
+
 function safeContext(context, pending) {
   const state = {};
   if (record(context)) {
@@ -132,12 +154,21 @@ function safeContext(context, pending) {
     if (MISSIONS.includes(context.mission)) state.mission = context.mission;
     if (ZONES.includes(context.zoneId)) state.zoneId = context.zoneId;
     if (ITEMS.includes(context.lastItemId)) state.lastItemId = context.lastItemId;
+    if (Array.isArray(context.floorItems)) {
+      state.floorItems = context.floorItems.slice(-16).map(safePlacement).filter(Boolean);
+    }
+    const carrying = safePlacement(context.carrying);
+    if (carrying) state.carrying = carrying;
+    if (context.lastPlacedId && (state.floorItems?.some(item => item.placementId === context.lastPlacedId)
+        || carrying?.placementId === context.lastPlacedId)) {
+      state.lastPlacedId = context.lastPlacedId;
+    }
     for (const name of ["shelves", "path", "stock", "handoffs", "replans"]) {
       const value = context[name];
       if (Number.isSafeInteger(value) && value >= 0 && value <= 10000) state[name] = value;
     }
   }
-  if (record(pending) && ["handoff", "place", "navigate", "scan"].includes(pending.action)) {
+  if (record(pending) && ["handoff", "place", "return", "inventory", "navigate", "scan"].includes(pending.action)) {
     state.pending = {
       action: pending.action,
       itemId: ITEMS.includes(pending.itemId) ? pending.itemId : null,
@@ -173,15 +204,15 @@ function replySummary(value) {
 }
 
 function passiveReply(action, message) {
-  return { action, mission: null, zoneId: null, itemId: null, channel: null, text: null, message };
+  return { action, mission: null, zoneId: null, itemId: null, placementId: null, channel: null, text: null, message };
 }
 
-function parseIntent(output, key) {
+function parseIntent(output, key, context) {
   if (typeof output !== "string" || output.includes(key)) return null;
   const parsed = parseJSON(output);
   const intent = record(parsed?.stocktrace_intent) ? parsed.stocktrace_intent : parsed;
   if (!record(intent) || !ACTIONS.includes(intent.action)) return null;
-  const passive = ["help", "status", "clarify"].includes(intent.action);
+  const passive = PASSIVE_ACTIONS.has(intent.action);
   if (!passive && (Object.keys(intent).length !== RESPONSE_KEYS.length ||
     RESPONSE_KEYS.some(name => !Object.hasOwn(intent, name)))) return null;
   const summary = replySummary(intent.message ?? (passive ? intent.text : null));
@@ -190,7 +221,7 @@ function parseIntent(output, key) {
     ? passiveReply(intent.action, summary)
     : { ...intent, text: intent.text === null ? null : plain(intent.text, 180), message: summary };
   if (!passive && intent.text !== null && (!sanitized.text || sanitized.text !== redactAssistantKeys(sanitized.text))) return null;
-  if (!validateAssistantIntent(sanitized)) return null;
+  if (!validateAssistantIntent(sanitized, context.pending, context)) return null;
   return { intent: sanitized, message: summary };
 }
 
@@ -235,13 +266,13 @@ function voiceRequest(text, provider) {
     return {
       model: "canopylabs/orpheus-v1-english",
       input: text,
-      voice: "troy",
+      voice: "hannah",
       response_format: "wav",
     };
   }
   return {
     text,
-    voice_id: "leo",
+    voice_id: "eve",
     language: "en",
     output_format: { codec: "mp3", sample_rate: 24000, bit_rate: 128000 },
   };
@@ -278,15 +309,16 @@ function isWav(bytes) {
   return false;
 }
 
-export async function handleAgentRequest(request, { fetchImpl = fetch, serverGroqKey } = {}) {
-  const storedKey = identifyAssistantProvider(serverGroqKey) === "groq" ? serverGroqKey : undefined;
+export async function handleAgentRequest(request, { fetchImpl = fetch, serverGroqKey, serverXaiKey } = {}) {
+  const storedKey = identifyAssistantProvider(serverXaiKey) === "grok" ? serverXaiKey
+    : identifyAssistantProvider(serverGroqKey) === "groq" ? serverGroqKey : undefined;
   const origin = request.headers.get("origin");
   const site = request.headers.get("sec-fetch-site");
   if ((origin && origin !== new URL(request.url).origin) || (site && site !== "same-origin" && site !== "none")) {
     return failure(403, "origin", "Open the assistant from the StockTrace app.");
   }
   if (request.method === "GET") {
-    return Response.json({ provider: storedKey ? "groq" : null }, { headers: NO_STORE });
+    return Response.json({ provider: identifyAssistantProvider(storedKey) }, { headers: NO_STORE });
   }
   if (request.method !== "POST") return failure(405, "method", "Use GET for provider status or POST for the store assistant.", { Allow: "GET, POST" });
   const authorization = request.headers.get("authorization");
@@ -353,7 +385,7 @@ export async function handleAgentRequest(request, { fetchImpl = fetch, serverGro
       const message = replySummary(output);
       if (message) return Response.json({ intent: passiveReply("help", message), message }, { headers: NO_STORE });
     }
-    const result = advisory ? null : parseIntent(output, key);
+    const result = advisory ? null : parseIntent(output, key, context);
     if (!result) {
       const choice = provider === "groq" ? data?.choices?.[0] : null;
       const parsed = typeof output === "string" ? parseJSON(output) : null;
@@ -387,7 +419,7 @@ function isDirectLoopback(req, url) {
     && String(localPort) === expectedPort;
 }
 
-export async function handleNodeRequest(req, res, { localGroqKey, fetchImpl } = {}) {
+export async function handleNodeRequest(req, res, { localGroqKey, localXaiKey, fetchImpl } = {}) {
   try {
     const base = new URL(`${req.socket.encrypted || req.headers["x-forwarded-proto"] === "https" ? "https" : "http"}://${req.headers.host}`);
     const abort = new AbortController();
@@ -398,8 +430,12 @@ export async function handleNodeRequest(req, res, { localGroqKey, fetchImpl } = 
       init.duplex = "half";
     }
     const url = new URL(req.url, base);
-    const storedKey = localGroqKey && url.origin === base.origin && isDirectLoopback(req, url) ? localGroqKey : undefined;
-    const response = await handleAgentRequest(new Request(url, init), { fetchImpl, serverGroqKey: storedKey });
+    const direct = url.origin === base.origin && isDirectLoopback(req, url);
+    const response = await handleAgentRequest(new Request(url, init), {
+      fetchImpl,
+      serverGroqKey: direct ? localGroqKey : undefined,
+      serverXaiKey: direct ? localXaiKey : undefined,
+    });
     res.writeHead(response.status, Object.fromEntries(response.headers));
     res.end(Buffer.from(await response.arrayBuffer()));
   } catch {
@@ -410,7 +446,8 @@ export async function handleNodeRequest(req, res, { localGroqKey, fetchImpl } = 
 
 export default {
   fetch(request) {
-    const serverGroqKey = process.env.GROQ_API_KEY?.trim() || process.env.AgentKey?.trim();
-    return handleAgentRequest(request, { serverGroqKey });
+    const serverGroqKey = [process.env.GROQ_API_KEY, process.env.AgentKey].map(value => value?.trim())
+      .find(value => identifyAssistantProvider(value) === "groq");
+    return handleAgentRequest(request, { serverGroqKey, serverXaiKey: process.env.XAI_API_KEY?.trim() });
   },
 };

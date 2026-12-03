@@ -2,7 +2,6 @@
 # Matching is case-insensitive. This file is the list, so the test does not scan it.
 # Part numbers that the firmware and CAD still need are intentionally absent.
 # Package names required to load the in-browser detector stay in code, not in this list.
-walmart
 wal-mart
 samsclub
 sam's club

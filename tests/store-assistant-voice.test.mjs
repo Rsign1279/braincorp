@@ -76,3 +76,37 @@ test("stopping a buffered provider reply aborts its playback and an outage uses 
   assert.equal(spoken[0].text, "Ready.");
   assert.equal(spoken[0].voice, voice);
 });
+
+test("the female device voice stays consistent when a chat provider also offers audio", async () => {
+  const { browser, played, spoken, signals } = audioPlayback();
+  const messages = [];
+  browser.Blob = Blob;
+  browser.setTimeout = setTimeout;
+  browser.clearTimeout = clearTimeout;
+  browser.Worker = class extends EventTarget {
+    constructor(url, options) {
+      super();
+      assert.equal(url, "/web/voice-worker.js");
+      assert.equal(options.type, "module");
+    }
+    postMessage(data) {
+      messages.push(data);
+      if (data.text) {
+        const audio = new Blob(["fixture"], { type: "audio/wav" });
+        queueMicrotask(() => this.dispatchEvent(new MessageEvent("message", { data: { id: data.id, audio } })));
+      }
+    }
+    terminate() {}
+  };
+  let providerRequests = 0;
+  const player = createAssistantVoice({ remoteVoice: true, provider: "grok", voice: () => { providerRequests++; } }, state => signals.push(state), browser);
+  player.prime();
+  player.speak("The milk is back on its original shelf.");
+  await settle();
+  assert.deepEqual(messages, [{ warm: true }, { id: 1, text: "The milk is back on its original shelf." }]);
+  assert.equal(played[0].url.type, "audio/wav");
+  assert.equal(providerRequests, 0);
+  assert.deepEqual(spoken, []);
+  played[0].onended();
+  assert.deepEqual(signals, [true, false]);
+});

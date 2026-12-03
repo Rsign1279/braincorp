@@ -35,6 +35,7 @@ function installBrowserDoubles() {
   const captureFetch = window.fetch.bind(window);
   window.fetch = (input, options) => {
     const url = new URL(typeof input === "string" ? input : input.url, location.href);
+    if (url.pathname === "/web/voice/ready.mp3") return Promise.resolve(new Response(null, { status: 503 }));
     if (url.pathname === "/api/store-agent" && options?.signal) {
       const text = options.body ? JSON.parse(options.body).text : undefined;
       options.signal.addEventListener("abort", () => { activity.abortedFetches.push(text); }, { once: true });
@@ -64,6 +65,18 @@ function installBrowserDoubles() {
         this.onend?.();
       });
     }
+  };
+  // Keep this harness deterministic. The real device voice has its own playback check.
+  const NativeWorker = window.Worker;
+  window.Worker = class extends EventTarget {
+    constructor(url, options) {
+      super();
+      if (!String(url).endsWith("/web/voice-worker.js")) return new NativeWorker(url, options);
+    }
+    postMessage({ id, text }) {
+      if (text) queueMicrotask(() => this.dispatchEvent(new MessageEvent("message", { data: { id, failed: true } })));
+    }
+    terminate() {}
   };
 
   const revoke = URL.revokeObjectURL.bind(URL);
@@ -236,6 +249,10 @@ try {
   assert.equal(await page.evaluate(() => Boolean(document.fullscreenElement || document.querySelector(".ops-expanded"))), false);
   results.push("desktop full-viewport canvas, four camera settings, and fullscreen entry/exit");
   if (output) await page.screenshot({ path: join(output, "stocktrace-immersive-overview.png") });
+
+  await page.getByRole("button", { name: "Mission controls", exact: true }).click();
+  await page.locator('[data-option="speed"]').selectOption("1");
+  await page.locator('[data-action="close-telemetry"]').click();
 
   const { chat, send, input } = controls(page);
   assert.equal(await page.evaluate(() => window.__immersiveActivity.starts), 0, "microphone starts only when asked");

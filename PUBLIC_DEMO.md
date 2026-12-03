@@ -39,6 +39,8 @@ The site-cleanup pass edited the presentation of `app/index.html`, `app/styles.c
 
 The repo source keeps the original wording. The build replaces the brand names in the output only (`SCRUB` in `scripts/build-public.mjs`), then scans every output file against `banned-words.txt` and fails if any remain. `tests/banned-words.test.mjs` builds a fresh `dist` in a temp folder and scans that, text files and PNG pixels. It does not scan the source.
 
+The store sandbox uses Walmart wayfinding to match the requested setting. Its floor plan, inventory, people, and actions represent a simulation.
+
 ## Honesty
 
 What is simulated, live, recorded, proposed or only a concept is stated in plain sentences, at most one per section (see `DESIGN.md`). The recorded model result (12/12 found, 4/12 false positives, about 28 s per image on a CPU) is replayed from `web/public/model-eval.json`. It was measured on generated shelf images, not store photos. The live detector runs in the visitor's browser and downloads its weights from a public CDN when asked.

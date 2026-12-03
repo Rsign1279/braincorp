@@ -237,3 +237,151 @@ test("after an interrupted pickup the next placement finishes carrying the same 
   assert.equal(storeInventory.pickedByZone.get("milk"), 1);
   assert.equal(storeInventory.carrying, null);
 });
+
+test("returns the exact floor carton to its original slot after an intervening mission", () => {
+  const storeInventory = createStoreInventory();
+  const run = options => createStoreMission({ ...options, storeInventory }).advance(1_000_000);
+  const place = run({ task: { type: "place", zoneId: "here", itemId: "milk" } });
+  const [placed] = place.floorItems;
+  assert.equal(placed.placementId, storeInventory.lastPlacedId);
+  assert.equal(placed.originZoneId, "milk");
+  assert.equal(placed.originSlot, 1);
+  assert.deepEqual(place.shelfVacancies, [{ zoneId: "milk", itemId: "milk", slot: 1 }]);
+
+  const move = run({ task: { type: "navigate", zoneId: "electronics" }, initialPosition: place.position });
+  assert.equal(move.floorItems[0], placed);
+  assert.throws(() => createStoreMission({
+    task: { type: "return", placementId: placed.placementId, zoneId: "electronics" }, storeInventory,
+  }), /recorded shelf/i);
+  const restored = run({ task: { type: "return", placementId: placed.placementId }, initialPosition: move.position });
+  assert.equal(restored.result, "complete");
+  assert.deepEqual(restored.visited, ["milk"]);
+  assert.equal(restored.focus.id, "milk");
+  assert(restored.trail.every(floorContains));
+  assert.equal(restored.cargo.placementId, placed.placementId);
+  assert.equal(restored.cargo.status, "restored");
+  assert.equal(restored.cargo.originSlot, 1);
+  assert.equal(restored.floorItems.length, 0);
+  assert.equal(restored.shelfVacancies.length, 0);
+  assert.equal(restored.evidence.length, 2);
+  assert.deepEqual(restored.evidence.map(({ visibleQty }) => visibleQty), [1, 2]);
+  assert.match(restored.resultSummary, /I put Whole milk back.*shelf slot 1.*verified 2/i);
+  assert.throws(() => createStoreMission({ task: { type: "return", placementId: placed.placementId }, storeInventory }), /no longer waiting/i);
+});
+
+test("returns an interrupted pickup without touching another carton of the same SKU", () => {
+  const storeInventory = createStoreInventory();
+  const placement = { type: "place", zoneId: "here", itemId: "milk" };
+  createStoreMission({ task: placement, storeInventory }).advance(1_000_000);
+  createStoreMission({ task: placement, storeInventory }).advance(1_000_000);
+  const [first, second] = storeInventory.floorItems;
+  assert.notEqual(first.placementId, second.placementId);
+  assert.deepEqual([first.originSlot, second.originSlot], [1, 2]);
+  assert.throws(() => createStoreMission({ task: { type: "return", itemId: "milk" }, storeInventory }), /more than one matching/i);
+  const pickup = createStoreMission({ task: { type: "return", placementId: first.placementId }, storeInventory });
+  for (let step = 0; pickup.state.phaseKind !== "pickup" && step < 2000; step++) pickup.advance(50);
+  assert.deepEqual(pickup.state.transfer?.fromFloor, first.position);
+  assert.equal(pickup.state.transfer?.originSlot, first.originSlot);
+  assert.deepEqual(storeInventory.floorItems, [first, second]);
+  for (let step = 0; !storeInventory.carrying && step < 2000; step++) pickup.advance(100);
+  assert.equal(storeInventory.carrying?.placementId, first.placementId);
+  assert.deepEqual(storeInventory.floorItems, [second]);
+  const done = createStoreMission({
+    task: { type: "return", itemId: "milk" }, initialPosition: pickup.state.position, storeInventory,
+  }).advance(1_000_000);
+  assert.equal(done.result, "complete");
+  assert.deepEqual(done.floorItems, [second]);
+  assert.deepEqual(done.shelfVacancies, [{ zoneId: "milk", itemId: "milk", slot: 2 }]);
+  assert.equal(done.frame.detections[1].value, "ST:SKU:MILK");
+  assert.equal(done.frame.detections[2].value, "ST:LOC:EMPTY-2");
+});
+
+test("keeps cargo and its vacancy if the origin slot is occupied in the camera frame", () => {
+  const storeInventory = createStoreInventory();
+  const options = { task: { type: "place", zoneId: "here", itemId: "milk" }, storeInventory };
+  const placed = createStoreMission(options).advance(1_000_000).floorItems[0];
+  const returning = { task: { type: "return", placementId: placed.placementId }, storeInventory };
+  const held = createStoreMission({
+    ...returning, captureFrame: ([bay, , other]) => capture([bay, "ST:SKU:MILK", other]),
+  }).advance(1_000_000);
+  assert.equal(held.result, "needs-review");
+  assert.equal(held.cargo.status, "carrying");
+  assert.equal(held.cargo.placementId, placed.placementId);
+  assert.deepEqual(held.floorItems, []);
+  assert.equal(held.shelfVacancies[0].slot, placed.originSlot);
+  const retry = createStoreMission({ ...returning, initialPosition: held.position }).advance(1_000_000);
+  assert.equal(retry.result, "complete");
+  assert.deepEqual(retry.shelfVacancies, []);
+});
+
+test("a restored carton is never reported as verified when its final scan is unreadable", () => {
+  const storeInventory = createStoreInventory();
+  const put = createStoreMission({ task: { type: "place", zoneId: "here", itemId: "skim-milk" }, storeInventory });
+  const [placement] = put.advance(1_000_000).floorItems;
+  let frames = 0;
+  const takeBack = createStoreMission({
+    task: { type: "return", placementId: placement.placementId }, storeInventory,
+    captureFrame: labels => capture(labels, { occluded: ++frames === 2 }),
+  }).advance(1_000_000);
+  assert.equal(takeBack.result, "needs-review");
+  assert.equal(takeBack.checks.evidence, "blocked");
+  assert.match(takeBack.resultSummary, /Milk, shelf slot 1.*could not be verified/i);
+  assert.equal(takeBack.inventory, null);
+  assert.equal(takeBack.cargo.status, "restored");
+  assert.equal(takeBack.floorItems.length, 0);
+  assert.equal(takeBack.shelfVacancies.length, 0);
+});
+
+test("inventory and fresh QR scans distinguish the milk varieties and unavailable reserve stock", () => {
+  const storeInventory = createStoreInventory();
+  const run = task => createStoreMission({ task, storeInventory }).advance(1_000_000);
+  const placed = run({ type: "place", zoneId: "here", itemId: "2-percent-milk" });
+  assert.equal(placed.floorItems[0].originZoneId, "milk");
+  const scanned = run({ type: "scan", zoneId: "milk", itemId: "2-percent-milk" });
+  assert.equal(scanned.evidence[0].sku, "2-PERCENT-MILK");
+  assert.equal(scanned.inventory.shelf, 1);
+  assert.match(scanned.resultSummary, /1 carton of 2% milk/i);
+  const report = run({ type: "inventory", zoneId: "milk" });
+  assert.equal(report.result, "complete");
+  assert.deepEqual(report.trail, [report.position]);
+  assert.equal(report.inventoryReport.source, "simulated inventory ledger");
+  assert.deepEqual(report.inventoryReport.rows.map(({ itemId, shelf, aisle, reserve }) => [itemId, shelf, aisle, reserve]), [
+    ["milk", 2, 2, null], ["2-percent-milk", 1, 1, null], ["skim-milk", 2, 2, null],
+  ]);
+  const stockroom = run({ type: "inventory", zoneId: "stockroom", itemId: "milk" }).inventoryReport.rows[0];
+  assert.deepEqual([stockroom.shelf, stockroom.aisle, stockroom.reserve], [null, null, null]);
+  const all = run({ type: "inventory" }).inventoryReport.rows;
+  assert(all.length > 20);
+  assert.equal(all.find(row => row.itemId === "rolled-oats").reserve, 2);
+  assert(all.filter(row => row.itemId !== "rolled-oats").every(row => row.reserve === null));
+  assert.equal(run({ type: "inventory", itemId: "skim-milk", zoneId: "electronics" }).result, "needs-review");
+});
+
+test("a mapped floor drop contributes to its aisle count without raising the shelf count", () => {
+  const storeInventory = createStoreInventory();
+  const run = task => createStoreMission({ task, storeInventory }).advance(1_000_000);
+  run({ type: "place", itemId: "milk", zoneId: "electronics" });
+  const report = run({ type: "inventory", itemId: "milk" }).inventoryReport.rows;
+  assert.deepEqual(report.map(({ zoneId, shelf, aisle, reserve }) => [zoneId, shelf, aisle, reserve]), [
+    ["milk", 1, 1, null], ["electronics", null, 1, null],
+  ]);
+});
+
+test("a drive across the cross-aisle clears a dropped carton and leaves it available for return", () => {
+  const storeInventory = createStoreInventory();
+  const run = (task, pose = {}) => createStoreMission({ task, storeInventory,
+    initialPosition: pose.position, initialHeading: pose.heading }).advance(1_000_000);
+  const placed = run({ type: "place", itemId: "milk", zoneId: "cross-aisle" });
+  const [floor] = placed.floorItems;
+  const moved = run({ type: "navigate", zoneId: "registers" }, placed);
+  assert.equal(moved.result, "complete");
+  for (let i = 1; i < moved.trail.length; i++) {
+    const [x, z] = moved.trail[i - 1];
+    const [toX, toZ] = moved.trail[i];
+    for (let step = 0; step <= 20; step++) {
+      const point = [x + (toX - x) * step / 20, z + (toZ - z) * step / 20];
+      assert(Math.hypot(point[0] - floor.position[0], point[1] - floor.position[1]) >= .62 - 1e-8);
+    }
+  }
+  assert.equal(run({ type: "return", placementId: floor.placementId }, moved).result, "complete");
+});

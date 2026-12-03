@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { createSession, handleApi } from "../app/lib/http-api.mjs";
 const root = new URL("../", import.meta.url).pathname;
-const types = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".csv": "text/csv", ".mjs": "text/javascript" };
+const types = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".webp": "image/webp", ".mp3": "audio/mpeg", ".csv": "text/csv", ".mjs": "text/javascript" };
 const port = Number(process.env.PORT || 8080);
 const session = createSession();
 createServer(async (req, res) => {

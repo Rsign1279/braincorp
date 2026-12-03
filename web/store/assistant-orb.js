@@ -1,166 +1,174 @@
-// Canvas 2D projection keeps the voice avatar independent of the store's WebGL context.
+// One composite canvas keeps the audio visualization independent of the store renderer.
 const TAU = 2 * Math.PI;
-const FRAME_MS = 1000 / 32;
+const FRAME_MS = 1000 / 60;
+const QUIET_FRAME_MS = 1000 / 28;
 const states = {
-  idle: { primary: [72, 211, 251], secondary: [143, 102, 247], glow: .29, drive: .10, speed: .40 },
-  listening: { primary: [99, 243, 251], secondary: [125, 137, 255], glow: .41, drive: .23, speed: .56 },
-  hearing: { primary: [110, 255, 243], secondary: [171, 139, 255], glow: .54, drive: .35, speed: .74 },
-  thinking: { primary: [119, 180, 255], secondary: [186, 123, 255], glow: .47, drive: .27, speed: .67 },
-  speaking: { primary: [106, 244, 252], secondary: [203, 134, 255], glow: .54, drive: .35, speed: .76 },
-  muted: { primary: [102, 141, 151], secondary: [128, 123, 156], glow: .19, drive: .03, speed: .18 },
+  idle: { cyan: [62, 185, 252], violet: [144, 107, 246], drive: .13, glow: .26, speed: .46, shear: .26, height: 1.04, twist: .18 },
+  listening: { cyan: [89, 235, 254], violet: [111, 151, 255], drive: .30, glow: .41, speed: .60, shear: .41, height: .86, twist: -.34 },
+  hearing: { cyan: [105, 255, 235], violet: [136, 147, 255], drive: .40, glow: .64, speed: .88, shear: .93, height: .77, twist: -.86 },
+  thinking: { cyan: [114, 178, 255], violet: [190, 110, 253], drive: .32, glow: .56, speed: .93, shear: .44, height: .69, twist: 1.05 },
+  speaking: { cyan: [82, 237, 255], violet: [213, 137, 254], drive: .42, glow: .62, speed: .79, shear: .84, height: 1.10, twist: .76 },
+  muted: { cyan: [100, 137, 157], violet: [128, 108, 153], drive: 0, glow: .15, speed: .19, shear: .10, height: .94, twist: .16 },
 };
+const clamp = value => Math.max(0, Math.min(1, value));
+const mix = (from, to, amount) => from + (to - from) * amount;
+const rgba = ([r, g, b], alpha = 1) => `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${alpha})`;
 
-function sphere(count) {
-  const golden = Math.PI * (3 - Math.sqrt(5));
+function swarm(count) {
   const points = Array.from({ length: count }, (_, i) => {
     const y = 1 - 2 * (i + .5) / count;
+    const azimuth = i * Math.PI * (3 - Math.sqrt(5));
     const r = Math.sqrt(1 - y * y);
-    return [Math.cos(i * golden) * r, y, Math.sin(i * golden) * r];
+    return { x: Math.cos(azimuth) * r, y, z: Math.sin(azimuth) * r };
   });
   const links = [];
-  const threshold = 15.6 / count;
   for (let i = 0; i < count; i++) {
     const a = points[i];
     for (let j = i + 1; j < count; j++) {
       const b = points[j];
-      const d = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
-      if (d < threshold) links.push([i, j]);
+      if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2 < 14.9 / count) links.push([i, j]);
     }
   }
-  return { points, links };
+  const pixels = points.map(() => ({ x: 0, y: 0, z: 0, tint: 0 }));
+  return { points, links, pixels };
 }
-
-const compact = sphere(67);
-const full = sphere(148);
-const ringPlanes = [
-  { radius: 1.33, tilt: .46, roll: -.39, color: 0, opacity: .55, phase: .4 },
-  { radius: 1.40, tilt: .67, roll: .68, color: 1, opacity: .42, phase: 2.1 },
-  { radius: 1.19, tilt: .74, roll: 1.49, color: 0, opacity: .24, phase: 4.0 },
+const compact = swarm(118);
+const full = swarm(232);
+const ringSpecs = [
+  [.35, -.49, 1.43, 0], [.57, .65, 1.38, 1], [.72, 1.74, 1.30, 0], [.27, -.99, 1.13, 1],
 ];
 
-const clamp = value => Math.max(0, Math.min(1, value));
-const mix = (from, to, amount) => from + (to - from) * amount;
-const rgb = ([r, g, b]) => `rgb(${Math.round(r)} ${Math.round(g)} ${Math.round(b)})`;
-const rgba = ([r, g, b], alpha) => `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${alpha})`;
-
-function makeHalo(ctx, x, y, radius, colors, glow) {
-  const light = ctx.createRadialGradient(x - radius * .18, y - radius * .16, radius * .18, x, y, radius * 1.65);
-  light.addColorStop(0, rgba(colors[0], glow * .22));
-  light.addColorStop(.49, rgba(colors[1], glow * .30));
-  light.addColorStop(.70, rgba(colors[1], glow * .12));
-  light.addColorStop(1, rgba(colors[1], 0));
-  ctx.fillStyle = light;
-  ctx.beginPath();
-  ctx.arc(x, y, radius * 1.65, 0, TAU);
-  ctx.fill();
+function drawHalo(ctx, x, y, radius, colors, glow) {
+  const rim = ctx.createRadialGradient(x, y, radius * .12, x, y, radius * 1.66);
+  rim.addColorStop(0, rgba(colors[0], .18 * glow));
+  rim.addColorStop(.38, "rgba(17,26,81,.48)");
+  rim.addColorStop(.61, rgba(colors[1], .22 * glow));
+  rim.addColorStop(.83, rgba(colors[0], .08 * glow));
+  rim.addColorStop(1, rgba(colors[0], 0));
+  ctx.fillStyle = rim;
+  ctx.fillRect(x - radius * 1.68, y - radius * 1.68, radius * 3.36, radius * 3.36);
 }
 
-function drawNucleus(ctx, x, y, radius, colors, glow) {
-  const core = ctx.createRadialGradient(x - radius * .32, y - radius * .35, radius * .08, x, y, radius * 1.08);
-  core.addColorStop(0, rgba(colors[0], glow * .35));
-  core.addColorStop(.48, "rgba(24, 41, 82, .52)");
-  core.addColorStop(.78, rgba(colors[1], glow * .46));
-  core.addColorStop(.94, "rgba(14, 21, 45, .18)");
-  core.addColorStop(1, "rgba(12, 17, 35, 0)");
-  ctx.fillStyle = core;
-  ctx.beginPath();
-  ctx.ellipse(x, y, radius * 1.03, radius * 1.03, 0, 0, TAU);
-  ctx.fill();
-}
-
-function drawRings(ctx, centerX, centerY, radius, time, colors, front, glow, energy) {
-  for (const ring of ringPlanes) {
-    const roll = ring.roll + Math.sin(time * .38 + ring.phase) * .111;
-    const tilt = ring.tilt + Math.sin(time * .45 + ring.phase) * (.042 + energy * .025);
-    const cr = Math.cos(roll);
-    const sr = Math.sin(roll);
-    const orbit = ring.radius * radius * (1 + energy * .035);
-    const trace = theta => {
-      const u = orbit * Math.cos(theta);
-      const v = orbit * Math.sin(theta) * tilt;
-      return [centerX + u * cr - v * sr, centerY + u * sr + v * cr];
-    };
+function drawRings(ctx, x, y, radius, t, colors, front, fluid) {
+  for (let i = 0; i < ringSpecs.length; i++) {
+    const [tilt, rotation, scale, tint] = ringSpecs[i];
+    const roll = rotation + Math.sin(t * .49 + i) * (.07 + fluid.shear * .15);
+    const c = Math.cos(roll), s = Math.sin(roll);
     const start = front ? 0 : Math.PI;
-    ctx.strokeStyle = colors[ring.color];
-    ctx.lineWidth = Math.max(.42, radius * (front ? .015 : .010));
-    ctx.globalAlpha = ring.opacity * (front ? .54 + glow * .56 : .30);
+    const r = radius * scale * (1 + fluid.energy * .075);
+    const flatten = tilt * (1 + fluid.twist * .25);
+    const trace = a => {
+      const sway = 1 + Math.sin(a * 4 - t * 3 + i) * fluid.shear * .045;
+      const u = Math.cos(a) * r * sway;
+      const v = Math.sin(a) * r * flatten * sway;
+      return [x + u * c - v * s, y + u * s + v * c];
+    };
+    ctx.lineWidth = Math.max(.43, radius * (front ? .019 : .010));
+    ctx.strokeStyle = colors[tint];
+    ctx.globalAlpha = front ? .17 + fluid.glow * .45 : .07 + fluid.glow * .16;
     ctx.beginPath();
-    for (let i = 0; i <= 36; i++) {
-      const [x, y] = trace(start + Math.PI * i / 36);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+    for (let j = 0; j <= 30; j++) {
+      const [sx, sy] = trace(start + Math.PI * j / 30);
+      if (j === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
     }
     ctx.stroke();
     if (!front) continue;
-
-    const angle = (time * (1.20 + ring.tilt * .56) + ring.phase) % TAU;
-    if (angle >= Math.PI) continue;
-    const [x, y] = trace(angle);
-    ctx.fillStyle = colors[ring.color];
-    ctx.globalAlpha = ring.opacity * (.70 + energy * .23);
-    ctx.beginPath();
-    ctx.arc(x, y, Math.max(.55, radius * .033), 0, TAU);
-    ctx.fill();
+    ctx.fillStyle = colors[tint];
+    for (let j = 0; j < 6; j++) {
+      const a = ((t * (.45 + i * .12) + i + j * 1.05) % TAU + TAU) % TAU;
+      if (a > Math.PI) continue;
+      const [sx, sy] = trace(a);
+      const node = Math.max(.65, radius * (.023 + .15 * fluid.glow * (j % 3 === 0)));
+      ctx.globalAlpha = .44 + fluid.glow * .45;
+      ctx.beginPath();
+      ctx.arc(sx, sy, node, 0, TAU);
+      ctx.fill();
+    }
   }
   ctx.globalAlpha = 1;
 }
 
-function drawNetwork(ctx, net, projected, centerX, centerY, radius, phase, colors, glow, energy) {
-  const yaw = phase * 1.14 + .62;
-  const pitch = .19 + Math.sin(phase * .61) * .20;
-  const cy = Math.cos(yaw);
-  const sy = Math.sin(yaw);
-  const cp = Math.cos(pitch);
-  const sp = Math.sin(pitch);
-  const ripple = .037 + energy * .095;
-  for (let i = 0; i < net.points.length; i++) {
-    const [x, y, z] = net.points[i];
-    const breath = 1 + ripple * (
-      .57 * Math.sin(phase * 2.05 + 4.2 * x - 4.8 * y + 2.7 * z)
-      + .43 * Math.cos(phase * 1.47 + 7.1 * y + 2.9 * z)
-    );
-    const u = x * cy + z * sy;
-    const d = z * cy - x * sy;
-    const v = y * cp - d * sp;
-    const depth = (d * cp + y * sp) * breath;
-    const scale = radius * breath * 3.9 / (3.9 - depth);
-    const point = projected[i];
-    point.x = centerX + u * scale;
-    point.y = centerY + v * scale;
-    point.z = (depth + 1.15) / 2.30;
-    point.tint = u - v * .58 > .08 ? 1 : 0;
-  }
-  ctx.globalCompositeOperation = "lighter";
-  ctx.lineWidth = Math.max(.32, radius * .010);
-  for (const [a, b] of net.links) {
-    const p = projected[a];
-    const q = projected[b];
-    const depth = Math.min(p.z, q.z);
-    ctx.strokeStyle = colors[p.tint];
-    ctx.globalAlpha = (.016 + depth * depth * .18) * (.73 + glow * .45);
+function drawFlow(ctx, x, y, radius, t, colors, fluid) {
+  const streams = fluid.energy > .35 ? 6 : 4;
+  for (let i = 0; i < streams; i++) {
+    const angle = i * (TAU / streams) + Math.sin(t * .34 + i) * .4;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    ctx.lineWidth = Math.max(.36, radius * (.011 + .01 * fluid.shear));
+    ctx.strokeStyle = colors[i % 2];
+    ctx.globalAlpha = .07 + .20 * fluid.glow;
     ctx.beginPath();
-    ctx.moveTo(p.x, p.y);
-    ctx.lineTo(q.x, q.y);
+    for (let j = 0; j <= 30; j++) {
+      const u = j / 15 - 1;
+      const v = Math.sin(u * 4.3 - t * 2.8 + i) * (.14 + fluid.shear * .23) * (1 - u * u);
+      const sx = x + (u * c - v * s) * radius * 1.22;
+      const sy = y + (u * s + v * c) * radius * fluid.height;
+      if (j === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    }
     ctx.stroke();
   }
-  for (let i = 0; i < net.points.length; i++) {
-    const p = projected[i];
-    const flicker = .76 + .24 * Math.sin(i * 2.18 + phase * 1.9);
-    const pointRadius = Math.max(.37, radius * (.009 + .020 * p.z ** 1.6));
-    const opacity = (.09 + .62 * p.z ** 1.4) * flicker;
-    ctx.fillStyle = colors[p.tint];
-    if (i % 7 === 0 && p.z > .58 && radius > 15) {
-      ctx.globalAlpha = opacity * (.12 + .15 * glow);
+  ctx.globalAlpha = 1;
+}
+
+function drawSwarm(ctx, net, x, y, radius, t, colors, fluid) {
+  const { points, links, pixels } = net;
+  const yaw = t * .87 + .61;
+  const pitch = .20 + Math.sin(t * .62) * .36;
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  for (let i = 0; i < points.length; i++) {
+    const seed = points[i];
+    const turn = fluid.twist * seed.y;
+    const tx = seed.x * Math.cos(turn) - seed.z * Math.sin(turn);
+    const tz = seed.x * Math.sin(turn) + seed.z * Math.cos(turn);
+    const ripple = Math.sin(6.3 * seed.y + 3.4 * seed.x - t * 4.2);
+    const swell = 1 + ripple * (.035 + fluid.energy * .21) + Math.cos(6 * seed.z + t * 2.4) * fluid.shear * .14;
+    const u = tx * cy + tz * sy + ripple * (1 - seed.y ** 2) * fluid.shear * .28;
+    const d = tz * cy - tx * sy;
+    const yy = seed.y * fluid.height;
+    const v = yy * cp - d * sp;
+    const depth = (d * cp + yy * sp) * swell;
+    const perspective = radius * swell * 4.5 / (4.5 - depth);
+    const target = pixels[i];
+    target.x = x + u * perspective;
+    target.y = y + v * perspective;
+    target.z = clamp((depth + 1.28) / 2.56);
+    target.tint = u - v * .45 + ripple * .20 > 0 ? 1 : 0;
+  }
+  ctx.globalCompositeOperation = "lighter";
+  ctx.lineWidth = Math.max(.30, radius * .012);
+  // Batch the mesh and sparks by depth and colour so a denser orb stays inexpensive.
+  for (let tint = 0; tint < 2; tint++) {
+    ctx.strokeStyle = ctx.fillStyle = colors[tint];
+    for (let band = 0; band < 3; band++) {
+      ctx.globalAlpha = (.035 + band * .053) * (.75 + fluid.glow * .56);
       ctx.beginPath();
-      ctx.arc(p.x, p.y, pointRadius * 2.55, 0, TAU);
+      for (const [a, b] of links) {
+        const p = pixels[a], q = pixels[b];
+        if (p.tint !== tint || Math.min(2, Math.floor(Math.min(p.z, q.z) * 3)) !== band) continue;
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(q.x, q.y);
+      }
+      ctx.stroke();
+      ctx.globalAlpha = .15 + band * .24;
+      ctx.beginPath();
+      for (let i = 0; i < pixels.length; i++) {
+        const p = pixels[i];
+        if (p.tint !== tint || Math.min(2, Math.floor(p.z * 3)) !== band) continue;
+        const spark = Math.max(.36, radius * (.011 + p.z * .019 + (i % 11 === 0 ? .015 : 0)));
+        ctx.moveTo(p.x + spark, p.y);
+        ctx.arc(p.x, p.y, spark, 0, TAU);
+      }
       ctx.fill();
     }
-    ctx.globalAlpha = opacity;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, pointRadius, 0, TAU);
-    ctx.fill();
   }
+  const core = ctx.createRadialGradient(x, y, 0, x, y, radius * .25);
+  core.addColorStop(0, rgba([209, 245, 255], .67 + fluid.glow * .29));
+  core.addColorStop(.18, rgba([118, 201, 255], .44 + fluid.energy * .24));
+  core.addColorStop(1, rgba([147, 97, 255], 0));
   ctx.globalAlpha = 1;
+  ctx.fillStyle = core;
+  ctx.fillRect(x - radius * .25, y - radius * .25, radius * .50, radius * .50);
   ctx.globalCompositeOperation = "source-over";
 }
 
@@ -171,28 +179,19 @@ export function createAssistantOrb(canvas, { state = "idle", activity = 0 } = {}
   const doc = canvas.ownerDocument;
   const win = doc.defaultView;
   const motion = win.matchMedia?.("(prefers-reduced-motion: reduce)");
-  const colors = [[...states.idle.primary], [...states.idle.secondary]];
-  const projected = Array.from({ length: full.points.length }, () => ({ x: 0, y: 0, z: 0, tint: 0 }));
+  const palette = [[...states.idle.cyan], [...states.idle.violet]];
+  const fluid = { energy: 0, glow: states.idle.glow, speed: states.idle.speed, height: 1, shear: .25, twist: .15 };
   let mode = Object.hasOwn(states, state) ? state : "idle";
   let input = Number.isFinite(activity) ? clamp(activity) : 0;
-  let glow = states.idle.glow;
-  let energy = 0;
-  let speed = states.idle.speed;
-  let width = 0;
-  let height = 0;
-  let dpr = 1;
-  let phase = 0;
-  let frame = null;
-  let last = null;
-  let visible = true;
-  let paused = false;
-  let disposed = false;
+  let width = 0, height = 0, dpr = 1;
+  let phase = 0, frame = null, last = null;
+  let visible = true, paused = false, disposed = false;
 
   function size() {
     const rect = canvas.getBoundingClientRect();
     width = Math.max(0, rect.width);
     height = Math.max(0, rect.height);
-    dpr = Math.min(2, win.devicePixelRatio || 1);
+    dpr = Math.min(1.75, win.devicePixelRatio || 1);
     if (!width || !height) return;
     const pixelsWide = Math.ceil(width * dpr);
     const pixelsHigh = Math.ceil(height * dpr);
@@ -203,27 +202,24 @@ export function createAssistantOrb(canvas, { state = "idle", activity = 0 } = {}
   function paint(dt, snap = false) {
     if (!width || !height) return;
     const target = states[mode];
-    const ease = snap ? 1 : 1 - Math.exp(-dt * 7.5);
+    const ease = snap ? 1 : 1 - Math.exp(-dt * 11);
     for (let i = 0; i < 3; i++) {
-      colors[0][i] = mix(colors[0][i], target.primary[i], ease);
-      colors[1][i] = mix(colors[1][i], target.secondary[i], ease);
+      palette[0][i] = mix(palette[0][i], target.cyan[i], ease);
+      palette[1][i] = mix(palette[1][i], target.violet[i], ease);
     }
-    glow = mix(glow, target.glow, ease);
-    energy = mix(energy, clamp(target.drive + (mode === "muted" ? 0 : input * .82)), ease);
-    speed = mix(speed, target.speed, ease);
-    phase += dt * speed * (1 + energy * .48);
-    const side = Math.min(width, height);
-    const x = width / 2;
-    const y = height / 2;
-    const radius = side * .318 * (1 + .052 * energy + .012 * Math.sin(phase * 2.06));
-    const shades = colors.map(rgb);
+    for (const key of ["glow", "speed", "height", "shear", "twist"]) fluid[key] = mix(fluid[key], target[key], ease);
+    fluid.energy = mix(fluid.energy, clamp(target.drive + (mode === "muted" ? 0 : input * .69)), ease);
+    phase += dt * fluid.speed * (1 + fluid.energy * .61);
+    const side = Math.min(width, height), x = width / 2, y = height / 2;
+    const radius = side * .292 * (1 + fluid.energy * .054 + .013 * Math.sin(phase * 4));
+    const colors = palette.map(color => rgba(color));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    makeHalo(ctx, x, y, radius, colors, glow);
-    drawRings(ctx, x, y, radius, phase, shades, false, glow, energy);
-    drawNucleus(ctx, x, y, radius, colors, glow);
-    drawNetwork(ctx, side < 78 ? compact : full, projected, x, y, radius, phase, shades, glow, energy);
-    drawRings(ctx, x, y, radius, phase, shades, true, glow, energy);
+    drawHalo(ctx, x, y, radius, palette, fluid.glow);
+    drawRings(ctx, x, y, radius, phase, colors, false, fluid);
+    drawFlow(ctx, x, y, radius, phase, colors, fluid);
+    drawSwarm(ctx, side < 108 ? compact : full, x, y, radius, phase, colors, fluid);
+    drawRings(ctx, x, y, radius, phase, colors, true, fluid);
   }
 
   function runs() {
@@ -242,7 +238,8 @@ export function createAssistantOrb(canvas, { state = "idle", activity = 0 } = {}
   function tick(now) {
     frame = null;
     if (!runs()) return;
-    if (last === null || now - last >= FRAME_MS - 1) {
+    const interval = mode === "idle" || mode === "muted" ? QUIET_FRAME_MS : FRAME_MS;
+    if (last === null || now - last >= interval - 3) {
       const dt = last === null ? 0 : Math.min(.065, (now - last) / 1000);
       last = now;
       paint(dt);
@@ -262,16 +259,20 @@ export function createAssistantOrb(canvas, { state = "idle", activity = 0 } = {}
     refresh();
   }
 
+  function visibilityChanged() {
+    if (!disposed && !paused && visible && !doc.hidden && motion?.matches) paint(0, true);
+    refresh();
+  }
+
   const observer = typeof win.ResizeObserver === "function" ? new win.ResizeObserver(resize) : null;
-  const intersection = typeof win.IntersectionObserver === "function"
-    ? new win.IntersectionObserver(([entry]) => {
-      visible = Boolean(entry?.isIntersecting);
-      refresh();
-    }) : null;
+  const visibility = typeof win.IntersectionObserver === "function" ? new win.IntersectionObserver(([entry]) => {
+    visible = Boolean(entry?.isIntersecting);
+    visibilityChanged();
+  }) : null;
   observer?.observe(canvas);
-  intersection?.observe(canvas);
+  visibility?.observe(canvas);
   win.addEventListener("resize", resize);
-  doc.addEventListener("visibilitychange", refresh);
+  doc.addEventListener("visibilitychange", visibilityChanged);
   motion?.addEventListener?.("change", preference);
   size();
   paint(0, true);
@@ -282,7 +283,7 @@ export function createAssistantOrb(canvas, { state = "idle", activity = 0 } = {}
     const changed = Object.hasOwn(states, next) && next !== mode;
     if (changed) mode = next;
     if (Number.isFinite(value)) input = clamp(value);
-    if (changed && !runs() && visible && !doc.hidden && canvas.isConnected) paint(0, true);
+    if (changed && visible && !doc.hidden && canvas.isConnected) paint(.032, !runs());
     refresh();
   }
 
@@ -304,9 +305,9 @@ export function createAssistantOrb(canvas, { state = "idle", activity = 0 } = {}
       disposed = true;
       refresh();
       observer?.disconnect();
-      intersection?.disconnect();
+      visibility?.disconnect();
       win.removeEventListener("resize", resize);
-      doc.removeEventListener("visibilitychange", refresh);
+      doc.removeEventListener("visibilitychange", visibilityChanged);
       motion?.removeEventListener?.("change", preference);
       ctx.clearRect(0, 0, width, height);
     },

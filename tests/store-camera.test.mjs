@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Box3, Group, Object3D, PerspectiveCamera, Ray, Vector3 } from "three";
-import { FLOOR } from "../web/store/layout.js";
+import { FLOOR, WALLS } from "../web/store/layout.js";
 import { clearFollowBoom, frameStoreOverview, placeLensCamera } from "../web/store/scene.js";
 
 function near(actual, expected) {
@@ -78,4 +78,23 @@ test("Follow shortens through a blocked aisle and lifts above a nearby rack", ()
     const obstruction = ray.intersectBox(fixture, new Vector3());
     assert(!obstruction || obstruction.distanceTo(pivot) > fixed.distanceTo(pivot));
   }
+});
+
+test("Follow blocks both Garden Center partitions and leaves the opening clear", () => {
+  const north = WALLS.find(wall => wall.id === "garden-partition-north");
+  const south = WALLS.find(wall => wall.id === "garden-partition-south");
+  for (const wall of [north, south]) {
+    const [x, z] = [wall.a[0], (wall.a[1] + wall.b[1]) / 2];
+    const pivot = new Vector3(x + .9, .55, z);
+    const eye = new Vector3(x - 2.4, 2.34, z);
+    clearFollowBoom(eye, pivot);
+    assert(eye.x >= x + .195, `${wall.id} clipped the Follow camera`);
+  }
+
+  const z = (north.b[1] + south.a[1]) / 2;
+  const x = north.a[0];
+  const preferred = new Vector3(x - 2.4, 2.34, z);
+  const eye = preferred.clone();
+  clearFollowBoom(eye, new Vector3(x + .9, .55, z));
+  near(eye, preferred);
 });

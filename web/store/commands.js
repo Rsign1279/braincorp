@@ -10,6 +10,8 @@ export const storeCommandHelp = [
   "Find rechargeable AA batteries",
   "Check if the milk is in stock",
   "Get milk and put it on the floor right here",
+  "Put it back on its original shelf",
+  "Report inventory for each item on the shelf and in the back room",
   "Drop off oats at Customer Service",
   "Assist a customer",
   "Run the pitch restock demo",
@@ -20,7 +22,9 @@ const itemAliases = {
   "rolled-oats": ["oat", "oats", "wholegrain oats", "oatmeal"],
   "rechargeable-aa": ["battery", "batteries", "aa", "aa battery", "aa batteries", "a a batteries", "double a batteries", "rechargeable battery", "rechargeable batteries", "rechargeable aa", "rechargeable aa battery", "rechargeable double a batteries"],
   cereal: ["demo cereal"],
-  milk: ["carton of milk", "cartons of milk", "milk carton", "milk cartons"],
+  milk: ["carton of milk", "cartons of milk", "milk carton", "milk cartons", "whole milk", "whole dairy milk", "carton of whole milk"],
+  "2-percent-milk": ["2 percent milk", "two percent milk", "2 milk", "reduced fat milk", "carton of 2 percent milk", "carton of two percent milk", "carton of 2 milk"],
+  "skim-milk": ["skim", "skimmed milk", "nonfat milk", "non fat milk", "fat free milk", "carton of skim milk"],
 };
 
 export const STORE_COMMAND_ITEMS = Object.fromEntries(missionItems.map(({ id, label, zoneId }) => [
@@ -48,7 +52,7 @@ const zoneAliases = {
   "mens-north": ["north mens wear", "mens wear north", "north mens", "mens north", "mens clothing", "mens"],
   "mens-south": ["south mens wear", "mens wear south", "south mens", "mens south", "mens clothing", "mens"],
   "mens-workwear": ["workwear", "mens workwear"],
-  milk: ["milk cooler", "milk fridge", "milk section"],
+  milk: ["milk cooler", "milk fridge", "milk section", "milk aisle"],
   "pet-foods": ["pet food", "pets", "pet supplies"],
   "photo": ["photo", "one hour photo"],
   "registers": ["register", "checkout", "checkouts", "cash registers"],
@@ -66,7 +70,7 @@ function normalize(text) {
 
 function commandText(input) {
   return normalize(String(input ?? "").replace(/^\s*never mind\s*[,;.!]\s*(?=\S)/i, ""))
-    .replace(/^(?:(?:(?:hey|ok|okay) )?stock\s?trace |(?:actually|no|instead|make that|i meant) |(?:can|could|would|will) you |i (?:need|want|would like|d like) you to |please )+/, "")
+    .replace(/^(?:(?:(?:hey|ok|okay) )?stock\s?trace |(?:actually|no(?! need to\b)|instead|make that|i meant) |(?:can|could|would|will) you |i (?:need|want|would like|d like) you to |please )+/, "")
     .replace(/(?:\s+(?:please|for me|thanks|thank you|(?:(?:right|ight) )?now))+$/, "")
     .trim();
 }
@@ -116,6 +120,17 @@ function itemId(text) {
   return itemIndex.get(bare(text).replace(/^(?:one|1|any)\s+/, "").replace(/^(?:case|box|pack)\s+of\s+/, ""));
 }
 
+const milkItem = id => ["milk", "2-percent-milk", "skim-milk"].includes(id);
+const milkReference = /^(?:(?:this|that|the|same|exact|specific|very)\s+)+(?:milk|(?:type|kind|variety) of milk)$/;
+const exactMilkRequest = text => milkReference.test(text.replace(/^exactly /, "")) && /\b(?:exact|exactly|specific|same|type|kind|variety)\b/.test(text);
+const inventoryItem = text => itemId(bare(text).replace(/^(?:cartons?|jugs?) of /, ""));
+
+function referencedMilk(lastItemId, context) {
+  return [context.carrying?.itemId, lastItemId,
+    context.floorItems?.find(row => row.placementId === context.lastPlacedId)?.itemId]
+    .find(id => milkItem(id) && Object.hasOwn(STORE_COMMAND_ITEMS, id));
+}
+
 function zoneLabel(zone) {
   if (Number.isInteger(zone.number)) return `Aisle ${zone.number}`;
   const direction = /-(north|south)$/.exec(zone.id);
@@ -124,6 +139,153 @@ function zoneLabel(zone) {
 
 function reply(action, message, options = {}) {
   return { action, message, pending: null, ...options };
+}
+
+const floorPlacementId = /^floor-[1-9]\d{0,8}$/;
+
+function returnablePlacements({ floorItems, carrying } = {}) {
+  const floor = Array.isArray(floorItems) ? floorItems.filter(Boolean) : [];
+  return [...floor, ...(carrying?.placementId && !floor.some(row => row.placementId === carrying.placementId) ? [carrying] : [])]
+    .filter(row => typeof row.placementId === "string" && floorPlacementId.test(row.placementId) && Object.hasOwn(STORE_COMMAND_ITEMS, row.itemId)
+      && STORE_COMMAND_ITEMS[row.itemId].zoneId === row.originZoneId && byZoneId.has(row.originZoneId));
+}
+
+export function shelfReturnIntent(placementId, itemId, context) {
+  const placed = returnablePlacements(context).find(row => row.placementId === placementId);
+  if (!placed || (itemId != null && placed.itemId !== itemId)) return null;
+  const label = STORE_COMMAND_ITEMS[placed.itemId].label;
+  return reply("return", `I’ll put the ${label.toLowerCase()} back on its original shelf in ${zoneLabel(byZoneId.get(placed.originZoneId))}.`, {
+    placementId: placed.placementId, itemId: placed.itemId,
+  });
+}
+
+export function storeInventoryIntent(itemId = null, zoneId = null) {
+  if ((itemId != null && !Object.hasOwn(STORE_COMMAND_ITEMS, itemId)) || (zoneId != null && !byZoneId.has(zoneId))) return null;
+  const product = itemId == null ? "the demo catalog" : STORE_COMMAND_ITEMS[itemId].label;
+  const zone = zoneId == null ? "" : ` at ${zoneLabel(byZoneId.get(zoneId))}`;
+  return reply("inventory", `I’ll check ${product}${zone} and report the verified counts.`, {
+    ...(itemId != null && { itemId }), ...(zoneId != null && { zoneId }),
+  });
+}
+
+const retrievalOrigin = /^(?:you|we) (?:(?:first|originally) )?(?:(?:got|took|picked up|grabbed|collected) (?:it|that|them)(?: from)?|found (?:it|that|them))$/;
+
+function describesOrigin(text) {
+  if (text.startsWith("where ")) return retrievalOrigin.test(text.slice(6));
+  const match = /^(?:(?:its|the) )?(?:(?:same|exact|very|original) )*(?:shelf|aisle|slot|bay|spot|place|cooler)(?: (.+))?$/.exec(text);
+  return Boolean(match && (!match[1] || retrievalOrigin.test(match[1].replace(/^(?:that|where) /, ""))));
+}
+const unqualifiedReturn = /^(?:(?:(?:the|this|that) )?(?:item|thing|product|carton|one)|it|this|that|what)$/;
+const backVerbs = /\b(?:put|place|set|bring|take|return|restore)\b/g;
+
+function returnRequest(text) {
+  function command(source, description = "") {
+    const back = /^(?:put|place|set|bring|take) (.+?) (?:(?:right|straight|exactly) )?back(?: (?:(?:to|into|in|on|onto|at) (.+)|(where .+)))?$/.exec(source);
+    if (back) return { subject: back[1], destination: back[2] ?? back[3], description };
+    const reverse = /^(?:(?:put|place|set|bring|take) back|return|restore) (?!to\b)(.+?)(?: (?:to|into|in|onto|at|on) (.+))?$/.exec(source);
+    if (reverse) return { subject: reverse[1], destination: reverse[2], description };
+    return null;
+  }
+  const direct = command(text);
+  if (direct || !/^(?:(?:yo|hey) )?(?:you know|remember|do you remember|about|the |this |that )\b/.test(text)) return direct;
+  for (const match of [...text.matchAll(backVerbs)].reverse()) {
+    if (match.index === 0) continue;
+    const description = text.slice(0, match.index).trim();
+    if (/\b(?:dont|do not|not|never|avoid|should (?:i|we|you)|(?:asked|told) (?:you|me|us) to|(?:i|we|they) said|how to)(?: (?:actually|please))?$/.test(description)) continue;
+    const request = command(text.slice(match.index), description);
+    if (request) return request;
+  }
+  return null;
+}
+
+function requestedReturnName(text) {
+  return text.trim()
+    .replace(/^(?:(?:yo|hey) )?(?:(?:you know|remember|do you remember|about) )?/, "")
+    .replace(/^(?:(?:the|this|that|a|an|one) |(?:most recent|latest|last) )+/, "")
+    .split(/\s+(?:that|which|who|you|we|i|on|from|off|in|at)\b/, 1)[0].trim();
+}
+
+function placementNumber(row) {
+  return row.placementId.slice("floor-".length);
+}
+
+function returnChoice(text, pending) {
+  const named = /^(?:floor|placement|number) ([1-9]\d*)$/.exec(text);
+  if (named) return `floor-${named[1]}`;
+  if (pending?.action !== "return" || !pending.placementChoices) return null;
+  if (/^[1-9]\d*$/.test(text)) return `floor-${text}`;
+  const choice = text.replace(/ (?:one|placement)$/, "");
+  const numbered = /^([1-9]\d*)(?:st|nd|rd|th)$/.exec(choice);
+  const index = numbered ? Number(numbered[1]) - 1 : ordinal.indexOf(choice);
+  return pending.placementChoices[index] ?? null;
+}
+
+function chooseReturn({ subject, destination: rawDestination, description = "" }, context, pending) {
+  const selector = requestedReturnName(subject);
+  const confirmedId = returnChoice(selector, pending);
+  if (!confirmedId && asksForMultipleUnits(subject)) return oneItemOnly();
+  const candidates = returnablePlacements(context);
+  if (!candidates.length) return reply("clarify", "Pick up and set down a tracked item first. Then I can put it back on its original shelf.");
+
+  const described = requestedReturnName(description);
+  const namedProduct = unqualifiedReturn.test(selector) && described && !unqualifiedReturn.test(described) ? described : selector;
+  const productId = itemId(namedProduct);
+  const generic = unqualifiedReturn.test(namedProduct);
+  if (!confirmedId && !productId && !generic) {
+    return reply("clarify", "Which tracked item should I return? Name the product or placement number.", { pending: { action: "return" } });
+  }
+  let matching = candidates.filter(row => {
+    if (confirmedId) return row.placementId === confirmedId;
+    if (namedProduct === "milk") return milkItem(row.itemId);
+    return generic || row.itemId === productId;
+  });
+  const requestedLocation = rawDestination && !describesOrigin(rawDestination) ? destination(rawDestination) : null;
+  if (requestedLocation) {
+    matching = matching.filter(row => requestedLocation.length === 1 && row.originZoneId === requestedLocation[0].id);
+    if (!matching.length) return reply("unsupported", "A tracked item can only go back to the exact shelf it came from. Ask me to put it back on its original shelf.", { handled: true });
+  }
+  const latest = matching.find(row => row.placementId === context.lastPlacedId);
+  const recent = /\b(?:just|last|latest|most recent)\b/.test(`${subject} ${description}`);
+  if (latest && (generic || recent)) matching = [latest];
+  if (matching.length === 1) return shelfReturnIntent(matching[0].placementId, matching[0].itemId, context);
+  if (!matching.length) {
+    return reply("clarify", "That item doesn’t match a tracked placement on the floor. Which tracked placement should I return?", { pending: { action: "return" } });
+  }
+  const options = matching.map(row => {
+    const location = byZoneId.get(row.zoneId);
+    return `placement ${placementNumber(row)}, ${STORE_COMMAND_ITEMS[row.itemId].label}${location ? ` at ${zoneLabel(location)}` : ""}`;
+  });
+  return reply("clarify", `Which one should I return? ${options.join(" or ")}.`, {
+    pending: { action: "return", placementChoices: matching.map(row => row.placementId) },
+  });
+}
+
+const allItems = /^(?:(?:each|every|all) (?:of the )?(?:(?:demo|tracked|catalog) )?(?:items?|products?)|everything|(?:the )?(?:demo |store )?inventory)\b/;
+function inventoryRequest(text) {
+  const inventory = /^(?:(?:check|report|show(?: me)?|give me|deliver|get|look up|take) (?:me )?(?:the |an? )?)?inventory(?: (?:status|report|count|counts))?(?: (?:for|of|at|in) (.+))?$/.exec(text);
+  if (inventory) return { subject: inventory[1] ?? "" };
+  const aggregate = /^(?:(?:show me|tell me|give me|report|deliver) (?:(?:the )?(?:stock |inventory )?(?:status|count|counts) (?:for|of) )?)?how (?:many|much) (?:of )?(.+)$/.exec(text);
+  if (aggregate && allItems.test(aggregate[1])) return { subject: aggregate[1] };
+  return null;
+}
+
+function resolveInventory({ subject }, lastItemId, context, previous) {
+  if (!subject || allItems.test(subject)) return storeInventoryIntent(null, previous?.zoneId);
+  const [, name, source] = /^(.+?)(?: (?:at|in|on|across) (.+))?$/.exec(subject);
+  const location = source && !generalArea.test(source) ? choicesFor(source) : [];
+  const zoneId = location[0]?.id ?? previous?.zoneId;
+  const exactType = exactMilkRequest(name);
+  const directId = inventoryItem(name) ?? (previous?.milkOptions ? itemId(`${name} milk`) : null);
+  const id = directId ?? (exactType ? referencedMilk(lastItemId, context) : itemReference.test(name) ? lastItemId : null);
+  if (!id && exactType) {
+    return reply("clarify", "Which milk should I check? Whole, 2 percent, or skim?", { pending: { action: "inventory", milkOptions: true, zoneId } });
+  }
+  if (id && location.length <= 1 && (!source || generalArea.test(source) || zoneId)) return storeInventoryIntent(id, zoneId);
+  if (!id && !source) {
+    const matches = choicesFor(name);
+    if (matches.length === 1) return storeInventoryIntent(null, matches[0].id);
+  }
+  return reply("unsupported", "Inventory checks cover tracked demo items and mapped locations. Try whole, 2 percent, or skim milk.", { handled: true });
 }
 
 function choicesFor(text, choices = []) {
@@ -154,7 +316,7 @@ function forZone(action, input, previous) {
 }
 
 const generalArea = /^(?:the |an? |its )?(?:aisle|shelf|shelves|store|department|cooler|fridge)$/;
-const itemReference = /^(?:(?:(?:the|this|that) )?(?:item|carton)|some|it|them|one|this|that|something)$/;
+const itemReference = /^(?:(?:(?:the|this|that|same|exact) )*(?:item|product|carton)|some|it|them|one|this|that|something)$/;
 
 function scanItem(raw, source = "", previous) {
   const id = itemId(normalize(raw).replace(/^any /, ""));
@@ -195,7 +357,8 @@ export function isReadOnlyStoreRequest(input) {
     || /^(?:(?:show me|tell me|explain(?: to me)?|describe) )?(?:why|how\b(?! (?:many|much)\b))\b/.test(text)
     || /^(?:whats your (?:name|purpose)|who are you|tell me about (?:yourself|stocktrace)|(?:hello|hi|hey|thanks|thank you|good (?:morning|afternoon|evening))$)\b/.test(text)
     || /^(?:where (?:would|should|could) you|which way|are you (?:able|allowed)|the (?:phrase|command|request)|mind not|you (?:shouldnt|mustnt|neednt)|i (?:dont|do not) want (?:the )?(?:cart|robot|stocktrace) to)\b/.test(text)
-    || /^(?:dont|do not|never(?! mind$)|not|i (?:dont|do not) (?:want|need) you to|no need to|hold off)\b/.test(text)
+    || /^(?:(?:maybe |perhaps )?not|dont|do not|never(?! mind$)|i (?:dont|do not) (?:want|need) you to|no need to|hold off)\b/.test(text)
+    || /\b(?:dont|do not|never|avoid|should (?:i|we)|(?:i|we|they) said)(?: (?:actually|please))? (?:put|place|set|bring|take|return|restore)\b.+\bback\b/.test(text)
     || /\bbut (?:dont|do not|never) (?:actually )?(?:do it|start|run it|move|execute)\b/.test(text)
     || /\b(?:only )?after (?:i|we) (?:say|confirm|tell you|give you)\b/.test(text)
     || /[;,]\s*(?:don['’]t|do not|never) (?:actually )?(?:do it|start|run it|move|execute)\b/i.test(raw);
@@ -203,6 +366,7 @@ export function isReadOnlyStoreRequest(input) {
 
 const herePattern = /^(?:(?:right |ight |over )?here(?: now)?|(?:right |exactly )?where (?:you are|youre|you started)(?: (?:parked|standing))?(?: (?:right |ight )?now)?|(?:beside|next to) (?:you|the cart)|your current (?:spot|position|location))$/;
 const multipleUnits = /^(?:(?:a |an |one |1 )?(?:case|box|pack|bundle) of |(?:0|[2-9]\d*|1\d+|zero|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|several|both|all|a (?:few|couple(?: of)?))\b)/;
+const asksForMultipleUnits = text => multipleUnits.test(text) && !/^(?:2(?: percent)?|two percent) milk$/.test(text);
 
 function oneItemOnly() {
   return reply("unsupported", "The cart can carry one item per trip. Tell me which single item to move.", { handled: true });
@@ -221,7 +385,7 @@ function placeOnFloor(rawItem, rawZone, { previous, lastItemId } = {}) {
   const [, rawProduct, statedSource] = /^(.*?)(?:\s+from\s+(.+))?$/.exec(rawItem);
   const source = statedSource ?? previous?.source;
   const product = rawProduct.replace(/^me\s+/, "");
-  if (multipleUnits.test(product)) return oneItemOnly();
+  if (asksForMultipleUnits(product)) return oneItemOnly();
   const chosenItem = product
     ? itemId(product) ?? (itemReference.test(product) ? previous?.itemId ?? lastItemId : null)
     : previous?.itemId;
@@ -259,7 +423,7 @@ function delivery(text, previous = {}, lastItemId) {
   const here = /^(.+?) ((?:right )?here)$/.exec(text);
   const requested = (address ? text.slice(0, address.index).trim() : here?.[1] ?? text).replace(/\s+(?:at|in|into|to|by)$/, "");
   const [, rawItem, source] = /^(.*?)(?:\s+from\s+(.+))?$/.exec(requested);
-  if (multipleUnits.test(rawItem)) return oneItemOnly();
+  if (asksForMultipleUnits(rawItem)) return oneItemOnly();
   if (source && destination(source)[0]?.id !== "dock") {
     return reply("unsupported", "Handoff samples load at the service dock. For shelf pickup, tell me where to set the item down on the floor.", { handled: true });
   }
@@ -333,6 +497,7 @@ function stockSubject(text, lastItemId) {
   if (/^(?:the )?(?:stock|inventory)$/.test(source)) source = "";
   const raw = product
     .replace(/^(?:there (?:is|are)|theres|(?:we|you) have) /, "")
+    .replace(/ (?:do|does) (?:we|you|the store) have(?= (?:in|at|on|by) |$)/, "")
     .replace(/ (?:is |are )?(?:still )?(?:there(?: is| are)?|available|in stock)(?= (?:in|at|on|by) |$)/, "")
     .replace(/ on (?:the )?(?:shelf|shelves)(?= (?:in|at|by) )/, "");
   const located = /^(.+?) (?:in|at|from|on|by) (.+)$/.exec(raw);
@@ -348,7 +513,7 @@ function stockSubject(text, lastItemId) {
   return { product, source };
 }
 
-export function interpretStoreCommand(input, pending = null, lastItemId = null) {
+export function interpretStoreCommand(input, pending = null, lastItemId = null, stockContext = {}) {
   const text = commandText(input);
 
   if (!text) return reply("clarify", "Type or say a command. Try “Scan aisle 8” or “Help.”", { pending });
@@ -378,12 +543,22 @@ export function interpretStoreCommand(input, pending = null, lastItemId = null) 
   if (signedItem.test(signedText)) return oneItemOnly();
   if (/\b(?:aisle|isle)(?:\s+[-−–—]|[−–—]|-(?!\d{2}\b))\s*\d/i.test(signedText)
       || ["scan", "navigate", "place", "handoff"].includes(pending?.action) && /^\s*[-−–—]\s*\d/.test(signedText)) {
-    return reply("clarify", "Aisle numbers run from 1 to 14. Which aisle should I use?", { pending });
+    const action = /^(?:go|move|drive|navigate|head|return|take me|bring me|route me|visit)\b/.test(text) ? { action: "navigate" }
+      : /^(?:scan|check|inspect|look in)\b/.test(text) ? { action: "scan" } : null;
+    return reply("clarify", "Aisle numbers run from 1 to 14. Which aisle should I use?", { pending: pending ?? action });
   }
 
   for (const [mission, pattern, message] of missions) {
     if (pattern.test(text)) return reply("mission", message, { mission });
   }
+
+  if (/^(?:(?:does|could|would|can) (?:it|you|(?:the )?(?:cart|robot)) |(?:make|have|get|let) (?:the )?(?:cart|robot|stocktrace|it) )?(?:(?:try(?: doing| to do)?|do|attempt|perform|show me) (?:me )?(?:a |an |some )?)?(?:(?:back|front|kick) ?flips?|somersaults?|wheelies?|stunts?)\b/.test(text)) {
+    return reply("unsupported", "Acrobatics are outside the cart’s store permissions. Ask me to navigate, scan, or move a tracked item.", { handled: true, pending });
+  }
+  const returning = returnRequest(text);
+  if (returning) return chooseReturn(returning, stockContext, pending);
+  const inventory = inventoryRequest(text);
+  if (inventory) return resolveInventory(inventory, lastItemId, stockContext);
 
   const previousPlacement = pending?.action === "place" ? pending : undefined;
   const pickup = /^(?:go (?:and )?)?(?:get|grab|pick up|fetch|collect|take) (.+?) (?:and then|and|then) (.+)$/.exec(text);
@@ -397,7 +572,7 @@ export function interpretStoreCommand(input, pending = null, lastItemId = null) 
 
   const backroom = /\b(?:reserve|back room|backroom|stock room|stockroom)\b/.test(text);
   const plainRoom = /^(?:scan|check|inspect|look in) (?:the )?(?:reserve )?(?:stockroom|stock room|backroom|back room)$/.test(text);
-  const goAndCheck = /^(?:go|drive|head|navigate) (?:over )?(?:to )?(.+?) (?:and then|and|then) ((?:scan|inspect|check) (.+))$/.exec(text);
+  const goAndCheck = /^(?:go|drive|head|navigate) (?:(?:over|down) )?(?:to )?(.+?) (?:and then|and|then) ((?:scan|inspect|check) (.+))$/.exec(text);
   const subject = stockSubject(goAndCheck?.[2] ?? text, lastItemId);
   if (subject) {
     if (goAndCheck) {
@@ -407,9 +582,28 @@ export function interpretStoreCommand(input, pending = null, lastItemId = null) 
       }
       subject.source = goAndCheck[1];
     }
-    if (backroom && !plainRoom) return reserve(subject);
-    const check = scanItem(subject.product, subject.source);
+    if (backroom && !plainRoom) {
+      const explicitReserveDrill = /\breserve stock\b/.test(text);
+      if (explicitReserveDrill || itemId(subject.product) === "rolled-oats") return reserve(subject);
+      const exactType = exactMilkRequest(subject.product);
+      const product = inventoryItem(subject.product) ?? (exactType ? referencedMilk(lastItemId, stockContext) : null);
+      if (product) return storeInventoryIntent(product, "stockroom");
+      if (exactType) return resolveInventory({ subject: `${subject.product} in the back room` }, lastItemId, stockContext);
+      return reserve(subject);
+    }
+    if (exactMilkRequest(subject.product)) {
+      const selected = referencedMilk(lastItemId, stockContext);
+      if (selected) return scanItem(STORE_COMMAND_ITEMS[selected].label, subject.source);
+      return reply("clarify", "Which milk should I scan for? Whole, 2 percent, or skim?", {
+        pending: { action: "scan", milkOptions: true, source: subject.source },
+      });
+    }
+    const subjectId = inventoryItem(subject.product);
+    const check = scanItem(STORE_COMMAND_ITEMS[subjectId]?.label ?? subject.product, subject.source);
     if (check) return check;
+    if (/\bmilk\b/.test(subject.product)) {
+      return reply("unsupported", "That type of milk isn’t tracked in the demo catalog. I can scan for whole, 2 percent, or skim milk.", { handled: true });
+    }
   }
 
   if (goAndCheck) {
@@ -426,10 +620,10 @@ export function interpretStoreCommand(input, pending = null, lastItemId = null) 
     return reply("unsupported", "The simulator can set an item on the floor or hand a sample to Jordan. Which should I do?", { handled: true, pending });
   }
   if (/^(?:teleport|fly|jump)\b/.test(text)) {
-    return reply("unsupported", "I can drive to a mapped aisle or department. Where should I drive?", { handled: true, pending });
+    return reply("unsupported", "That move is outside the cart’s store permissions. I can drive to a mapped aisle or department.", { handled: true, pending });
   }
-  if (/^(?:send|make) (?:a |an )?(?:real|actual|external) (?:sms|text|call|email|message|notification)\b/.test(text)) {
-    return reply("unsupported", "I can send Jordan a simulated notification inside the store. Ask me to text Jordan and give me the message.", { handled: true, pending });
+  if (/^(?:(?:send|make) (?:a |an )?(?:real|actual|external) (?:sms|text|call|email|message|notification)|call (?:a |an |the )?(?:real|actual) (?:person|customer|associate|employee))\b/.test(text)) {
+    return reply("unsupported", "Contact outside the simulation is beyond the cart’s store permissions. I can send Jordan a simulated notification.", { handled: true, pending });
   }
 
   if (/\b(?:and then|then|and) (?:go|move|drive|navigate|scan|check|find|pick up|fetch|deliver|bring|put|set|place|leave|tell|send|notify|start|run)\b/.test(text)) {
@@ -447,7 +641,7 @@ export function interpretStoreCommand(input, pending = null, lastItemId = null) 
   const get = /^(?:go (?:and )?)?(?:get|fetch|grab|pick up|collect)(?: (?:me )?(.+))?$/.exec(text);
   if (get) return placeOnFloor(get[1] ?? "", "", { previous: previousPlacement, lastItemId });
 
-  const move = /^(?:(?:go|move|drive|navigate|head|return)(?: back)?|take me|bring me|route me|visit)(?:\s+(?:over )?(?:(?:to|toward|towards)\s+)?(.+))?$/.exec(text);
+  const move = /^(?:(?:go|move|drive|navigate|head|return)(?: back)?|take me|bring me|route me|visit)(?:\s+(?:(?:over|down) )?(?:(?:to|toward|towards)\s+)?(.+))?$/.exec(text);
   if (move) return forZone("navigate", move[1] ?? "", pending?.action === "navigate" ? pending : undefined);
 
   const find = /^(?:(?:find|locate|search for|look for|check for)|where can i find)(?:\s+(.+))?$/.exec(text);
@@ -475,6 +669,17 @@ export function interpretStoreCommand(input, pending = null, lastItemId = null) 
     || /\s(?:at|in|to|by)\s/.test(text) && itemId(text.split(/\s(?:at|in|to|by)\s/, 1)[0]))) {
     return delivery(text, pending, lastItemId);
   }
+  if (pending?.action === "return" && (itemId(text) || returnChoice(bare(text), pending))) {
+    return chooseReturn({ subject: text }, stockContext, pending);
+  }
+  if (pending?.milkOptions && ["scan", "inventory"].includes(pending.action)) {
+    const selected = itemId(text) ?? itemId(`${text} milk`);
+    if (milkItem(selected)) {
+      return pending.action === "scan"
+        ? scanItem(STORE_COMMAND_ITEMS[selected].label, pending.source)
+        : storeInventoryIntent(selected, pending.zoneId);
+    }
+  }
   if (pending?.action === "scan" && STORE_COMMAND_ITEMS[pending.itemId]) {
     if (itemId(text)) return reply("clarify", "Which aisle or department should I check?", { pending: { ...pending, itemId: itemId(text) } });
     if (choicesFor(text, pending.choices).length || /^(?:at|in|on|aisle|isle)\b/.test(text)) {
@@ -485,5 +690,5 @@ export function interpretStoreCommand(input, pending = null, lastItemId = null) 
     && (choicesFor(text, pending.choices).length || /^(?:at|in|to|aisle|isle)\b/.test(text))) {
     return forZone(pending.action, text, pending);
   }
-  return reply("unsupported", "Tell me which product you want checked or where you want the cart to go.", { pending });
+  return reply("unsupported", "I couldn’t match that to a store task I’m allowed to run. Tell me which product you want checked or where you want the cart to go.", { pending });
 }

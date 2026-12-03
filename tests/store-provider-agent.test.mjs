@@ -16,7 +16,7 @@ const key = "xai-mock-provider-key-012345";
 const authorization = `Bearer ${key}`;
 const fullProposal = {
   action: "scan", mission: null, zoneId: "electronics", itemId: "rechargeable-aa",
-  channel: null, text: null, message: "I’ll check the battery shelf.",
+  placementId: null, channel: null, text: null, message: "I’ll check the battery shelf.",
 };
 const audio = new Uint8Array([73, 68, 51, 4, 0, 0, 0, 0, 0, 0, 255, 227, 0, 1]);
 
@@ -165,7 +165,7 @@ test("voice uses the provider MP3 endpoint with a fixed original built-in voice"
       assert.equal(url, "https://api.x.ai/v1/tts");
       assert.equal(options.headers.Authorization, authorization);
       assert.deepEqual(JSON.parse(options.body), {
-        text: "Standing by.", voice_id: "leo", language: "en",
+        text: "Standing by.", voice_id: "eve", language: "en",
         output_format: { codec: "mp3", sample_rate: 24000, bit_rate: 128000 },
       });
       return new Response(audio);
@@ -176,7 +176,7 @@ test("voice uses the provider MP3 endpoint with a fixed original built-in voice"
   assert.deepEqual(new Uint8Array(await response.arrayBuffer()), audio);
 });
 
-test("shared Groq key generates WAV speech through the fixed Troy voice", async () => {
+test("shared Groq key generates WAV speech through the fixed Hannah voice", async () => {
   const req = request({
     kind: "voice", text: "I found a carton of milk.", voice: "client-selected", model: "client-selected",
   });
@@ -190,7 +190,7 @@ test("shared Groq key generates WAV speech through the fixed Troy voice", async 
       assert.deepEqual(JSON.parse(options.body), {
         model: "canopylabs/orpheus-v1-english",
         input: "I found a carton of milk.",
-        voice: "troy",
+        voice: "hannah",
         response_format: "wav",
       });
       return new Response(wav);
@@ -373,7 +373,7 @@ test("Groq output fields must match their action and describe a complete simulat
   const authorization = { Authorization: `Bearer ${groqKey}` };
   const reply = {
     action: "help", mission: null, zoneId: null, itemId: null,
-    channel: null, text: null, message: "Here’s what I can do.",
+    placementId: null, channel: null, text: null, message: "Here’s what I can do.",
   };
   const accepted = [
     reply,
@@ -456,7 +456,7 @@ test("conversational questions request plain Groq text and never produce a dispa
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
     message,
-    intent: { action: "help", mission: null, itemId: null, zoneId: null, text: null, channel: null, message },
+    intent: { action: "help", mission: null, itemId: null, zoneId: null, placementId: null, text: null, channel: null, message },
   });
   const paddedAction = JSON.stringify(fullProposal).replace("{", `{${" ".repeat(4200)}`);
   const oversized = await handleAgentRequest(makeRequest(), {
@@ -574,14 +574,17 @@ test("the browser discovers a private provider without receiving or keeping its 
   assert.equal(agent.managed, true);
   assert.equal(agent.remoteVoice, true);
   agent.setKey(key);
+  assert.equal(agent.provider, "grok");
+  assert.equal(agent.managed, false);
   agent.clearKey();
   assert.equal(agent.provider, "groq");
+  assert.equal(agent.managed, true);
   assert.deepEqual((await agent.ask("Check the battery shelf")).intent, fullProposal);
   assert.equal((await agent.voice("Ready when you are.")).type, "audio/wav");
 });
 
 test("the deployed route uses its Groq secret for visitors and reveals only provider status", async t => {
-  const names = ["GROQ_API_KEY", "AgentKey"];
+  const names = ["GROQ_API_KEY", "AgentKey", "XAI_API_KEY"];
   const originalKeys = names.map(name => process.env[name]);
   t.after(() => names.forEach((name, index) => {
     if (originalKeys[index] === undefined) delete process.env[name];
@@ -641,4 +644,41 @@ test("the Groq schema accepts supported floor placement with the cart-position d
   });
   assert.equal(response.status, 200);
   assert.deepEqual((await response.json()).intent, placement);
+});
+
+test("managed Grok can propose reports and returns only for placements in the current simulator context", async () => {
+  const placement = { placementId: "floor-3", itemId: "2-percent-milk", originZoneId: "milk", originSlot: 2, zoneId: "here" };
+  const returned = { ...fullProposal, action: "return", itemId: placement.itemId, zoneId: null, placementId: placement.placementId };
+  const reported = { ...fullProposal, action: "inventory", itemId: placement.itemId, zoneId: null };
+  const settings = { serverXaiKey: key, serverGroqKey: groqKey };
+  const status = await handleAgentRequest(new Request(origin + path), settings);
+  assert.deepEqual(await status.json(), { provider: "grok" });
+  for (const [proposal, expected] of [
+    [returned, 200],
+    [reported, 200],
+    [{ ...fullProposal, action: "unsupported", zoneId: null, itemId: null }, 200],
+    [{ ...returned, placementId: "floor-4" }, 502],
+    [{ ...returned, zoneId: "customer-service" }, 502],
+    [{ ...returned, itemId: "skim-milk" }, 502],
+  ]) {
+    const req = request({
+      kind: "chat", text: "Help me reconcile today's stock.",
+      context: { floorItems: [placement, { ...placement, placementId: key }], lastPlacedId: placement.placementId },
+    });
+    req.headers.delete("authorization");
+    const response = await handleAgentRequest(req, {
+      ...settings,
+      fetchImpl(url, options) {
+        assert.equal(url, "https://api.x.ai/v1/responses");
+        assert.equal(options.headers.Authorization, authorization);
+        assert(!options.body.includes(key));
+        const simulator = JSON.parse(JSON.parse(options.body).input[1].content).simulator;
+        assert.equal(simulator.lastPlacedId, placement.placementId);
+        assert.equal(simulator.floorItems.length, 1);
+        assert.equal(simulator.floorItems[0].originSlot, 2);
+        return output(proposal);
+      },
+    });
+    assert.equal(response.status, expected, JSON.stringify(proposal));
+  }
 });

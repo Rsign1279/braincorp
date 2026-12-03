@@ -68,14 +68,14 @@ export function createSpeechInput({
       recognition = new Recognition();
       recognition.lang = language;
       recognition.continuous = false;
-      recognition.interimResults = false;
+      recognition.interimResults = true;
       recognition.maxAlternatives = 1;
     } catch {
       update("error", failed);
       return false;
     }
 
-    const session = { recognition, heard: false };
+    const session = { recognition, heard: false, finals: new Map() };
     active = session;
     recognition.onstart = () => {
       if (active === session && status === "starting") {
@@ -83,21 +83,33 @@ export function createSpeechInput({
         update("listening", "Listening. Speak your request.");
       }
     };
-    const activity = hearing => {
-      if (active === session && status === "listening") onActivity(hearing);
+    const activity = (hearing, strength = 0) => {
+      if (active === session && status === "listening") onActivity(hearing, strength);
     };
-    recognition.onsoundstart = recognition.onspeechstart = () => activity(true);
+    recognition.onsoundstart = () => activity(true, .36);
+    recognition.onspeechstart = () => activity(true, .74);
     recognition.onsoundend = recognition.onspeechend = () => activity(false);
     recognition.onresult = event => {
       if (active !== session || session.heard) return;
-      const phrases = [];
+      let interim = false;
+      let updated = false;
       for (let i = event.resultIndex ?? 0; i < event.results.length; i++) {
         const result = event.results[i];
         const text = result?.[0]?.transcript?.trim();
-        if (result?.isFinal && text) phrases.push(text);
+        if (!text) continue;
+        if (result.isFinal) {
+          session.finals.set(i, text);
+          updated = true;
+        } else interim = true;
       }
-      if (!phrases.length) return;
+      if (interim) {
+        // Some browsers send partial words before their speech-start event.
+        activity(true, .95);
+        return;
+      }
+      if (!updated) return;
       session.heard = true;
+      const phrases = [...session.finals].sort(([a], [b]) => a - b).map(([, text]) => text);
       onTranscript(phrases.join(" "));
     };
     recognition.onerror = event => {

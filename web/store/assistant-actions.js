@@ -1,4 +1,4 @@
-import { floorPlacementIntent, interpretStoreCommand, isReadOnlyStoreRequest } from "./commands.js";
+import { floorPlacementIntent, interpretStoreCommand, isReadOnlyStoreRequest, shelfReturnIntent, storeInventoryIntent } from "./commands.js";
 import { STORE_COMMAND_ITEMS, STORE_COMMAND_ZONES, STORE_MISSIONS } from "./mission.js";
 
 const channels = new Set(["voice", "text", "phone"]);
@@ -34,6 +34,8 @@ export function describeAssistantIntent(intent) {
     case "scan": return label ? `check ${zone} for ${label}` : `scan ${zone}`;
     case "handoff": return `deliver a sample of ${label} to ${zone}`;
     case "place": return `set down one ${intent.itemId === "milk" ? "carton of milk" : "unit of " + label} on the floor ${zone ? "at " + zone : "beside the cart"}`;
+    case "return": return `put ${label} back on its original shelf`;
+    case "inventory": return `report the inventory for ${label ?? "the demo catalog"}${zone ? ` at ${zone}` : ""}`;
     case "mission": return intent.mission === "restock" ? "open the pitch restock demo" : `run ${STORE_MISSIONS[intent.mission].label.toLowerCase()}`;
     case "associate": return `send Jordan a simulated ${intent.channel} message saying “${intent.text}”`;
     default: return `${intent.action} the current task`;
@@ -46,12 +48,12 @@ const correction = /^(?:actually|instead|i meant|no)(?:\s*[,;:]\s*|\s+)/i;
 const associateRequest = /^(ask|tell|message|text|notify|talk to|speak to|say to|send (?:a )?(?:message|text|notification) to)\s+(?:(?:the|an?|my)\s+)?(?:associate|colleague|co[ -]?worker|staff member|jordan)\b(?:[\s,.:!?—-]+(.*))?$/is;
 const associatePronoun = /^(ask|tell|message|text|notify|talk to|speak to|say to)\s+(?:them|him|her)\b(?:[\s,.:!?—-]+(.*))?$/is;
 const payloadPrefix = /^(?:say|message|send|tell (?:them|jordan))\s*:\s*(.*)$/is;
-const otherStoreActions = new Set(["scan", "navigate", "handoff", "place", "mission"]);
+const otherStoreActions = new Set(["scan", "navigate", "handoff", "place", "return", "inventory", "mission"]);
 const abandonMessage = /^(?:(?:no|not yet|hold off|forget it|scratch that|never mind)(?:[.!?]*$|[,;:]\s*\S)|(?:cancel|discard|clear) (?:the |that )?(?:message|draft)\b|stop (?:sending|typing|messaging)\b|(?:(?:can|could|would|will) you (?:please )?not|(?:please )?(?:don['’]t|do not|never))\s+(?:send|tell|ask|message|text|notify|call|say)\b)/i;
 const empty = text => !text || /^[\s.,!?;:—-]+$/.test(text);
 
 /** Parse a request directed at the simulation's seeded associate without changing its text. */
-export function interpretAssociateAction(input, pending = null) {
+export function interpretAssociateAction(input, pending = null, { lastItemId, stockContext } = {}) {
   const source = String(input ?? "").trim();
   const text = source.replace(greeting, "").replace(politeRequest, "").replace(correction, "");
   const awaiting = pending?.action === "associate" && channels.has(pending.channel);
@@ -60,9 +62,13 @@ export function interpretAssociateAction(input, pending = null) {
   if (match) {
     const verb = match[1].toLowerCase();
     const channel = /^(?:message|text|notify|send)\b/.test(verb) ? "phone" : "voice";
-    const payload = (match[2] ?? "").trim();
+    let payload = (match[2] ?? "").trim();
     const addressedPayload = match[2] && /[,:—]\s*$/.test(text.slice(0, -match[2].length));
+    const namedRecipient = addressedPayload ? null : /^([\p{L}][\p{L}'-]+)\s+((?:that|to|if|whether)\s+.+)$/isu.exec(payload);
+    const recipient = namedRecipient?.[1].toLowerCase();
+    if (recipient === "jordan") payload = namedRecipient[2];
     if (!addressedPayload && (/^[A-Z][\w'-]*(?: [A-Z][\w'-]*){0,2}\s*:/.test(payload)
+        || (recipient && recipient !== "jordan" && !/^(?:go|move|head|drive|speak|talk|walk|remember|confirm|check|try|need|make sure)\b/i.test(payload))
         || /^(?:on|at|via|using|to)\b[^:,.]{0,60}\b(?:(?:real|actual|personal)\s+(?:phone|number|email)|sms|whatsapp|phone number|email)\b/i.test(payload)
         || /^(?:at|on|to)\s+\+?\(?\d[\d(). -]{5,}\d\b/.test(payload))) {
       return proposal("unsupported", "I can reach the virtual associate Jordan inside the simulation. Address the message to Jordan and tell me what to say.", { handled: true, pending });
@@ -79,38 +85,43 @@ export function interpretAssociateAction(input, pending = null) {
   if (!explicitPayload) {
     if (abandonMessage.test(source) || abandonMessage.test(text)) {
       const corrected = source.replace(/^(?:no|never mind)\s*[,;:]\s*/i, "");
-      const next = corrected === source ? null : interpretStoreCommand(corrected).action;
+      const next = corrected === source ? null : interpretStoreCommand(corrected, null, lastItemId, stockContext).action;
       if (next === null || !(Object.hasOwn(controls, next) || otherStoreActions.has(next))) {
         return proposal("clarify", "Message cleared.");
       }
     }
-    const storeRequest = interpretStoreCommand(text);
+    const storeRequest = interpretStoreCommand(text, null, lastItemId, stockContext);
     if (storeRequest.handled || Object.hasOwn(controls, storeRequest.action) || otherStoreActions.has(storeRequest.action) ||
         otherStoreActions.has(storeRequest.pending?.action)) return null;
-    if (isReadOnlyStoreRequest(source) || /^(?:what|how|why|where|when|which|who)\b/i.test(text)) return null;
+    if (isReadOnlyStoreRequest(source) || /^(?:what|how|why|where|when|which|who|does|did|is|are|maybe|perhaps)\b/i.test(text)) return null;
     if (/^(?:ask|call|email|message|notify|phone|send|speak to|talk to|tell|text)\b/i.test(text)) {
       return proposal("clarify", "I can contact Jordan by simulated voice or notification. To send those exact words, start with “Say:”.", { pending });
     }
   }
   return empty(payload)
     ? proposal("clarify", "What should I tell Jordan?", { pending })
-    : associateMessage(pending.channel, payload, Boolean(explicitPayload));
+    : { ...associateMessage(pending.channel, payload, Boolean(explicitPayload)), ...(!explicitPayload && { confirm: true }) };
 }
 
-const allowedFields = new Set(["action", "mission", "zoneId", "itemId", "message", "text", "channel"]);
+const allowedFields = new Set(["action", "mission", "zoneId", "itemId", "placementId", "message", "text", "channel"]);
 
 function unused(intent, names) {
   return names.every(name => intent[name] === undefined || intent[name] === null);
 }
 
 /** Resolve a model proposal to the original dispatcher's narrow, simulated action contract. */
-export function validateAssistantIntent(intent, pending = null) {
+export function validateAssistantIntent(intent, pending = null, stockContext = {}) {
   if (!intent || typeof intent !== "object" || Array.isArray(intent)
       || Object.keys(intent).some(key => !allowedFields.has(key))
       || typeof intent.action !== "string"
       || (intent.message != null && typeof intent.message !== "string")) return null;
 
-  const { action, mission, zoneId, itemId, channel, text } = intent;
+  const { action, mission, zoneId, itemId, placementId, channel, text } = intent;
+  if (action === "unsupported") {
+    return unused(intent, ["mission", "zoneId", "itemId", "placementId", "channel", "text"])
+      ? proposal(action, "I’m not permitted to do that in this simulation. I can scan stock, drive to a mapped stop, or move a tracked item.", { pending })
+      : null;
+  }
   if (action === "help" || action === "status") {
     return proposal(action, controls[action], { pending });
   }
@@ -119,6 +130,15 @@ export function validateAssistantIntent(intent, pending = null) {
     return message
       ? proposal("clarify", message, { pending })
       : proposal("clarify", "Please specify a store task, aisle, department, or sample item.", { pending });
+  }
+  if (action === "return") {
+    return unused(intent, ["mission", "zoneId", "channel", "text"]) && typeof placementId === "string"
+      ? shelfReturnIntent(placementId, itemId, stockContext)
+      : null;
+  }
+  if (placementId != null) return null;
+  if (action === "inventory") {
+    return unused(intent, ["mission", "channel", "text"]) ? storeInventoryIntent(itemId, zoneId) : null;
   }
   if (action === "associate") {
     if (!unused(intent, ["mission", "zoneId", "itemId"]) || !channels.has(channel)

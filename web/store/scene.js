@@ -1,15 +1,19 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { AISLES, DEPARTMENTS, FIXTURES, FLOOR, WAYPOINTS } from "./layout.js";
+import { OBB } from "three/addons/math/OBB.js";
+import { AISLES, DEPARTMENTS, FIXTURES, FLOOR, WALLS, WAYPOINTS } from "./layout.js";
 import { buildFixtures, canvasTexture } from "./scene-fixtures.js";
+import { createProductSample } from "./scene-products.js";
+import { addRetailArchitecture, retailWallDepth, retailWallTop } from "./scene-retail.js";
+import { createRetailStaff } from "./scene-staff.js";
 
 const mint = 0x8ff2c9;
 const gold = 0xffc478;
 const dark = 0x243633;
 const cartLayer = 1;
 const cameraForward = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI);
-const overviewDirection = new T.Vector3(.105, .875, .472).normalize();
+const overviewDirection = new T.Vector3(.186, .805, .572).normalize();
 const fixtureHeights = { cooler: 2.33, produce: 1.80, counter: 1.58, apparel: 1.61, pallet: 1.62 };
 const followObstructions = FIXTURES.map(({ kind, category, rect: [x, z, w, d] }) => {
   const top = fixtureHeights[kind] ?? (kind === "island" && category === "electronics" ? 1.5 : 2.03);
@@ -19,6 +23,13 @@ for (const { rect: [x, z, w, d] } of AISLES) {
   for (const end of [x, x + w]) {
     followObstructions.push(new T.Box3(new T.Vector3(end - .13, 1.99, z - .2), new T.Vector3(end + .13, 2.72, z + d + .2)));
   }
+}
+for (const { a: [ax, az], b: [bx, bz] } of WALLS) {
+  const dx = bx - ax, dz = bz - az;
+  const center = new T.Vector3((ax + bx) / 2, retailWallTop / 2, (az + bz) / 2);
+  const halfSize = new T.Vector3(Math.hypot(dx, dz) / 2 + .05, retailWallTop / 2, retailWallDepth / 2 + .045);
+  const rotation = new T.Matrix3().setFromMatrix4(new T.Matrix4().makeRotationY(-Math.atan2(dz, dx)));
+  followObstructions.push(new OBB(center, halfSize, rotation));
 }
 const boom = new T.Ray();
 const boomHit = new T.Vector3();
@@ -38,8 +49,8 @@ function piece(parent, geometry, finish, size, at) {
 }
 
 function sceneLighting(scene, centerX, centerZ) {
-  scene.add(new T.HemisphereLight(0xf1faf1, 0x899288, 1.88));
-  const sun = new T.DirectionalLight(0xfff2d6, 2.37);
+  scene.add(new T.HemisphereLight(0xe9f5ff, 0xa8a490, 2.04));
+  const sun = new T.DirectionalLight(0xfff4e1, 2.18);
   sun.position.set(centerX - 32, 69, centerZ + 22);
   sun.target.position.set(centerX, 0, centerZ);
   sun.castShadow = true;
@@ -49,27 +60,24 @@ function sceneLighting(scene, centerX, centerZ) {
   sun.shadow.normalBias = .11;
   sun.shadow.radius = 2.5;
   scene.add(sun, sun.target);
-  const fill = new T.DirectionalLight(0xa8e4e4, .63);
+  const fill = new T.DirectionalLight(0xbde3fa, .68);
   fill.position.set(centerX + 24, 15, centerZ - 39);
   scene.add(fill);
 }
 
 function groundAssets(scene, cx, cz) {
   const groundMap = canvasTexture(512, 512, ctx => {
-    const sky = ctx.createRadialGradient(256, 256, 30, 256, 256, 351);
-    sky.addColorStop(0, "#234642");
-    sky.addColorStop(.44, "#16302f");
-    sky.addColorStop(1, "#0c191d");
+    const sky = ctx.createRadialGradient(256, 256, 42, 256, 256, 361);
+    sky.addColorStop(0, "#435765");
+    sky.addColorStop(.44, "#263955");
+    sky.addColorStop(1, "#101c2c");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, 512, 512);
-    ctx.strokeStyle = "#96c0b217";
-    for (let i = 0; i <= 512; i += 12) {
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i, 512);
-      ctx.moveTo(0, i);
-      ctx.lineTo(512, i);
-      ctx.stroke();
+    let number = 417;
+    for (let i = 0; i < 12100; i++) {
+      number = (Math.imul(number, 1664525) + 1013904223) >>> 0;
+      ctx.fillStyle = i % 3 ? "#cddfea0e" : "#1a273332";
+      ctx.fillRect((number >>> 11) % 512, (number >>> 20) % 512, 1, 1);
     }
   });
   const ground = new T.Mesh(new T.PlaneGeometry(247, 202).rotateX(-Math.PI / 2),
@@ -79,9 +87,9 @@ function groundAssets(scene, cx, cz) {
   scene.add(ground);
   const shadowMap = canvasTexture(128, 128, ctx => {
     const gradient = ctx.createRadialGradient(64, 64, 6, 64, 64, 64);
-    gradient.addColorStop(0, "#081d19");
-    gradient.addColorStop(.51, "#081d196b");
-    gradient.addColorStop(1, "#081d1900");
+    gradient.addColorStop(0, "#0b1520");
+    gradient.addColorStop(.51, "#0b15206b");
+    gradient.addColorStop(1, "#0b152000");
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, 128, 128);
   });
@@ -187,21 +195,11 @@ async function cartVisual(parent, shadeMaterial) {
   scannerHead.add(lensMount);
   const lamp = material(0x74e0b4, { emissive: 0x41d4a1, emissiveIntensity: .58, roughness: .36 });
   piece(anchor, cylinder, lamp, [.078, .050, .078], [-.057, .384, .26]);
-  const sample = new T.Group();
-  sample.visible = false;
-  sample.position.set(.02, .255, .12);
-  anchor.add(sample);
-  piece(sample, box, material(0xbda674), [.14, .13, .115], [0, .065, 0]);
-  piece(sample, box, material(0xddd6b0), [.04, .132, .116], [0, .065, 0]);
-  piece(sample, box, material(0xf4ecda), [.078, .04, .002], [.002, .078, .059]);
-  const milkSample = new T.Group();
-  milkSample.visible = false;
-  milkSample.position.copy(sample.position);
-  anchor.add(milkSample);
-  piece(milkSample, box, material(0xf0f5eb), [.12, .15, .12], [0, .075, 0]);
-  piece(milkSample, box, material(0x2c81a8), [.122, .066, .122], [0, .062, 0]);
-  piece(milkSample, cylinder, material(0x2c81a8), [.04, .024, .04], [0, .161, 0]);
-  return { group, pivots, lens, lensMount, lamp, scannerHead, sample, milkSample, modelSource };
+  const cargoSlot = new T.Group();
+  cargoSlot.visible = false;
+  cargoSlot.position.set(.02, .262, .12);
+  anchor.add(cargoSlot);
+  return { group, pivots, lens, lensMount, lamp, scannerHead, cargoSlot, modelSource };
 }
 
 function actor(scene, shadeMaterial, role) {
@@ -209,7 +207,7 @@ function actor(scene, shadeMaterial, role) {
   scene.add(person);
   shadow(person, shadeMaterial, 1.37, 1.29);
   const associate = role === "coworker";
-  const shirt = material(associate ? 0x337881 : 0xa46e53, { roughness: .91 });
+  const shirt = material(associate ? 0x096cbc : 0xa46e53, { roughness: .91 });
   const pants = material(associate ? 0x354e50 : 0x4b4647, { roughness: .97 });
   const hair = material(associate ? 0x302521 : 0x573e3a);
   const skin = material(associate ? 0xbb8e68 : 0xa36e5f, { roughness: .84 });
@@ -409,7 +407,9 @@ function unobstructedLength(subject, eye, obstacles) {
   boom.direction.normalize();
   let visible = length;
   for (const obstacle of obstacles) {
-    if (obstacle.containsPoint(subject) || !boom.intersectBox(obstacle, boomHit)) continue;
+    if (obstacle.containsPoint(subject)) continue;
+    const hit = obstacle.isBox3 ? boom.intersectBox(obstacle, boomHit) : obstacle.intersectRay(boom, boomHit);
+    if (!hit) continue;
     visible = Math.min(visible, Math.max(.045, boomHit.distanceTo(subject) - .15));
   }
   return visible;
@@ -430,6 +430,110 @@ export function clearFollowBoom(eye, subject, obstacles = followObstructions) {
   eye.copy(subject).addScaledVector(boom.direction, visible);
 }
 
+function productDisplays(scene, robot, furniture) {
+  const prototypes = new Map();
+  const delivered = new T.Group();
+  const floor = new T.Group();
+  const inTransfer = new T.Group();
+  const mechanism = new T.Group();
+  const joints = new T.Group();
+  scene.add(delivered, floor, inTransfer, mechanism);
+  mechanism.add(joints);
+  const chrome = material(0x8a9ca9, { roughness: .31, metalness: .52 });
+  const actuator = material(0x344960, { roughness: .43, metalness: .36 });
+  const segment = [piece(mechanism, cylinder, actuator, [.077, 1, .077], [0, 0, 0]),
+    piece(mechanism, cylinder, chrome, [.048, 1, .048], [0, 0, 0])];
+  const gripper = material(0x1c333d, { roughness: .55 });
+  for (const x of [-.13, .13]) piece(joints, box, gripper, [.025, .137, .077], [x, .205, 0]);
+  piece(joints, box, chrome, [.285, .040, .073], [0, .286, 0]);
+  const slot = new T.Vector3(), from = new T.Vector3(), to = new T.Vector3();
+  const origin = new T.Vector3(), elbow = new T.Vector3(), tip = new T.Vector3();
+  const direction = new T.Vector3(), upright = new T.Vector3(0, 1, 0);
+  let floorItems;
+
+  function use(group, itemId, label, layer = 0) {
+    if (group.userData.displayedItem === itemId) return;
+    if (!prototypes.has(itemId)) prototypes.set(itemId, createProductSample(itemId, label));
+    const prop = prototypes.get(itemId).clone();
+    prop.traverse(object => object.layers.set(layer));
+    group.clear();
+    group.add(prop);
+    group.userData.displayedItem = itemId;
+  }
+
+  function holdingBeam(mesh, start, end) {
+    direction.subVectors(end, start);
+    mesh.scale.y = direction.length();
+    mesh.position.copy(start).lerp(end, .5);
+    if (mesh.scale.y > .001) mesh.quaternion.setFromUnitVectors(upright, direction.normalize());
+  }
+
+  return {
+    update(state, fraction) {
+      const transfer = state.transfer;
+      const { cargo } = state;
+      robot.cargoSlot.visible = !transfer && cargo?.status === "carrying";
+      if (robot.cargoSlot.visible) use(robot.cargoSlot, cargo.itemId, cargo.label, cartLayer);
+      if (state.floorItems !== floorItems) {
+        floorItems = state.floorItems;
+        floor.clear();
+        for (const item of floorItems ?? []) {
+          const group = new T.Group();
+          use(group, item.itemId, item.label);
+          group.userData.at = item.position;
+          group.position.set(item.position[0], .018, item.position[1]);
+          group.rotation.y = (item.position[0] + item.position[1]) * .27;
+          floor.add(group);
+        }
+      }
+      for (const prop of floor.children) {
+        prop.visible = !transfer?.fromFloor || Math.hypot(prop.userData.at[0] - transfer.fromFloor[0], prop.userData.at[1] - transfer.fromFloor[1]) > .12;
+      }
+      const recipient = state.actors?.coworker;
+      delivered.visible = cargo?.status === "delivered" && Boolean(recipient);
+      if (delivered.visible) {
+        use(delivered, cargo.itemId, cargo.label);
+        delivered.position.set(recipient.position[0] - .22, .025, recipient.position[1] + .22);
+      }
+
+      inTransfer.visible = mechanism.visible = Boolean(transfer);
+      if (!transfer) return;
+      use(inTransfer, transfer.itemId, transfer.label);
+      const angle = robot.group.rotation.y;
+      const cart = robot.group.position;
+      robot.cargoSlot.getWorldPosition(slot);
+      const facing = furniture.getFacing(transfer.originZoneId, transfer.itemId, transfer.originSlot);
+      const shelf = facing ?? origin.set(cart.x + Math.sin(angle) * 1.12, 1.12, cart.z + Math.cos(angle) * 1.12);
+      if (transfer.fromFloor) {
+        from.set(transfer.fromFloor[0], .018, transfer.fromFloor[1]);
+        to.copy(slot);
+      } else if (transfer.toFloor) {
+        from.copy(slot);
+        to.set(transfer.toFloor[0], .018, transfer.toFloor[1]);
+      } else if (state.phaseKind === "restore") {
+        from.copy(slot);
+        to.copy(shelf);
+      } else {
+        from.copy(shelf);
+        to.copy(slot);
+      }
+      const progress = T.MathUtils.smoothstep(fraction, .03, .94);
+      inTransfer.position.copy(from).lerp(to, progress);
+      inTransfer.position.y += Math.sin(progress * Math.PI) * .26;
+      inTransfer.rotation.y = angle * (state.phaseKind === "restore" ? 1 - progress : progress);
+      joints.position.copy(inTransfer.position);
+      joints.rotation.y = inTransfer.rotation.y;
+      origin.set(cart.x + Math.sin(angle) * .28, .44, cart.z + Math.cos(angle) * .28);
+      tip.copy(inTransfer.position);
+      tip.y += .307;
+      elbow.copy(origin).lerp(tip, .48);
+      elbow.y = Math.max(origin.y, tip.y) + .13;
+      holdingBeam(segment[0], origin, elbow);
+      holdingBeam(segment[1], elbow, tip);
+    },
+  };
+}
+
 export async function createStoreScene(canvas) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
   const gl = renderer.getContext();
@@ -438,10 +542,10 @@ export async function createStoreScene(canvas) {
   const constrained = /swiftshader|llvmpipe|softpipe|software|v3d/i.test(device) ||
     (globalThis.navigator?.hardwareConcurrency ?? 8) <= 4;
   const ratioCeiling = Math.min(globalThis.devicePixelRatio || 1, constrained ? 1 : 1.6);
-  const budget = constrained ? 320_000 : 1_500_000;
+  const budget = constrained ? 452_000 : 1_670_000;
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.01;
+  renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = !constrained;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -451,18 +555,15 @@ export async function createStoreScene(canvas) {
   const centerX = fx + fw / 2;
   const centerZ = fz + fd / 2;
   const scene = new T.Scene();
-  scene.background = new T.Color(0x182b2d);
+  scene.background = new T.Color(0x182838);
   sceneLighting(scene, centerX, centerZ);
   const shadeMaterial = groundAssets(scene, centerX, centerZ);
-  const furniture = buildFixtures(scene);
+  const furniture = buildFixtures(scene, constrained);
+  const architecture = addRetailArchitecture(scene, constrained);
+  const staff = createRetailStaff(scene, shadeMaterial, constrained);
   const robot = await cartVisual(scene, shadeMaterial);
   const { group } = robot;
-  const deliveredSample = robot.sample.clone();
-  deliveredSample.visible = false;
-  scene.add(deliveredSample);
-  const floorSamples = new T.Group();
-  scene.add(floorSamples);
-  let visibleFloorItems;
+  const products = productDisplays(scene, robot, furniture);
   const ring = addMarker(group, mint, .65, .585, .93);
   const pulse = addMarker(group, mint, .88, .852, .85);
   const pin = addMarkLabel(group);
@@ -529,6 +630,7 @@ export async function createStoreScene(canvas) {
   let angle = 0;
   let initialized = false;
   let previousElapsed, previousState, previousPhase, previousFocus;
+  let mediaRevision = -1;
 
   function resetOverview() {
     const { center, maxDistance } = frameStoreOverview(orbit);
@@ -543,6 +645,7 @@ export async function createStoreScene(canvas) {
   function setCamera(next) {
     if (!["overview", "map", "follow", "onboard"].includes(next) || mode === next) return;
     mode = next;
+    architecture.setCamera(mode);
     needsRedraw = true;
     controls.enabled = mode === "overview";
     planControls.enabled = mode === "map";
@@ -616,32 +719,13 @@ export async function createStoreScene(canvas) {
     const roll = -((state.travelled ?? 0) + Math.hypot(tx - x, tz - z) * t) / (.015 * 2.6);
     for (const wheel of robot.pivots) wheel.rotation.z = roll;
     const scenarioChanged = state.scenario !== lastScenario;
-    if (scenarioChanged) {
-      lastScenario = state.scenario;
-      furniture.setScenario(lastScenario);
-    }
+    lastScenario = state.scenario;
+    furniture.setInventory(lastScenario, state.shelfVacancies, state.transfer, state.phaseKind);
     const pitch = T.MathUtils.clamp(((state.hardware?.servoUs ?? 1500) - 1500) / 300, -1, 1) * .52;
     const pitchError = pitch - robot.scannerHead.rotation.x;
     const headMoving = Math.abs(pitchError) > .001;
     robot.scannerHead.rotation.x += newPose || !headMoving ? pitchError : pitchError * (1 - Math.exp(-step * 12));
-    const carrying = state.cargo?.status === "carrying";
-    robot.milkSample.visible = carrying && state.cargo.itemId === "milk";
-    robot.sample.visible = carrying && state.cargo.itemId !== "milk";
-    if (state.floorItems !== visibleFloorItems) {
-      visibleFloorItems = state.floorItems;
-      floorSamples.clear();
-      for (const item of visibleFloorItems ?? []) {
-        const sample = (item.itemId === "milk" ? robot.milkSample : robot.sample).clone();
-        sample.traverse(object => object.layers.set(0));
-        sample.visible = true;
-        sample.scale.setScalar(2);
-        sample.position.set(item.position[0], .018, item.position[1]);
-        floorSamples.add(sample);
-      }
-    }
-    const recipient = state.actors?.coworker;
-    deliveredSample.visible = state.cargo?.status === "delivered" && Boolean(recipient);
-    if (deliveredSample.visible) deliveredSample.position.set(recipient.position[0] - .22, .02, recipient.position[1] + .22);
+    products.update(state, t);
     const phase = state.phaseKind;
     const glow = phase === "hold" ? gold : mint;
     robot.lamp.emissive.setHex(glow);
@@ -732,15 +816,17 @@ export async function createStoreScene(canvas) {
         chaseLook.distanceToSquared(preferredLook) > .0002;
       chaseTarget.lerp(preferredEye, followReady ? 1 - Math.exp(-step * (travel > .44 ? 11 : 6.8)) : 1);
       chaseLook.lerp(preferredLook, followReady ? 1 - Math.exp(-step * 9) : 1);
-      if (followReady && (travel > .0002 || Math.abs(a) > .002)) clearFollowBoom(chaseTarget, chaseSubject);
+      if (followReady && cameraMoving) clearFollowBoom(chaseTarget, chaseSubject);
       camera.position.copy(chaseTarget);
       camera.lookAt(chaseLook);
       followReady = true;
     }
     const changing = state !== previousState || ms !== previousElapsed || phase !== previousPhase
       || state.focus !== previousFocus || travel > .0002 || Math.abs(a) > .002 || headMoving || (mode === "overview" && orbitMoving);
-    if (!initialized || changing || needsRedraw || cameraMoving || scenarioChanged) {
+    const staffMoved = staff.update(step, mode, group.position, state.obstacle, mode === "onboard" ? camera.position : null);
+    if (!initialized || changing || needsRedraw || cameraMoving || scenarioChanged || staffMoved || mediaRevision !== architecture.revision) {
       renderer.render(scene, camera);
+      mediaRevision = architecture.revision;
       needsRedraw = false;
     }
     previousElapsed = ms;
@@ -754,7 +840,7 @@ export async function createStoreScene(canvas) {
     render, setCamera, focus, modelSource: robot.modelSource,
     stats() {
       const { calls, triangles } = renderer.info.render;
-      return { drawCalls: calls, triangles, pixelRatio, tier: constrained ? "constrained" : "standard" };
+      return { drawCalls: calls, triangles, pixelRatio, staff: staff.count, tier: constrained ? "constrained" : "standard" };
     },
     dispose() {
       controls.stopListenToKeyEvents();

@@ -31,6 +31,7 @@ export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } 
   let key = "";
   let provider = null;
   let managed = false;
+  let defaultProvider = null;
   let connection = new AbortController();
 
   function updateKey(value, nextProvider, useServerKey = false) {
@@ -78,6 +79,7 @@ export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } 
     get configured() { return provider !== null; },
     get provider() { return provider; },
     get managed() { return managed; },
+    get defaultProvider() { return defaultProvider; },
     get remoteVoice() { return provider !== null; },
     async connectManaged() {
       if (provider) return;
@@ -86,21 +88,24 @@ export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } 
         const response = await fetchImpl(ROUTE, {
           cache: "no-store", redirect: "error", signal: AbortSignal.timeout(3000),
         });
-        if (response.ok && (await response.json()).provider === "groq" && !active.aborted) {
-          updateKey("", "groq", true);
+        if (response.ok) {
+          const { provider: serverProvider } = await response.json();
+          if (Object.hasOwn(assistantProviderNames, serverProvider)) {
+            defaultProvider = serverProvider;
+            if (!active.aborted) updateKey("", serverProvider, true);
+          }
         }
       } catch {
         // Visitors can still use the simulated command parser or enter their own key.
       }
     },
     setKey(value) {
-      if (managed) return;
       const candidate = typeof value === "string" ? value.trim() : "";
       const match = identifyAssistantProvider(candidate);
       if (!match) throw new AssistantProviderError("key_required");
       updateKey(candidate, match);
     },
-    clearKey() { if (!managed) updateKey("", null); },
+    clearKey() { updateKey("", defaultProvider, Boolean(defaultProvider)); },
     async ask(text, { context, pending, history, signal } = {}) {
       const { response, active, connectedProvider } = await post({ kind: "chat", text, context, pending, history }, signal);
       const proposal = await response.json().catch(() => null);

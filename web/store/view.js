@@ -126,8 +126,8 @@ function download(blob, filename) {
 }
 
 function saveReport(state, wasCancelled = false) {
-  const { scenario, result, elapsed, visited, counters, checks, dialogue, payload, log, evidence, pathEvidence, mapRevision, inventory, floorItems, cargo } = state;
-  const data = { mode: "simulation", scenario, result: wasCancelled ? "cancelled" : result, simulatedMs: Math.round(elapsed), visited, counters, checks, evidence, pathEvidence, mapRevision, inventory, floorItems, cargo, dialogue, payload, log };
+  const { scenario, result, elapsed, visited, counters, checks, dialogue, payload, log, evidence, pathEvidence, mapRevision, inventory, inventoryReport, floorItems, cargo } = state;
+  const data = { mode: "simulation", scenario, result: wasCancelled ? "cancelled" : result, simulatedMs: Math.round(elapsed), visited, counters, checks, evidence, pathEvidence, mapRevision, inventory, inventoryReport, floorItems, cargo, dialogue, payload, log };
   download(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), `stocktrace-store-${scenario}.json`);
 }
 
@@ -143,7 +143,7 @@ export function buildStore() {
       <p class="ops-graphics-unavailable" hidden>3D graphics unavailable. The route map and commands are still active.</p>
       <div class="ops-hud">
         <header class="ops-title">
-          <span class="ops-kicker">ST-01 <i></i> Digital twin</span>
+          <span class="ops-kicker">ST-01 <i></i> Walmart simulation</span>
           <h2>Store operations</h2>
           <div class="ops-tabs" role="group" aria-label="Camera view">
             ${Object.entries(cameras).map(([key, name]) => `<button type="button" data-camera="${key}" aria-pressed="${key === "overview"}">${name}</button>`).join("")}
@@ -183,6 +183,15 @@ export function buildStore() {
           <label class="ops-field">Inspect zone <select data-option="zone"><option value="">Whole store</option>${[...AISLES, ...DEPARTMENTS].map(x => `<option value="${x.id}">${x.inferred ? x.name + " (simulated)" : x.name}</option>`).join("")}</select></label>
         </div>
         <p class="ops-mission-copy" data-field="summary"></p>
+      </section>
+
+      <section class="ops-card ops-inventory-report" id="ops-stock-report" aria-labelledby="ops-stock-title" hidden>
+        <div class="ops-panel-title"><div><h3 id="ops-stock-title" tabindex="-1">Inventory report</h3><p>Simulated inventory snapshot</p></div></div>
+        <table>
+          <caption>Aisle totals include shelves and tracked floor drops at mapped stops. Back-room counts are shown where modeled.</caption>
+          <thead><tr><th scope="col">Item</th><th scope="col">Shelf</th><th scope="col">Aisle total</th><th scope="col">Back room</th></tr></thead>
+          <tbody></tbody>
+        </table>
       </section>
 
       <section class="ops-card ops-driving" aria-label="Driving stack">
@@ -245,21 +254,27 @@ export function buildStore() {
   const agent = createProviderAgent();
   let assistantState = "idle";
   let voiceState = false;
+  let voiceActivity = .25;
   let assistantActivity = 0;
   function renderAssistant() {
     const state = voiceState ? "speaking" : assistantState;
     orbElement.dataset.assistantState = state;
-    orb.update({ state, activity: voiceState ? .86 : assistantActivity });
+    orb.update({ state, activity: voiceState ? voiceActivity : assistantActivity });
     put("assistant-state", { idle: "Ready", listening: "Listening", hearing: "Hearing you", thinking: "Thinking", speaking: "Speaking", muted: "Mic muted" }[state]);
   }
   const voice = createAssistantVoice(agent, active => {
     voiceState = active;
     renderAssistant();
-  }, globalThis, preparing => desk.setVoicePreparing(preparing));
+  }, globalThis, preparing => desk.setVoicePreparing(preparing), level => {
+    voiceActivity = level;
+    if (voiceState) renderAssistant();
+  });
   const qr = find(".ops-evidence canvas");
   const stage = find(".ops-stage");
   const events = find(".ops-events");
   const dialogue = find(".ops-dialogue");
+  const stockReport = find(".ops-inventory-report");
+  const stockReportRows = stockReport.querySelector("tbody");
   const camButtons = [...root.querySelectorAll("[data-camera]")];
   let storeInventory = createStoreInventory();
   let mission = createStoreMission({ scenario: opt("mission").value, storeInventory });
@@ -283,9 +298,33 @@ export function buildStore() {
   let lastDialogue;
   let lastPhase;
   let mapState;
+  let shownInventoryReport;
   let camera = "overview";
   let cameraChosen = false;
   const spoken = new Set();
+
+  function renderInventoryReport(report) {
+    if (report === shownInventoryReport) return;
+    shownInventoryReport = report;
+    stockReport.hidden = !report?.rows.length;
+    const rows = (report?.rows ?? []).map(({ label, zoneLabel, shelf, aisle, reserve }) => {
+      const row = document.createElement("tr");
+      const item = document.createElement("th");
+      item.scope = "row";
+      item.textContent = label;
+      const zone = document.createElement("small");
+      zone.textContent = zoneLabel;
+      item.append(zone);
+      row.append(item);
+      for (const count of [shelf, aisle, reserve]) {
+        const cell = document.createElement("td");
+        cell.textContent = count ?? "Unverified";
+        row.append(cell);
+      }
+      return row;
+    });
+    stockReportRows.replaceChildren(...rows);
+  }
 
   function list(container, entries, makeRow, empty) {
     const rows = entries.slice(0, 8).map(entry => {
@@ -327,7 +366,7 @@ export function buildStore() {
     const finished = typeof state.result === "string" ? state.result : state.result?.summary ?? state.result?.status;
     put("outcome", cancelled ? "Mission cancelled. The cart is holding position." : state.done ? (state.resultSummary || (finished === "complete" ? "Mission complete" : finished === "needs-review" ? "Review required" : finished)) : started ? state.phase : "Run a mission to see its evidence here.");
     put("drive-status", statusText(state.checks?.navigation, state.phaseKind === "hold" ? "Holding position" : state.elapsed ? "Simulating" : "Standing by"));
-    const activeStage = ({ briefing: "plan", travel: "control", shelf: "sense", path: "sense", hold: "predict", stock: "sense", dock: "control", pickup: "control", drop: "control" })[state.phaseKind];
+    const activeStage = ({ briefing: "plan", travel: "control", shelf: "sense", path: "sense", hold: "predict", stock: "sense", dock: "control", pickup: "control", drop: "control", restore: "control" })[state.phaseKind];
     for (const el of root.querySelectorAll("[data-drive-stage]")) el.dataset.active = String(el.dataset.driveStage === activeStage);
     for (const el of root.querySelectorAll("[data-count]")) el.textContent = state.counters[el.dataset.count] ?? 0;
     const sensed = state.pathEvidence;
@@ -336,7 +375,7 @@ export function buildStore() {
     find(".ops-inventory").hidden = !inventory && !state.cargo;
     if (state.cargo) {
       put("item", state.cargo.label);
-      put("inventory", { staged: "Awaiting pickup at the service dock", carrying: "On the simulated cart", delivered: "Simulated delivery acknowledged", placed: "Placed on the floor" }[state.cargo.status]);
+      put("inventory", { staged: "Awaiting pickup at the service dock", carrying: "On the simulated cart", delivered: "Simulated delivery acknowledged", placed: "Placed on the floor", restored: inventory ? "Verified on its original shelf" : "On its original shelf · verification incomplete" }[state.cargo.status]);
     } else if (inventory) {
       put("item", inventory.item);
       const counts = [];
@@ -420,6 +459,7 @@ export function buildStore() {
     proposedCommand = null;
     lastItemId = null;
     storeInventory = createStoreInventory();
+    renderInventoryReport(null);
     desk.cancelRequest();
     prepare({ scenario: opt("mission").value });
   }
@@ -444,20 +484,25 @@ export function buildStore() {
     if (signal?.aborted) return;
     const previousProposal = proposedCommand;
     proposedCommand = null;
-    if (previousProposal && /^(?:yes(?:[, ]+please|[, ]+go ahead)?|confirm|go ahead|do it)[.!?]*$/i.test(text.trim())) {
-      return dispatch(previousProposal);
+    if (/^(?:yes(?:[, ]+please|[, ]+go ahead)?|confirm|go ahead|do it)[.!?]*$/i.test(text.trim())) {
+      if (previousProposal) return dispatch(previousProposal);
+      return pending?.prompt ?? "Tell me which store task to run.";
     }
     if (previousProposal && /^(?:no(?:[, ]+thanks)?|nope|not now)[.!?]*$/i.test(text.trim())) {
       return "I’ll keep the cart where it is.";
     }
     const report = getPitchRun();
-    const associate = interpretAssociateAction(text, pending);
+    const referredItem = storeInventory.carrying?.itemId ?? lastItemId;
+    const associate = interpretAssociateAction(text, pending, { lastItemId: referredItem, stockContext: storeInventory });
+    if (associate?.confirm) {
+      proposedCommand = associate;
+      return `Do you want me to ${describeAssistantIntent(associate)}? Say “yes” to confirm.`;
+    }
     const readOnly = !associate?.explicit && isReadOnlyStoreRequest(text);
     if (!associate && /\b(?:what (?:just )?happened|last (?:run|result)|pitch (?:result|status)|why did (?:the )?(?:last )?(?:run|demo) (?:hold|pass|fail))\b/i.test(text)) {
       return report && (pitchIsLast || /\bpitch\b/i.test(text)) ? pitchStatus(report) : currentStatus();
     }
-    const referredItem = storeInventory.carrying?.itemId ?? lastItemId;
-    const result = associate ?? interpretStoreCommand(text, pending, referredItem);
+    const result = associate ?? interpretStoreCommand(text, pending, referredItem, storeInventory);
     const pitch = matchPitchQuestion(text);
     if (!associate && pitch && (readOnly || result.action === "unsupported"
         || (result.action === "clarify" && /^(?:what|why|when|where|how|can|is|does|would|did)\b/i.test(text)))) {
@@ -466,7 +511,7 @@ export function buildStore() {
     if (!readOnly && result.action === "help") {
       return {
         text: dispatch(result),
-        speech: "I can check a shelf, bring a sample to a mapped stop, or ask Jordan for help. What should I do first?",
+        speech: "I can check a shelf, return an item, or ask Jordan for help. What should I do first?",
       };
     }
     if (associate?.action === "clarify" || (!readOnly && (result.action !== "unsupported" || result.handled))) return dispatch(result);
@@ -484,14 +529,16 @@ export function buildStore() {
         signal, history, pending: taskContext,
         context: {
           mission: state.scenario, phase: state.phase, zoneId: state.focus?.id, lastItemId: referredItem,
+          floorItems: storeInventory.floorItems, carrying: storeInventory.carrying, lastPlacedId: storeInventory.lastPlacedId,
           status: currentStatus(), result: state.resultSummary || state.result, ...state.counters,
         },
       });
       if (signal?.aborted) return;
-      const intent = validateAssistantIntent(reply.intent, taskContext);
+      const intent = validateAssistantIntent(reply.intent, taskContext, storeInventory);
       if (!intent) return readOnly ? idleReply : localReply;
       if (taskContext?.prompt && intent.action === "clarify") return taskContext.prompt;
       if (["help", "clarify"].includes(intent.action)) return { text: reply.message || intent.message, provider: true };
+      if (intent.action === "unsupported") return intent.message;
       if (readOnly) return intent.action === "status" ? currentStatus() : idleReply;
       if (intent.action === "status") return dispatch(intent);
       if (taskContext?.prompt) return taskContext.prompt;
@@ -504,7 +551,7 @@ export function buildStore() {
     }
   }
 
-  const dispatchable = ["scan", "navigate", "handoff", "place", "mission", "associate"];
+  const dispatchable = ["scan", "navigate", "handoff", "place", "return", "inventory", "mission", "associate"];
   function dispatch(result) {
     const report = getPitchRun();
     if (!dispatchable.includes(result.action)) pending = result.pending ?? null;
@@ -541,6 +588,7 @@ export function buildStore() {
         running = false;
         cancelled = true;
         mission.state.route = [];
+        mission.state.transfer = null;
         voice.stop();
         refresh();
         return "Mission cancelled. I’m holding position.";
@@ -548,6 +596,8 @@ export function buildStore() {
       case "navigate":
       case "handoff":
       case "place":
+      case "return":
+      case "inventory":
       case "mission":
       case "associate":
         if (pitchIsLast && report && !report.done) return "The pitch proof is paused. Say “resume” to reopen it or “cancel” to start another task.";
@@ -563,10 +613,13 @@ export function buildStore() {
         try {
           const options = result.action === "mission"
             ? { scenario: result.mission, ...safePose() }
-            : { task: { type: result.action, zoneId: result.zoneId, itemId: result.itemId, channel: result.channel, text: result.text }, ...safePose() };
+            : { task: {
+                type: result.action, zoneId: result.zoneId, itemId: result.itemId, placementId: result.placementId,
+                channel: result.channel, text: result.text,
+              }, ...safePose() };
           prepare(options, true, true);
           pending = null;
-          if (!cameraChosen && map.hidden && result.action !== "associate") setCamera("follow");
+          if (!cameraChosen && map.hidden && !["associate", "inventory"].includes(result.action)) setCamera("follow");
           return result.message;
         } catch (error) {
           return "I couldn’t dispatch that request. " + error.message;
@@ -579,6 +632,7 @@ export function buildStore() {
   const desk = createCommandDesk(find(".ops-command"), {
     agent,
     onCommand: command,
+    primeVoice: voice.prime,
     stopVoice: voice.stop,
     onActivity(state, activity = 0) {
       assistantState = state;
@@ -597,6 +651,24 @@ export function buildStore() {
     desk.outcome(message, false);
   }
 
+  function showCommandOutcome(state) {
+    const row = desk.outcome(currentStatus());
+    if (!state.inventoryReport?.rows.length) return;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "ops-result-link";
+    button.textContent = "View inventory";
+    button.setAttribute("aria-controls", stockReport.id);
+    button.addEventListener("click", () => {
+      renderInventoryReport(state.inventoryReport);
+      showTelemetry(true);
+      stockReport.scrollIntoView({ block: "start" });
+      stockReport.querySelector("h3").focus({ preventScroll: true });
+    });
+    row?.append(button);
+    if (row?.parentElement) row.parentElement.scrollTop = row.parentElement.scrollHeight;
+  }
+
   function tick(now) {
     animation = null;
     if (!root.isConnected) {
@@ -610,15 +682,17 @@ export function buildStore() {
       mission.advance(dt * Number(opt("speed").value));
       if (mission.state.done) {
         running = false;
-        const { task, evidence, result } = mission.state;
-        if (result === "complete" && ["place", "handoff"].includes(task?.type)) {
+        const { state } = mission;
+        const { task, evidence, result } = state;
+        if (result === "complete" && ["place", "handoff", "return", "inventory"].includes(task?.type) && task.itemId) {
           lastItemId = task.itemId;
         } else if (result === "complete" && task?.type === "scan") {
           const verified = evidence.findLast(frame => frame.identified && frame.sku)?.sku.toLowerCase();
           if (STORE_COMMAND_ITEMS[verified]?.zoneId && (!task.itemId || task.itemId === verified)) lastItemId = verified;
         }
+        if (state.inventoryReport) renderInventoryReport(state.inventoryReport);
         refresh();
-        if (fromChat) desk.outcome(currentStatus());
+        if (fromChat) showCommandOutcome(state);
       }
     }
     if (!document.hidden && now - lastRender >= 33) {
@@ -686,16 +760,17 @@ export function buildStore() {
   }));
 
   const telemetry = find(".ops-telemetry");
+  const narrowTelemetry = window.matchMedia("(max-width: 510px)");
+  const updateTelemetryFocus = () => { stage.inert = narrowTelemetry.matches && !telemetry.hidden; };
+  narrowTelemetry.addEventListener("change", updateTelemetryFocus);
   function showTelemetry(show, focus = false) {
     telemetry.hidden = !show;
     action("telemetry").setAttribute("aria-expanded", String(show));
+    updateTelemetryFocus();
     if (focus) action(show ? "close-telemetry" : "telemetry").focus();
   }
   action("telemetry").addEventListener("click", () => showTelemetry(telemetry.hidden, true));
   action("close-telemetry").addEventListener("click", () => showTelemetry(false, true));
-  root.addEventListener("keydown", event => {
-    if (event.key === "Escape" && !telemetry.hidden) showTelemetry(false, true);
-  });
   function fullscreenLabel() {
     const expanded = document.fullscreenElement === root || root.classList.contains("ops-expanded");
     const label = expanded ? "Exit fullscreen" : "Enter fullscreen";
@@ -714,7 +789,11 @@ export function buildStore() {
   });
   root.addEventListener("fullscreenchange", fullscreenLabel);
   root.addEventListener("keydown", event => {
-    if (event.key === "Escape" && root.classList.contains("ops-expanded")) {
+    if (event.key !== "Escape" || event.defaultPrevented || find(".ops-settings[open]")) return;
+    if (!telemetry.hidden) {
+      event.preventDefault();
+      showTelemetry(false, true);
+    } else if (root.classList.contains("ops-expanded")) {
       root.classList.remove("ops-expanded");
       fullscreenLabel();
     }

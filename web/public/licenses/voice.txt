@@ -7,12 +7,13 @@ ONNX Runtime Web v1.18.0 by Microsoft and contributors (MIT)
 https://www.npmjs.com/package/onnxruntime-web/v/1.18.0
 https://github.com/microsoft/onnxruntime
 
-The unmodified Piper Northern English male voice model is downloaded when needed.
-https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/northern_english_male/medium
+The unmodified Piper Cori British English voice model is downloaded when needed.
+https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/cori/medium
+The bundled ready.mp3 greeting was synthesized with the same voice.
 
-The model uses the OpenSLR 83 UK and Ireland English Dialect speech dataset by
-Isin Demirsahin, Oddur Kjartansson, Alexander Gutkin, and Clara Rivera.
-Copyright 2018, 2019 Google, Inc.
-Creative Commons Attribution-ShareAlike 4.0 International.
-https://www.openslr.org/83/
-https://creativecommons.org/licenses/by-sa/4.0/
+The model uses the Hi-Fi Multi-Speaker English TTS Dataset by Bakhturina,
+Lavrukhin, Ginsburg, and Zhang, including public-domain
+LibriVox readings by Cori Samuel.
+Creative Commons Attribution 4.0 International.
+https://www.openslr.org/109/
+https://creativecommons.org/licenses/by/4.0/

@@ -1,7 +1,7 @@
 import { createSpeechInput } from "./speech-input.js";
 import { assistantProviderNames, redactAssistantKeys } from "./assistant-provider.js";
 
-export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoice, speak }) {
+export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoice, speak, primeVoice = () => {} }) {
   panel.innerHTML = `
     <div class="ops-command-head">
       <h3>Ask StockTrace</h3>
@@ -11,7 +11,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     <div class="ops-chat" role="log" aria-label="Command conversation" aria-relevant="additions" tabindex="0"></div>
     <form class="ops-command-form">
       <label class="ops-sr" for="ops-command-input">Your message to StockTrace</label>
-      <input id="ops-command-input" name="request" type="text" maxlength="240" autocomplete="off" placeholder="Give StockTrace a task…">
+      <input id="ops-command-input" name="request" type="text" maxlength="480" autocomplete="off" placeholder="Give StockTrace a task…">
       <button type="button" class="ops-secondary ops-mic" aria-pressed="false"><i aria-hidden="true"></i><span>Mic</span></button>
       <button type="submit" class="ops-primary" data-send>Send</button>
     </form>
@@ -21,11 +21,11 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
       <span data-connection>Local assistant</span>
     </div>
     <p class="ops-speech-status" role="status"></p>
-    <p class="ops-scope">Navigate, scan, check stock, deliver samples, or contact virtual associates. All actions stay in the simulation.</p>
+    <p class="ops-scope">Drive mapped routes, scan shelves, check inventory, return floor items, or contact virtual associates.</p>
     <dialog class="ops-settings" aria-labelledby="ops-settings-title">
       <form class="ops-key-form" autocomplete="off">
         <h3 id="ops-settings-title">Connect an AI provider</h3>
-        <p>Use a Groq key (gsk_…) or an xAI key (xai-…). StockTrace sends your question and recent messages to the matching provider. The key clears when you leave Store Operations.</p>
+        <p>A Groq key (gsk_…) or xAI key (xai-…) sets the provider for this session. The provider receives your question and recent messages. Leaving Store Operations clears the key.</p>
         <label for="ops-provider-key">API key</label>
         <input id="ops-provider-key" type="password" name="key" autocomplete="off" spellcheck="false" maxlength="512" placeholder="gsk_… or xai-…" autofocus>
         <p class="ops-key-status" role="status"></p>
@@ -58,13 +58,14 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
   const preparingVoice = "Preparing the on-device voice. The first load may take a moment.";
   let speechState = "idle";
   let hearsSpeech = false;
+  let hearingActivity = 0;
   let active;
   const history = [];
   const ready = "Use Mic to speak a request. StockTrace sends it when you finish.";
   const unavailable = "Browser dictation is unavailable. You can type a request.";
 
   function activity() {
-    if (hearsSpeech && !muted) onActivity("hearing", 1);
+    if (hearsSpeech && !muted) onActivity("hearing", hearingActivity);
     else if (["starting", "listening", "stopping"].includes(speechState) && !muted) onActivity("listening", .27);
     else if (active) onActivity("thinking", .55);
     else onActivity(muted ? "muted" : "idle");
@@ -84,6 +85,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     while (log.children.length > 25) log.firstElementChild.remove();
     log.scrollTop = log.scrollHeight;
     if (who === "assistant" && readAloud) speak(speech);
+    return row;
   }
 
   const speech = createSpeechInput({
@@ -99,8 +101,9 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
       speechStatus.textContent = text;
       activity();
     },
-    onActivity(hearing) {
+    onActivity(hearing, strength) {
       hearsSpeech = hearing;
+      hearingActivity = strength;
       activity();
     },
     onTranscript(text) {
@@ -142,7 +145,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
       relay.disabled = true;
     }
     if (redactAssistantKeys(request) !== request) {
-      message(agent.managed ? "StockTrace is already using its server key." : "Paste API keys in Provider settings.");
+      message("Paste API keys in Provider settings.");
       openSettings();
       return;
     }
@@ -172,6 +175,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     if (muted) return;
     if (speech.status === "listening" || speech.status === "starting") return speech.stop();
     stopVoice();
+    primeVoice();
     speech.start();
   });
   mute.addEventListener("click", () => {
@@ -191,23 +195,27 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
   voice.addEventListener("click", () => {
     voicePreferenceSet = true;
     setSpokenReplies(!speakingAllowed);
-    if (speakingAllowed) speak("What can I do for you?");
+    if (speakingAllowed) {
+      primeVoice();
+      speak("What can I do for you?");
+    }
   });
   function syncConnection() {
     const label = assistantProviderNames[agent.provider];
-    find("[data-connection]").textContent = agent.managed ? "Groq · server key" : agent.configured ? `${label} enabled` : "Local assistant";
-    settings.hidden = agent.managed;
-    if (agent.managed && dialog.open) dialog.close();
-    find("[data-disconnect]").disabled = !agent.configured || agent.managed;
+    find("[data-connection]").textContent = agent.managed ? `${label} · server key` : agent.configured ? `${label} enabled` : "Local assistant";
+    const disconnect = find("[data-disconnect]");
+    disconnect.disabled = !agent.configured || agent.managed;
+    disconnect.title = agent.defaultProvider ? `Remove the session key and restore server ${assistantProviderNames[agent.defaultProvider]}.` : "Remove the session key.";
   }
   syncConnection();
   const safeKeyTransport = window.isSecureContext;
   settings.disabled = true;
   function openSettings() {
-    if (settings.disabled || agent.managed || dialog.open) return;
+    if (settings.disabled || dialog.open) return;
     speech.cancel();
     stopVoice();
-    keyStatus.textContent = agent.configured ? `${assistantProviderNames[agent.provider]} is enabled for conversational requests.` : "";
+    keyStatus.textContent = agent.managed ? `The server is using ${assistantProviderNames[agent.provider]}. A session key lets you choose a different provider.`
+      : agent.configured ? `${assistantProviderNames[agent.provider]} is enabled for this session.` : "";
     dialog.showModal();
   }
   settings.addEventListener("click", openSettings);
@@ -217,7 +225,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     event.preventDefault();
     const value = key.value.trim();
     key.value = "";
-    if (settings.disabled || agent.managed) return;
+    if (settings.disabled) return;
     if (!value) { keyStatus.textContent = "Enter a Groq or xAI API key."; return; }
     const previousProvider = agent.provider;
     try {
@@ -241,11 +249,11 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     dialog.close();
   });
 
-  message("What can I do for you? Ask me to check for milk, scan an aisle, or talk to Jordan.");
+  message("What can I do for you? Ask me to scan a shelf, check inventory, or put an item back.");
   return {
     outcome(text, readAloud = true) {
       remember({ role: "assistant", text });
-      message(text, "assistant", readAloud);
+      return message(text, "assistant", readAloud);
     },
     get listening() { return ["starting", "listening", "stopping"].includes(speech.status); },
     get voiceEnabled() { return speakingAllowed; },

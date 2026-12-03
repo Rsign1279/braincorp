@@ -385,6 +385,25 @@ test("Groq output fields must match their action and describe a complete simulat
   assert.equal((await invalid.json()).code, "invalid_intent");
 });
 
+test("conversational questions request plain Groq text and never produce a dispatch", async () => {
+  const message = "I can scan shelves and check where products are in the simulated store.";
+  const response = await handleAgentRequest(request({ kind: "chat", text: "What are your limits in this sandbox?" }, {
+    Authorization: `Bearer ${groqKey}`,
+  }), {
+    fetchImpl(_url, options) {
+      const payload = JSON.parse(options.body);
+      assert.equal(payload.response_format, undefined);
+      assert.match(payload.messages[0].content, /No new cart task will be started/);
+      return Response.json({ choices: [{ finish_reason: "stop", message: { role: "assistant", content: message } }] });
+    },
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    message,
+    intent: { action: "help", mission: null, itemId: null, zoneId: null, text: null, channel: null, message },
+  });
+});
+
 test("switching providers aborts old requests and Groq only supports browser voice", async () => {
   let finishOld;
   let oldSignal;

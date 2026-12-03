@@ -556,7 +556,7 @@ export function buildStore() {
       const resultText = dispatch(result);
       return provider ? { text: resultText, provider } : resultText;
     };
-    if (!agent.configured) await providerStatus;
+    if (!agent.configured) await agent.connectManaged().then(desk.providerReady);
     if (signal?.aborted) return;
     if (agent.configured) {
       try {

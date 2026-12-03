@@ -104,6 +104,21 @@ function request(body = { kind: "chat", text: "Scan electronics" }, headers = {}
   });
 }
 
+test("managed discovery retries a transient failure and shares a concurrent lookup", async () => {
+  let calls = 0;
+  const agent = createProviderAgent({ fetchImpl: async () => {
+    calls++;
+    if (calls === 1) throw new TypeError("Network temporarily unavailable");
+    return Response.json({ provider: "groq" });
+  } });
+  await agent.connectManaged();
+  assert.equal(agent.configured, false);
+  await Promise.all([agent.connectManaged(), agent.connectManaged()]);
+  assert.equal(calls, 2);
+  assert.equal(agent.managed, true);
+  assert.equal(agent.provider, "groq");
+});
+
 function output(proposal, status = "completed") {
   return Response.json({
     status,

@@ -79,6 +79,7 @@ try {
     } });
   });
   const agent = await start(planned);
+  await planned.getByText("Groq · server key", { exact: true }).waitFor({ timeout: 25_000 });
   await agent.command("Please check chocolate ice cream and then head to Electronics", /Freezer reserve B.*4 units.*Arrived at Electronics/i);
   assert.equal(plannedRequests, 1);
   assert.equal(await agent.stage.getAttribute("data-result"), "complete");

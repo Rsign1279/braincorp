@@ -48,9 +48,18 @@ function compiled(step, label, strict = true) {
 
 export function interpretWorldRequest(input, { lastItemId = null } = {}) {
   const text = cleanRequest(input).replace(/^(?:and then|then|now|also) (?=check|find|scan|look|count|go|see)/, "");
-  if (lastItemId && WORLD_PRODUCTS.some(row => row.id === lastItemId) &&
-      /^(?:what about|how about|and|check) (?:in |the )?(?:the )?(?:reserve(?: stock| bins?)?|back\s*room|stock\s*room)$/.test(text)) {
+  const lastProduct = lastItemId && WORLD_PRODUCTS.find(row => row.id === lastItemId);
+  const reserveFollowUp = /^(?:what about|how about|and|check) (?:in |the )?(?:the )?(?:reserve(?: stock| bins?)?|back\s*room|stock\s*room)$/.test(text) ||
+    /^(?:is|are) (?:it|they|that one|the same item) (?:in|out) (?:the )?(?:back|stock\s*room|reserve)$/.test(text) ||
+    /^(?:try|look in|check) (?:the )?(?:reserve(?: bins?)?|back\s*room|stock\s*room) for (?:it|that (?:same )?(?:item|one|product))$/.test(text);
+  if (lastProduct && reserveFollowUp) {
     return compiled([{ action: "scan", scope: "reserve", itemId: lastItemId }], "I’ll check the reserve bins for that same product.");
+  }
+  if (lastProduct && /^(?:is|are) (?:it|they|that one|the same item) (?:still )?(?:there|available|in stock)(?: now)?$/.test(text)) {
+    return compiled([
+      { action: "scan", scope: "sales", itemId: lastItemId },
+      { action: "scan", scope: "reserve", itemId: lastItemId, when: "previous-empty" },
+    ], `I’ll check ${lastProduct.label} again and go to reserve if the shelf is empty.`);
   }
   if (/^(?:transfer|move|bring|take|carry)\b.*\bfrom\b.*\bto\b/.test(text) ||
       /^(?:resume|continue|finish) (?:the )?(?:stock |item )?transfer$/.test(text)) {
@@ -73,14 +82,15 @@ export function interpretWorldRequest(input, { lastItemId = null } = {}) {
   const match = locationFirst ?? aboutAvailability.exec(text);
   if (!match) return null;
   const lookup = lookingUp.test(text);
-  const conditional = branch.test(text);
+  const conditional = branch.test(text) || /\bif not\s*(?:[,.;]|(?:try|check|look)\b)/.test(text);
   const hasReserve = reserve.test(text);
   const hasShelf = sales.test(text);
   const [current] = match[1].split(/(?:[?.!]\s+|,?\s+and\s+then\b|,?\s+then\b|,?\s+(?:and\s+)?if\b)/);
+  const productClause = conditional && hasReserve ? current.replace(/,\s*(?:and\s+)?(?:try|check|scan|look|go to)\b.*$/, "") : current;
   const zoneId = namedDestination(text);
-  const lastLocation = /\b(?:from|in|at|near) (.+)$/.exec(current);
+  const lastLocation = /\b(?:from|in|at|near) (.+)$/.exec(productClause);
   const subject = zoneId && lastLocation && namedDestination(lastLocation[0]) === zoneId
-    ? current.slice(0, lastLocation.index).trim() : current;
+    ? productClause.slice(0, lastLocation.index).trim() : productClause;
   const rawProduct = productWords(subject);
   if (!rawProduct || /^(?:the )?(?:aisle|shelves?|floor|bay|stockroom|reserve|door|cooler|condition|store|inventory|route|order|tote|checkpoint)(?:\b|$)/.test(rawProduct)
       || /^(?:\d{8,14}|(?:barcode|sku|gtin|upc)\s+.+)$/.test(rawProduct)) return null;

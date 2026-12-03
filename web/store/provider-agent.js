@@ -36,6 +36,8 @@ export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } 
   let provider = null;
   let managed = false;
   let defaultProvider = null;
+  let checkedManaged = false;
+  let checkingManaged;
   let connection = new AbortController();
   const session = globalThis.crypto?.randomUUID?.();
 
@@ -84,30 +86,36 @@ export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } 
     return { response, active, actualProvider };
   }
 
+  function connectManaged() {
+    if (provider || checkedManaged) return Promise.resolve();
+    if (checkingManaged) return checkingManaged;
+    const active = connection.signal;
+    checkingManaged = (async () => {
+      try {
+        const response = await fetchImpl(ROUTE, {
+          cache: "no-store", redirect: "error", signal: AbortSignal.timeout(7000),
+        });
+        if (!response.ok) return;
+        const { provider: serverProvider } = await response.json();
+        checkedManaged = serverProvider === null || Object.hasOwn(assistantProviderNames, serverProvider);
+        if (checkedManaged && serverProvider) {
+          defaultProvider = serverProvider;
+          if (!active.aborted) updateKey("", serverProvider, true);
+        }
+      } catch {
+        // A later request can retry when the connection has recovered.
+      }
+    })().finally(() => { checkingManaged = undefined; });
+    return checkingManaged;
+  }
+
   return {
     get configured() { return provider !== null; },
     get provider() { return provider; },
     get managed() { return managed; },
     get defaultProvider() { return defaultProvider; },
     get remoteVoice() { return provider !== null; },
-    async connectManaged() {
-      if (provider) return;
-      const active = connection.signal;
-      try {
-        const response = await fetchImpl(ROUTE, {
-          cache: "no-store", redirect: "error", signal: AbortSignal.timeout(3000),
-        });
-        if (response.ok) {
-          const { provider: serverProvider } = await response.json();
-          if (Object.hasOwn(assistantProviderNames, serverProvider)) {
-            defaultProvider = serverProvider;
-            if (!active.aborted) updateKey("", serverProvider, true);
-          }
-        }
-      } catch {
-        // Visitors can still use the simulated command parser or enter their own key.
-      }
-    },
+    connectManaged,
     setKey(value) {
       const candidate = typeof value === "string" ? value.trim() : "";
       const match = identifyAssistantProvider(candidate);

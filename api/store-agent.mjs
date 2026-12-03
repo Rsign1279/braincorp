@@ -161,19 +161,14 @@ function parseIntent(output, key) {
   const intent = parseJSON(output);
   if (!record(intent) || Object.keys(intent).length !== RESPONSE_KEYS.length ||
     RESPONSE_KEYS.some(name => !Object.hasOwn(intent, name)) || !ACTIONS.includes(intent.action)) return null;
-  if (intent.mission !== null && !MISSIONS.includes(intent.mission)) return null;
-  if (intent.zoneId !== null && !ZONES.includes(intent.zoneId)) return null;
-  if (intent.itemId !== null && !ITEMS.includes(intent.itemId)) return null;
-  if (intent.channel !== null && !CHANNELS.includes(intent.channel)) return null;
-  const summary = plain(intent.message, 360);
-  const text = intent.text === null ? null : plain(intent.text, 180);
-  if (!summary || (intent.text !== null && !text) || summary !== redactAssistantKeys(summary) ||
-    (text && text !== redactAssistantKeys(text))) return null;
-  // The browser safely discards incidental fields on these replies. The API
-  // requires the provider to honor its stricter response contract.
-  if (["help", "status", "clarify"].includes(intent.action) &&
-    [intent.mission, intent.zoneId, intent.itemId, intent.channel, intent.text].some(value => value !== null)) return null;
-  const sanitized = { ...intent, text, message: summary };
+  const message = plain(intent.message, 4096);
+  if (!message || message !== redactAssistantKeys(message)) return null;
+  const summary = message.length <= 360 ? message : `${message.slice(0, 359).trimEnd()}…`;
+  const passive = ["help", "status", "clarify"].includes(intent.action);
+  const sanitized = passive
+    ? { action: intent.action, mission: null, zoneId: null, itemId: null, channel: null, text: null, message: summary }
+    : { ...intent, text: intent.text === null ? null : plain(intent.text, 180), message: summary };
+  if (!passive && intent.text !== null && (!sanitized.text || sanitized.text !== redactAssistantKeys(sanitized.text))) return null;
   if (!validateAssistantIntent(sanitized)) return null;
   return { intent: sanitized, message: summary };
 }
@@ -290,8 +285,18 @@ export async function handleAgentRequest(request, { fetchImpl = fetch, serverGro
         : failure(502, "invalid_audio", "Grok returned unusable audio.");
     }
     const data = bytes ? parseJSON(new TextDecoder().decode(bytes)) : null;
-    const result = parseIntent(assistantOutput(data, provider), key);
-    if (!result) return failure(502, "invalid_intent", `${label} returned an unusable proposal.`);
+    const output = assistantOutput(data, provider);
+    const result = parseIntent(output, key);
+    if (!result) {
+      const choice = provider === "groq" ? data?.choices?.[0] : null;
+      console.warn("Store assistant returned an invalid proposal", {
+        provider,
+        completed: choice?.finish_reason === "stop" || data?.status === "completed",
+        content: typeof output === "string",
+        structured: typeof output === "string" && record(parseJSON(output)),
+      });
+      return failure(502, "invalid_intent", `${label} returned an unusable proposal.`);
+    }
     return Response.json(result, { headers: NO_STORE });
   } catch {
     if (deadline.aborted) return failure(504, "timed_out", `${label} took too long to respond.`);

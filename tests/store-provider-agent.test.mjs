@@ -337,9 +337,6 @@ test("Groq output fields must match their action and describe a complete simulat
     { ...reply, action: "associate", channel: "phone", text: "Meet me at the dock." },
   ];
   const rejected = [
-    { ...reply, zoneId: "electronics" },
-    { ...reply, action: "clarify", itemId: "milk" },
-    { ...reply, action: "status", mission: "sweep" },
     { ...reply, action: "cancel", zoneId: "aisle-08" },
     { ...reply, action: "scan", zoneId: "here" },
     { ...reply, action: "scan", zoneId: null },
@@ -363,6 +360,20 @@ test("Groq output fields must match their action and describe a complete simulat
     assert.equal(response.status, 502, JSON.stringify(intent));
     assert.equal((await response.json()).code, "invalid_intent");
   }
+  for (const intent of [
+    { ...reply, zoneId: "electronics" },
+    { ...reply, action: "clarify", itemId: "milk" },
+    { ...reply, action: "status", mission: "sweep" },
+  ]) {
+    const response = await handleAgentRequest(request(undefined, authorization), { fetchImpl: () => groqOutput(intent) });
+    assert.equal(response.status, 200, JSON.stringify(intent));
+    assert.deepEqual((await response.json()).intent, { ...reply, action: intent.action });
+  }
+  const long = await handleAgentRequest(request(undefined, authorization), {
+    fetchImpl: () => groqOutput({ ...reply, message: "I can navigate and verify shelf stock. ".repeat(12) }),
+  });
+  assert.equal(long.status, 200);
+  assert.equal((await long.json()).message.length, 360);
   const invalid = await handleAgentRequest(request(undefined, authorization), { fetchImpl: () => new Response("<html>") });
   assert.equal(invalid.status, 502);
   assert.equal((await invalid.json()).code, "invalid_intent");

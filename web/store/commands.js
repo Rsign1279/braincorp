@@ -1,10 +1,16 @@
 import { AISLES, DEPARTMENTS } from "./layout.js";
 import { CURRENT_CART_SPOT, STORE_COMMAND_ITEMS as missionItems, STORE_COMMAND_ZONES } from "./mission.js";
+import { PILOT_OPERATIONS, validatePilotTask } from "./pilot-actions.js";
+import { matchPilotOperation } from "./pilot-language.js";
 
 export const storeCommandHelp = [
   "Scan the whole store",
   "Search the whole store for items on the ground",
   "Search the whole store for floor items and put them back where they belong",
+  "Find whole grain oats across all locations",
+  "Run a cycle count in Electronics",
+  "Restock whole grain oats",
+  "Audit receiving for shipment SHIP-101",
   "Scan aisle eight",
   "Go to Electronics",
   "Patrol the pathway",
@@ -34,7 +40,7 @@ export const STORE_COMMAND_ITEMS = Object.fromEntries(missionItems.map(({ id, la
 ]));
 
 const extraZones = [
-  { id: "dock", name: "Service dock", aliases: ["dock", "start point", "starting point", "staging", "staging area"] },
+  { id: "dock", name: "Service dock", aliases: ["dock", "receiving", "receiving dock", "start point", "starting point", "staging", "staging area"] },
   { id: "entrance-west", name: "West entrance", aliases: ["entrance", "front entrance", "left entrance", "entrance left", "entrance west"] },
   { id: "entrance-east", name: "East entrance", aliases: ["entrance", "front entrance", "right entrance", "entrance right", "entrance east"] },
   { id: "cross-aisle", name: "Main cross-aisle", aliases: ["cross aisle", "main corridor"] },
@@ -492,6 +498,63 @@ function floorPatrolCommand(text) {
   return null;
 }
 
+function pilotRequest(input, text, pending, lastItemId) {
+  const matched = matchPilotOperation(text, PILOT_OPERATIONS, commandText);
+  const draft = pending?.action === "pilot" ? pending : null;
+  const operation = matched ?? draft?.operation;
+  if (!operation) return null;
+  if (!matched && /^(?:(?:go|move|navigate|scan|check|find|inspect|put|place|return|show|take|drop|tell|notify|run|search|help|where|what|how)\b)/.test(text)) return null;
+  const policy = PILOT_OPERATIONS[operation];
+  if (policy.qty && /(?:[-+−–—]\s*\d+|\b(?:negative|minus)\s+\d+|\b\d+\s*[.,/]\s*\d+)\s+(?:units?|cases?|items?|cartons?|totes?|packs?)\b/i.test(String(input))) {
+    return reply("clarify", "Give me a positive whole number of units before I move stock.", { pending });
+  }
+  const words = text.split(" ");
+  const products = new Set();
+  if (policy.item) {
+    for (let start = 0; start < words.length; start++) {
+      for (let end = Math.min(words.length, start + 7); end > start; end--) {
+        const id = itemIndex.get(words.slice(start, end).join(" "));
+        if (id) { products.add(id); start = end - 1; break; }
+      }
+    }
+    if (!products.size && lastItemId && /\b(?:same (?:item|product)|that (?:item|product)|it)\b/.test(text)) products.add(lastItemId);
+  }
+  const zones = new Map();
+  if (policy.zone) {
+    const segments = draft && !matched ? [text] : [];
+    segments.push(...[...text.matchAll(/\b(?:at|in|to|inside|from|by|near) (.+?)(?= (?:at|in|to|inside|from|by|near|for|with|and)\b|$)/g)].map(match => match[1]));
+    const aisle = /\b(?:aisle|isle) (?:\d{1,2}|[a-z]+)\b/.exec(text);
+    if (aisle) segments.push(aisle[0]);
+    for (const segment of segments) {
+      if (products.has(itemIndex.get(segment)) && !/^(?:the )?milk$/.test(segment)) continue;
+      for (const zone of destination(segment)) zones.set(zone.id, zone);
+    }
+  }
+  const references = policy.ref ? [...new Set((String(input).toUpperCase().match(/\b(?:SHIP(?:MENT)?|TOTE|PALLET|CART|JACK|EQUIP(?:MENT)?|ORDER|LOT|MLK|OAT|RECALL|HOLD|TASK|REQUEST|HAZARD|DAMAGE|INCIDENT|WALK|GLASS|EXIT|FIX|STAGE|WORK|BIN|O|PO|CHK|GO|CASE|ALERT|REQ)-(?:[A-Z0-9]+)(?:-[A-Z0-9]+){0,2}\b/g) ?? []))] : [];
+  const rawQuantity = policy.qty && /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:units?|cases?|items?|cartons?|totes?|packs?)\b/.exec(text)?.[1];
+  const qty = rawQuantity ? /^\d+$/.test(rawQuantity) ? Number(rawQuantity) : cardinal.indexOf(rawQuantity) + 1 : null;
+  if (!matched && !products.size && !zones.size && !references.length && !qty) return null;
+  const same = draft?.operation === operation ? draft : {};
+  const args = {
+    operation, itemId: [...products][0] ?? same.itemId ?? null, zoneId: zones.keys().next().value ?? same.zoneId ?? null,
+    ref: references[0] ?? same.ref ?? null, qty: qty ?? same.qty ?? null,
+  };
+  const clarify = (message, fields = args) => reply("clarify", message, { pending: { action: "pilot", ...fields } });
+  if (products.size > 1) return clarify("Which exact product should I use?", { ...args, itemId: null });
+  if (zones.size > 1) return clarify(`Which mapped stop should I use? ${[...zones.values()].map(zoneLabel).join(" or ")}.`, { ...args, zoneId: null });
+  if (references.length > 1) return clarify("Which single reference should I use?", { ...args, ref: null });
+  if (policy.zone && !zones.size && /\b(?:at|in|inside|near) (?:area|zone|aisle|stop|bay|department)\b/.test(text)) {
+    return clarify("I couldn’t match that location. Which mapped aisle or department should I use?", { ...args, zoneId: null });
+  }
+  if (policy.item === "required" && !args.itemId) return clarify("Which exact product should I check?");
+  if (policy.zone === "required" && !args.zoneId) return clarify("Which mapped aisle or department should I use?");
+  if (policy.ref === "required" && !args.ref) return clarify("Which shipment, order, tote, or work reference should I use?");
+  if (policy.qty === "required" && !args.qty) return clarify("How many units should I use? Include the word units with the number.");
+  const result = validatePilotTask(args, { zones: byZoneId, items: { has: item => Object.hasOwn(STORE_COMMAND_ITEMS, item) } });
+  return result ? reply("pilot", `${policy.label}. I’ll check the simulator’s evidence as I go.`, result)
+    : clarify("I need a valid mapped stop, product, or reference to run that task.");
+}
+
 function floorClause(text) {
   const body = /^(?:put|set|place|leave|drop(?: off)?)\s+(.+)$/.exec(text)?.[1];
   if (!body) return null;
@@ -539,6 +602,7 @@ export function interpretStoreCommand(input, pending = null, lastItemId = null, 
 
   if (!text) return reply("clarify", "Type or say a command. Try “Scan aisle 8” or “Help.”", { pending });
   if (isReadOnlyStoreRequest(input)) return reply("unsupported", "I’ll keep the cart where it is.", { pending });
+  if (/[,.;!–—]\s*(?:never mind|nevermind|scratch that)[.!?]*\s*$/i.test(String(input))) return reply("cancel", "Canceling the current request.");
   if (/^(?:help|commands|what can you do|what (?:can|should) i (?:say|ask)|show (?:me )?(?:the )?commands)$/.test(text)) {
     return reply("help", "Try an example command to dispatch a store mission. You can also say pause, resume, or cancel.", { pending });
   }
@@ -555,9 +619,13 @@ export function interpretStoreCommand(input, pending = null, lastItemId = null, 
       return reply("cancel", "Canceling the current request.");
     }
   }
-  if (/^(?:pause|hold|wait) (?:there|on|for (?:a|one) (?:second|moment))$/.test(text)) return reply("pause", "Pausing the cart.", { pending });
+  if (/^(?:(?:pause|hold|wait) (?:there|on|(?:on )?for (?:a|one) (?:second|moment))|stop there)$/.test(text)) return reply("pause", "Pausing the cart.", { pending });
+  if (/^(?:keep going|carry on) (?:with|on) (?:the |this )?(?:mission|task|request)$/.test(text)) return reply("resume", "Resuming the mission.", { pending });
   if (/^(?:freeze|stop (?:moving|for now|what (?:youre|you are) doing))$/.test(text)) {
     return reply("cancel", "Canceling the current request.");
+  }
+  if (/^(?:take|move|bring|dispose of|throw away)\b.*\b(?:damaged|recalled|contaminated|leaking|expired)\b/.test(text)) {
+    return reply("unsupported", "An associate must decide how to handle damaged, recalled, or expired stock. I can check the evidence and report it.", { handled: true, pending });
   }
   const signedText = String(input ?? "").normalize("NFKD");
   const signedItem = /\b(?:get|grab|fetch|pick up|collect|bring|take|deliver|drop(?: off)?|put|set|place|leave)\s+(?:me\s+)?(?:[-−–—]\s*|(?:minus|negative)\s+)(?:\d+|one|two|three)\b/i;
@@ -577,6 +645,9 @@ export function interpretStoreCommand(input, pending = null, lastItemId = null, 
   for (const [mission, pattern, message] of missions) {
     if (pattern.test(text)) return reply("mission", message, { mission });
   }
+
+  const pilot = pilotRequest(input, text, pending, lastItemId);
+  if (pilot) return pilot;
 
   if (/^(?:(?:does|could|would|can) (?:it|you|(?:the )?(?:cart|robot)) |(?:make|have|get|let) (?:the )?(?:cart|robot|stocktrace|it) )?(?:(?:try(?: doing| to do)?|do|attempt|perform|show me) (?:me )?(?:a |an |some )?)?(?:(?:back|front|kick) ?flips?|somersaults?|wheelies?|stunts?)\b/.test(text)) {
     return reply("unsupported", "Acrobatics are outside the cart’s store permissions. Ask me to navigate, scan, or move a tracked item.", { handled: true, pending });
@@ -599,6 +670,12 @@ export function interpretStoreCommand(input, pending = null, lastItemId = null, 
   const backroom = /\b(?:reserve|back room|backroom|stock room|stockroom)\b/.test(text);
   const plainRoom = /^(?:scan|check|inspect|look in) (?:the )?(?:reserve )?(?:stockroom|stock room|backroom|back room)$/.test(text);
   const goAndCheck = /^(?:go|drive|head|navigate) (?:(?:over|down) )?(?:to )?(.+?) (?:and then|and|then) ((?:scan|inspect|check) (.+))$/.exec(text);
+  if (goAndCheck) {
+    const requested = [destination(goAndCheck[1]), destination(goAndCheck[3])];
+    if (requested.every(matches => matches.length === 1) && requested[0][0].id !== requested[1][0].id) {
+      return reply("clarify", "Which stop should I check first?", { pending: { action: "scan", choices: requested.map(matches => matches[0].id) } });
+    }
+  }
   const subject = stockSubject(goAndCheck?.[2] ?? text, lastItemId);
   if (subject) {
     if (goAndCheck) {

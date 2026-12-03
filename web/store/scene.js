@@ -6,7 +6,7 @@ import { PMREMGenerator } from "three";
 import { OBB } from "three/addons/math/OBB.js";
 import { AISLES, DEPARTMENTS, FIXTURES, FLOOR, WALLS, WAYPOINTS } from "./layout.js";
 import { buildFixtures, canvasTexture } from "./scene-fixtures.js";
-import { createProductSample } from "./scene-products.js";
+import { createContainerSample, createProductSample } from "./scene-products.js";
 import { addRetailArchitecture, retailWallDepth, retailWallTop } from "./scene-retail.js";
 import { createRetailStaff } from "./scene-staff.js";
 import { sceneLighting as installSceneLighting } from "./scene-lighting.js";
@@ -459,14 +459,15 @@ function productDisplays(scene, robot, furniture) {
   const direction = new T.Vector3(), upright = new T.Vector3(0, 1, 0);
   let floorItems;
 
-  function use(group, itemId, label, layer = 0) {
-    if (group.userData.displayedItem === itemId) return;
-    if (!prototypes.has(itemId)) prototypes.set(itemId, createProductSample(itemId, label));
-    const prop = prototypes.get(itemId).clone();
+  function use(group, itemId, label, layer = 0, assetId = null) {
+    const key = assetId ? `asset-${assetId}` : itemId ?? "unknown";
+    if (group.userData.displayedItem === key) return;
+    if (!prototypes.has(key)) prototypes.set(key, assetId ? createContainerSample(assetId, label) : createProductSample(key, label));
+    const prop = prototypes.get(key).clone();
     prop.traverse(object => object.layers.set(layer));
     group.clear();
     group.add(prop);
-    group.userData.displayedItem = itemId;
+    group.userData.displayedItem = key;
   }
 
   function holdingBeam(mesh, start, end) {
@@ -481,7 +482,7 @@ function productDisplays(scene, robot, furniture) {
       const transfer = state.transfer;
       const { cargo } = state;
       robot.cargoSlot.visible = !transfer && cargo?.status === "carrying";
-      if (robot.cargoSlot.visible) use(robot.cargoSlot, cargo.itemId, cargo.label, cartLayer);
+      if (robot.cargoSlot.visible) use(robot.cargoSlot, cargo.itemId, cargo.label, cartLayer, cargo.assetId);
       if (state.floorItems !== floorItems) {
         floorItems = state.floorItems;
         floor.clear();
@@ -500,7 +501,7 @@ function productDisplays(scene, robot, furniture) {
       const recipient = state.actors?.coworker;
       delivered.visible = cargo?.status === "delivered" && Boolean(recipient);
       if (delivered.visible) {
-        use(delivered, cargo.itemId, cargo.label);
+        use(delivered, cargo.itemId, cargo.label, 0, cargo.assetId);
         delivered.position.set(recipient.position[0] - .22, .025, recipient.position[1] + .22);
       }
 

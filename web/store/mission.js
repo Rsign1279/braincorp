@@ -1,6 +1,8 @@
 import { capture, shelfEvidence } from "../autonomy/vision.js";
 import { createStoreInventory, findFloorReturn, layDown, occupiedShelfSlots, removeShelfUnit, restoreShelfUnit, SHELF_CAPACITY } from "./inventory.js";
 import { AISLES, DEPARTMENTS, FIXTURES, FLOOR, OAT_FACING_CENTER, WALLS, WAYPOINTS, floorContains } from "./layout.js";
+import { executePilotTask, PILOT_OPERATIONS, validatePilotTask } from "./pilot-actions.js";
+import { pilotReserveUnits } from "./pilot-inventory.js";
 
 export { createStoreInventory, findFloorReturn } from "./inventory.js";
 
@@ -273,6 +275,16 @@ export const CURRENT_CART_SPOT = "here";
 const commandVerbs = { scan: "Scan", navigate: "Navigate to", handoff: "Deliver to", place: "Place on the floor at", return: "Return", inventory: "Report inventory" };
 
 function resolveCommand(task, position, inventory) {
+  if (task?.type === "pilot") {
+    const validated = validatePilotTask(task, { zones: commandTargets, items: commandItems });
+    if (!validated) throw new Error("Choose an available operation with a valid item, location, and reference.");
+    return {
+      summary: PILOT_OPERATIONS[validated.operation].label,
+      task: { ...validated, type: "pilot" },
+      target: commandTargets.get(validated.zoneId),
+      item: commandItems.get(validated.itemId),
+    };
+  }
   if (task?.type === "associate") {
     const { channel, text } = task;
     const message = typeof text === "string" ? text.trim() : "";
@@ -320,6 +332,9 @@ function resolveCommand(task, position, inventory) {
   if (!target) throw new Error(`Unknown store zone: ${zoneId}`);
   if (type === "handoff" && !item) throw new Error("Choose a sample item for the simulated delivery");
   if (type === "place" && !item?.zoneId) throw new Error("Choose a product with a mapped shelf for the floor placement.");
+  if (["handoff", "place"].includes(type) && (inventory.carrying?.assetId || inventory.carrying?.opsOrderId || inventory.carrying?.pilotRestock)) {
+    throw new Error("The cart has an active load. Resume the original workflow to preserve its custody record.");
+  }
   if (inventory.carrying && ["handoff", "place"].includes(type) && inventory.carrying.itemId !== itemId) {
     throw new Error(`The cart is already carrying ${inventory.carrying.label}. Finish with that item before picking up another.`);
   }
@@ -404,7 +419,7 @@ export function createStoreMission({
     coverageTotal: command ? command.task.type === "return" ? 2 : Number(["scan", "place"].includes(command.task.type))
       : floorMission ? commandTargets.size : scenario === "sweep" ? publicTargets.length : (scenario === "path" ? 0 : 1),
     hardware: { mode: "simulated", npu: "ready", grounding: "idle", servoUs: 1500 },
-    inventory: null, inventoryReport: null, payload: null, dialogue: [], log: [],
+    inventory: null, inventoryReport: null, pilotEvidence: null, payload: null, dialogue: [], log: [],
     floorItems: storeInventory.floorItems, shelfVacancies: storeInventory.shelfVacancies, cargo, transfer: null,
   };
   let remaining = 0;
@@ -448,10 +463,17 @@ export function createStoreMission({
     state.focus = { id: target.id, label: command ? commandZoneLabel(target) : targetName(target), position: target.approach };
   }
 
-  function finish(text, result = "complete") {
+  function finish(text, result = "complete", evidence = null) {
     state.done = true;
     state.result = result;
     state.resultSummary = text;
+    if (command?.task.type === "pilot") {
+      state.pilotEvidence = evidence;
+      const pilot = storeInventory.pilot ??= {};
+      const history = pilot.history ??= [];
+      history.push({ operation: command.task.operation, result, summary: text, simulatedMs: Math.round(state.elapsed), evidence });
+      if (history.length > 100) history.shift();
+    }
     state.route = [];
     state.transfer = null;
     state.duration = remaining = 0;
@@ -516,7 +538,7 @@ export function createStoreMission({
     });
   }
 
-  function scan(target, item, checked, { initialQty = 2, phaseKind = "shelf", verificationFailure = "A required QR check could not be reconciled." } = {}) {
+  function scan(target, item, checked, { initialQty = 2, phaseKind = "shelf", verificationFailure = "A required QR check could not be reconciled.", onUnverified } = {}) {
     focus(target);
     if (target.rect) {
       const [x, z, w, d] = target.rect;
@@ -549,6 +571,7 @@ export function createStoreMission({
       state.evidence.push({ targetId: target.id, item: item?.label ?? null, ...result, identified, kind: phaseKind });
       if (!identified) {
         state.checks.evidence = "blocked";
+        if (onUnverified) return onUnverified(result);
         return finish(verificationFailure, "needs-review");
       }
       state.stage++;
@@ -710,7 +733,7 @@ export function createStoreMission({
             home(reserveQty ? "Reserve inventory and coworker acknowledgment recorded." : "Reserve shortage and coworker acknowledgment recorded.");
           });
         });
-      }, { phaseKind: "stock" }));
+      }, { initialQty: pilotReserveUnits(storeInventory, "rolled-oats") ?? 2, phaseKind: "stock" }));
     }, { initialQty: 0 }));
   }
 
@@ -890,7 +913,7 @@ export function createStoreMission({
         .filter(([id]) => !itemId || itemId === id)
         .map(([id, entry]) => ({
           itemId: id, label: entry.label, zoneId: reserve.id, zoneLabel: reserve.name,
-          shelf: null, aisle: null, reserve: id === "rolled-oats" ? 2 : null,
+          shelf: null, aisle: null, reserve: pilotReserveUnits(storeInventory, id),
         }));
     } else {
       const floorCounts = new Map();
@@ -908,12 +931,12 @@ export function createStoreMission({
           floorCounts.delete(key);
           return {
             itemId: id, label: entry.label, zoneId: target.id, zoneLabel: commandZoneLabel(target),
-            shelf, aisle, reserve: id === "rolled-oats" ? 2 : null,
+            shelf, aisle, reserve: pilotReserveUnits(storeInventory, id),
           };
         });
       for (const { floor, count } of floorCounts.values()) {
         rows.push({ itemId: floor.itemId, label: floor.label, zoneId: floor.zoneId, zoneLabel: commandZoneLabel(commandTargets.get(floor.zoneId)),
-          shelf: null, aisle: count, reserve: floor.itemId === "rolled-oats" ? 2 : null });
+          shelf: null, aisle: count, reserve: pilotReserveUnits(storeInventory, floor.itemId) });
       }
       if (!zoneId && (!itemId || itemId === "cereal")) {
         rows.push({ itemId: "cereal", label: "Cereal", zoneId: null, zoneLabel: "Staged sample", shelf: null, aisle: null, reserve: null });
@@ -935,6 +958,10 @@ export function createStoreMission({
   }
 
   function runCommand() {
+    if (command.task.type === "pilot") return executePilotTask(command.task, {
+      state, storeInventory, productLocations, targets: commandTargets, items: commandItems,
+      reserve, dock, drive, scan, captureFrame, wait, record, notify, finish,
+    });
     const { target, item, task: { type, zoneLabel, channel, text } } = command;
     if (type === "associate") {
       if (channel === "voice") {

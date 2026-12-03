@@ -1,5 +1,6 @@
 import { floorPlacementIntent, interpretStoreCommand, isReadOnlyStoreRequest, shelfReturnIntent, storeInventoryIntent } from "./commands.js";
 import { STORE_COMMAND_ITEMS, STORE_COMMAND_ZONES, STORE_MISSIONS } from "./mission.js";
+import { PILOT_OPERATIONS, validatePilotTask } from "./pilot-actions.js";
 
 const channels = new Set(["voice", "text", "phone"]);
 const controls = {
@@ -36,6 +37,7 @@ export function describeAssistantIntent(intent) {
     case "place": return `set down one ${intent.itemId === "milk" ? "carton of milk" : "unit of " + label} on the floor ${zone ? "at " + zone : "beside the cart"}`;
     case "return": return `put ${label} back on its original shelf`;
     case "inventory": return `report the inventory for ${label ?? "the demo catalog"}${zone ? ` at ${zone}` : ""}`;
+    case "pilot": return `${PILOT_OPERATIONS[intent.operation].label.toLowerCase()}${label ? ` for ${label}` : ""}${intent.ref ? ` (${intent.ref})` : ""}${zone ? ` at ${zone}` : ""}${intent.qty ? ` using ${intent.qty} units` : ""}`;
     case "mission": return intent.mission === "restock" ? "open the pitch restock demo" : `run ${STORE_MISSIONS[intent.mission].label.toLowerCase()}`;
     case "associate": return `send Jordan a simulated ${intent.channel} message saying “${intent.text}”`;
     default: return `${intent.action} the current task`;
@@ -48,7 +50,7 @@ const correction = /^(?:actually|instead|i meant|no)(?:\s*[,;:]\s*|\s+)/i;
 const associateRequest = /^(ask|tell|message|text|notify|talk to|speak to|say to|send (?:a )?(?:message|text|notification) to)\s+(?:(?:the|an?|my)\s+)?(?:associate|colleague|co[ -]?worker|staff member|jordan)\b(?:[\s,.:!?—-]+(.*))?$/is;
 const associatePronoun = /^(ask|tell|message|text|notify|talk to|speak to|say to)\s+(?:them|him|her)\b(?:[\s,.:!?—-]+(.*))?$/is;
 const payloadPrefix = /^(?:say|message|send|tell (?:them|jordan))\s*:\s*(.*)$/is;
-const otherStoreActions = new Set(["scan", "navigate", "handoff", "place", "return", "inventory", "mission"]);
+const otherStoreActions = new Set(["scan", "navigate", "handoff", "place", "return", "inventory", "mission", "pilot"]);
 const abandonMessage = /^(?:(?:no|not yet|hold off|forget it|scratch that|never mind)(?:[.!?]*$|[,;:]\s*\S)|(?:cancel|discard|clear) (?:the |that )?(?:message|draft)\b|stop (?:sending|typing|messaging)\b|(?:(?:can|could|would|will) you (?:please )?not|(?:please )?(?:don['’]t|do not|never))\s+(?:send|tell|ask|message|text|notify|call|say)\b)/i;
 const empty = text => !text || /^[\s.,!?;:—-]+$/.test(text);
 
@@ -103,7 +105,7 @@ export function interpretAssociateAction(input, pending = null, { lastItemId, st
     : { ...associateMessage(pending.channel, payload, Boolean(explicitPayload)), ...(!explicitPayload && { confirm: true }) };
 }
 
-const allowedFields = new Set(["action", "mission", "zoneId", "itemId", "placementId", "message", "text", "channel"]);
+const allowedFields = new Set(["action", "mission", "zoneId", "itemId", "placementId", "message", "text", "channel", "operation", "ref", "qty"]);
 
 function unused(intent, names) {
   return names.every(name => intent[name] === undefined || intent[name] === null);
@@ -117,6 +119,11 @@ export function validateAssistantIntent(intent, pending = null, stockContext = {
       || (intent.message != null && typeof intent.message !== "string")) return null;
 
   const { action, mission, zoneId, itemId, placementId, channel, text } = intent;
+  if (action === "pilot") {
+    const task = unused(intent, ["mission", "placementId", "channel", "text"]) && validatePilotTask(intent, { zones, items });
+    return task ? proposal("pilot", `${PILOT_OPERATIONS[task.operation].label}. I’ll check the simulator’s evidence as I go.`, task) : null;
+  }
+  if (!unused(intent, ["operation", "ref", "qty"])) return null;
   if (action === "unsupported") {
     return unused(intent, ["mission", "zoneId", "itemId", "placementId", "channel", "text"])
       ? proposal(action, "I’m not permitted to do that in this simulation. I can scan stock, drive to a mapped stop, or move a tracked item.", { pending })

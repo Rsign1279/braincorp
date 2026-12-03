@@ -3,6 +3,7 @@ import { createServer, request as httpRequest } from "node:http";
 import test from "node:test";
 import deploymentAgent, { handleAgentRequest, handleNodeRequest } from "../api/store-agent.mjs";
 import { createProviderAgent, AssistantProviderError } from "../web/store/provider-agent.js";
+import { PILOT_OPERATIONS } from "../web/store/pilot-actions.js";
 
 const origin = "https://stocktrace.example";
 const wav = Uint8Array.from(Buffer.from(
@@ -19,6 +20,29 @@ const fullProposal = {
   placementId: null, channel: null, text: null, message: "I’ll check the battery shelf.",
 };
 const audio = new Uint8Array([73, 68, 51, 4, 0, 0, 0, 0, 0, 0, 255, 227, 0, 1]);
+
+test("managed requests limit warm-instance concurrency and release slots after completion", async () => {
+  const managed = () => new Request(origin + path, { method: "POST", headers: { "Content-Type": "application/json", Origin: origin }, body: JSON.stringify({ kind: "chat", text: "Scan electronics" }) });
+  const releases = [];
+  let startAll;
+  const started = new Promise(resolve => { startAll = resolve; });
+  const config = { serverXaiKey: "xai-mock-concurrency-test-01", fetchImpl: () => new Promise(resolve => {
+    releases.push(resolve);
+    if (releases.length === 8) startAll();
+  }) };
+  const active = Array.from({ length: 8 }, () => handleAgentRequest(managed(), config));
+  await started;
+  try {
+    const busy = await handleAgentRequest(managed(), config);
+    assert.equal(busy.status, 429);
+    assert.equal((await busy.json()).code, "server_busy");
+    assert.equal(releases.length, 8);
+  } finally {
+    for (const release of releases) release(output(fullProposal));
+  }
+  assert((await Promise.all(active)).every(result => result.ok));
+  assert((await handleAgentRequest(managed(), { ...config, fetchImpl: async () => output(fullProposal) })).ok);
+});
 
 function request(body = { kind: "chat", text: "Scan electronics" }, headers = {}) {
   return new Request(origin + path, {
@@ -323,7 +347,7 @@ test("Groq credentials route to fixed strict JSON chat with a scrubbed prompt", 
       assert.equal(strict, true);
       assert.equal(schema.additionalProperties, false);
       assert(schema.properties.zoneId.enum.includes("electronics"));
-      assert.deepEqual(schema.required, Object.keys(fullProposal));
+      assert.deepEqual(schema.required, [...Object.keys(fullProposal), "operation", "ref", "qty"]);
       assert.deepEqual(JSON.parse(payload.messages[1].content), {
         request: "Check the battery shelf",
         simulator: { status: "Old key: [redacted API key]", zoneId: "electronics" },
@@ -584,7 +608,7 @@ test("the browser discovers a private provider without receiving or keeping its 
 });
 
 test("the deployed route uses its Groq secret for visitors and reveals only provider status", async t => {
-  const names = ["GROQ_API_KEY", "AgentKey", "XAI_API_KEY"];
+  const names = ["GROQ_API_KEY", "AgentKey", "XAI_API_KEY", "STOCKTRACE_FALLBACK_API_KEYS"];
   const originalKeys = names.map(name => process.env[name]);
   t.after(() => names.forEach((name, index) => {
     if (originalKeys[index] === undefined) delete process.env[name];
@@ -681,4 +705,149 @@ test("managed Grok can propose reports and returns only for placements in the cu
     });
     assert.equal(response.status, expected, JSON.stringify(proposal));
   }
+});
+
+test("managed quota and transport failures rotate across distinct configured keys, then skip cooling providers", async () => {
+  const primary = "xai-failover-primary-mock-012345";
+  const secondary = "gsk_failover-secondary-mock-012345";
+  const fallback = "gsk_failover-fallback-mock-012345";
+  const attempts = [];
+  const settings = {
+    serverXaiKey: primary,
+    serverGroqKey: secondary,
+    serverFallbackKeys: `${primary}, invalid-key, ${fallback}`,
+    fetchImpl(url, options) {
+      const secret = options.headers.Authorization.slice(7);
+      attempts.push(secret);
+      for (const candidate of [primary, secondary, fallback]) assert(!options.body.includes(candidate));
+      if (secret === primary) {
+        assert.equal(url, "https://api.x.ai/v1/responses");
+        return Response.json({ confidential: primary }, { status: 429, headers: { "Retry-After": "30" } });
+      }
+      assert.equal(url, "https://api.groq.com/openai/v1/chat/completions");
+      if (secret === secondary) throw new TypeError("Simulated network error");
+      assert.equal(secret, fallback);
+      return groqOutput(fullProposal);
+    },
+  };
+  const makeManaged = () => {
+    const req = request();
+    req.headers.delete("authorization");
+    return req;
+  };
+  const first = await handleAgentRequest(makeManaged(), settings);
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get("x-stocktrace-provider"), "groq");
+  assert.deepEqual(await first.json(), { intent: fullProposal, message: fullProposal.message });
+  assert.deepEqual(attempts, [primary, secondary, fallback]);
+  const second = await handleAgentRequest(makeManaged(), settings);
+  assert.equal(second.status, 200);
+  assert.deepEqual(attempts.slice(3), [fallback]);
+  const personal = await handleAgentRequest(request(undefined, { Authorization: `Bearer ${primary}` }), settings);
+  assert.equal(personal.status, 429);
+  assert.deepEqual(attempts.slice(4), [primary]);
+  assert(!JSON.stringify(await personal.json()).includes(primary));
+});
+
+test("managed failover is bounded, and an exhausted pool receives a bounded retry hint", async () => {
+  const keys = Array.from({ length: 4 }, (_, i) => `xai-all-cooling-mock-${i}-012345`);
+  const seen = [];
+  const makeManaged = () => {
+    const req = request();
+    req.headers.delete("authorization");
+    return req;
+  };
+  const settings = {
+    serverFallbackKeys: keys.join("\n"),
+    fetchImpl(_url, options) {
+      seen.push(options.headers.Authorization.slice(7));
+      return Response.json({ error: "temporary quota" }, { status: 429, headers: { "Retry-After": "999999" } });
+    },
+  };
+  assert.equal((await handleAgentRequest(makeManaged(), settings)).status, 429);
+  assert.deepEqual(seen, keys.slice(0, 3));
+  assert.equal((await handleAgentRequest(makeManaged(), settings)).status, 429);
+  assert.deepEqual(seen, keys);
+  const busy = await handleAgentRequest(makeManaged(), settings);
+  assert.equal(busy.status, 429);
+  assert.equal((await busy.json()).code, "providers_busy");
+  assert(Number(busy.headers.get("retry-after")) > 0 && Number(busy.headers.get("retry-after")) <= 120);
+  assert.deepEqual(seen, keys);
+});
+
+test("the browser attributes the provider that actually served managed chat and speech", async () => {
+  const agent = createProviderAgent({
+    fetchImpl(_url, options) {
+      if (!options.method) return Response.json({ provider: "grok" });
+      const headers = { "X-StockTrace-Provider": "groq" };
+      return JSON.parse(options.body).kind === "voice"
+        ? new Response(wav, { headers: { ...headers, "Content-Type": "audio/wav" } })
+        : Response.json({ message: fullProposal.message, intent: fullProposal }, { headers });
+    },
+  });
+  await agent.connectManaged();
+  assert.equal((await agent.ask("Please scan Electronics.")).provider, "groq");
+  assert.equal((await agent.voice("Standing by.")).type, "audio/wav");
+  assert.equal(agent.provider, "grok");
+  agent.setKey(key);
+  assert.equal((await agent.ask("Please scan Electronics.")).provider, "grok");
+  await assert.rejects(agent.voice("Standing by."), { code: "invalid_audio" });
+});
+
+test("pilot proposals use a registered operation and valid arguments", async () => {
+  const pilot = { ...fullProposal, action: "pilot", operation: "find-stock", zoneId: null, itemId: "milk", ref: null, qty: null };
+  for (const [proposal, status] of [
+    [pilot, 200],
+    [{ ...pilot, itemId: null }, 502],
+    [{ ...pilot, operation: "make-up-stock-count" }, 502],
+    [{ ...pilot, qty: 1000 }, 502],
+    [{ ...pilot, ref: "https://unsupported.example" }, 502],
+    [{ ...fullProposal, operation: "find-stock" }, 502],
+  ]) {
+    const response = await handleAgentRequest(request({ kind: "chat", text: "Search all stock locations for milk." }), {
+      fetchImpl(_url, options) {
+        const payload = JSON.parse(options.body);
+        assert(payload.text.format.schema.properties.action.enum.includes("pilot"));
+        assert.deepEqual(payload.text.format.schema.properties.operation.enum, [...Object.keys(PILOT_OPERATIONS), null]);
+        assert.match(payload.input[0].content, /Pilot operations and argument requirements/);
+        return output(proposal);
+      },
+    });
+    assert.equal(response.status, status, JSON.stringify(proposal));
+    if (status === 200) assert.deepEqual((await response.json()).intent, pilot);
+  }
+});
+
+test("managed speech can fall back after a broken response body without cooling the chat key", async () => {
+  const primary = "xai-audio-stream-break-mock-012345";
+  const fallback = "gsk_audio-stream-backup-mock-012345";
+  const calls = [];
+  const run = kind => {
+    const req = request({ kind, text: "Scan Electronics." });
+    req.headers.delete("authorization");
+    return handleAgentRequest(req, {
+      serverXaiKey: primary,
+      serverGroqKey: fallback,
+      fetchImpl(url) {
+        calls.push(url);
+        if (url.endsWith("/responses")) return output({ ...fullProposal, operation: null, ref: null, qty: null });
+        if (url.endsWith("/tts")) return new Response(new ReadableStream({
+          pull(controller) { controller.error(new TypeError("Simulated provider disconnect after headers")); },
+        }));
+        return new Response(wav);
+      },
+    });
+  };
+  const voice = await run("voice");
+  assert.equal(voice.headers.get("x-stocktrace-provider"), "groq");
+  assert.equal(voice.headers.get("content-type"), "audio/wav");
+  assert.deepEqual(new Uint8Array(await voice.arrayBuffer()), wav);
+  const chat = await run("chat");
+  assert.equal(chat.status, 200);
+  assert.equal(chat.headers.get("x-stocktrace-provider"), "grok");
+  assert.deepEqual(calls, [
+    "https://api.x.ai/v1/tts",
+    "https://api.groq.com/openai/v1/audio/speech",
+    "https://api.x.ai/v1/responses",
+  ]);
 });

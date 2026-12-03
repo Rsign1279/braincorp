@@ -1,0 +1,476 @@
+{
+  "scope": "Local plain-language interpreter, action validator, and seeded store simulation",
+  "measured": {
+    "simulation": true,
+    "physicalCart": false,
+    "liveStore": false,
+    "paidProvider": false,
+    "microphone": false
+  },
+  "timingProfiles": [
+    {
+      "name": "single advance",
+      "ticksMs": [
+        3600000
+      ]
+    },
+    {
+      "name": "variable updates",
+      "ticksMs": [
+        16.7,
+        90,
+        340,
+        700,
+        2500
+      ]
+    },
+    {
+      "name": "delayed updates",
+      "ticksMs": [
+        150,
+        1700,
+        5400,
+        11000
+      ]
+    }
+  ],
+  "cases": 916,
+  "passed": 916,
+  "failed": 0,
+  "simulatedMs": 19740115,
+  "failures": [],
+  "wallMs": 14093,
+  "simulationAssertionScore": 100,
+  "categories": {
+    "legacy commands": {
+      "cases": 27,
+      "passed": 27,
+      "failed": 0
+    },
+    "legacy missions": {
+      "cases": 18,
+      "passed": 18,
+      "failed": 0
+    },
+    "shelf evidence": {
+      "cases": 27,
+      "passed": 27,
+      "failed": 0
+    },
+    "floor provenance": {
+      "cases": 18,
+      "passed": 18,
+      "failed": 0
+    },
+    "associate communication": {
+      "cases": 3,
+      "passed": 3,
+      "failed": 0
+    },
+    "pilot phrases": {
+      "cases": 291,
+      "passed": 291,
+      "failed": 0
+    },
+    "pilot action guards": {
+      "cases": 349,
+      "passed": 349,
+      "failed": 0
+    },
+    "pilot missions": {
+      "cases": 126,
+      "passed": 126,
+      "failed": 0
+    },
+    "reviewer-found language regressions": {
+      "cases": 21,
+      "passed": 21,
+      "failed": 0
+    },
+    "pilot workflow outcomes": {
+      "cases": 36,
+      "passed": 36,
+      "failed": 0
+    }
+  },
+  "operations": {
+    "find-stock": {
+      "cases": 30,
+      "passed": 30,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    },
+    "cycle-count": {
+      "cases": 21,
+      "passed": 21,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    },
+    "reconcile-stock": {
+      "cases": 17,
+      "passed": 17,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    },
+    "audit-planogram": {
+      "cases": 17,
+      "passed": 17,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    },
+    "audit-price-tags": {
+      "cases": 17,
+      "passed": 17,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 0,
+        "needs-review": 3
+      }
+    },
+    "audit-promotion": {
+      "cases": 17,
+      "passed": 17,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 0,
+        "needs-review": 3
+      }
+    },
+    "prioritize-restock": {
+      "cases": 17,
+      "passed": 17,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    },
+    "verify-restock": {
+      "cases": 17,
+      "passed": 17,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    },
+    "restock-stock": {
+      "cases": 27,
+      "passed": 27,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 0,
+        "needs-review": 3
+      }
+    },
+    "receiving-audit": {
+      "cases": 13,
+      "passed": 13,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    },
+    "receive-shipment": {
+      "cases": 19,
+      "passed": 19,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    },
+    "locate-container": {
+      "cases": 17,
+      "passed": 17,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    },
+    "transfer-container": {
+      "cases": 16,
+      "passed": 16,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    },
+    "confirm-handoff": {
+      "cases": 16,
+      "passed": 16,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 0,
+        "needs-review": 3
+      }
+    },
+    "staging-audit": {
+      "cases": 13,
+      "passed": 13,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    },
+    "return-container": {
+      "cases": 13,
+      "passed": 13,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    },
+    "pick-order": {
+      "cases": 16,
+      "passed": 16,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    },
+    "suggest-substitution": {
+      "cases": 13,
+      "passed": 13,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    },
+    "approve-substitution": {
+      "cases": 13,
+      "passed": 13,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    },
+    "stage-order": {
+      "cases": 16,
+      "passed": 16,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 0,
+        "needs-review": 3
+      }
+    },
+    "fulfillment-status": {
+      "cases": 13,
+      "passed": 13,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    },
+    "associate-request": {
+      "cases": 13,
+      "passed": 13,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    },
+    "associate-ack": {
+      "cases": 13,
+      "passed": 13,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 0,
+        "needs-review": 3
+      }
+    },
+    "associate-escalate": {
+      "cases": 13,
+      "passed": 13,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 0,
+        "needs-review": 3
+      }
+    },
+    "associate-close": {
+      "cases": 13,
+      "passed": 13,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 0,
+        "needs-review": 3
+      }
+    },
+    "shift-summary": {
+      "cases": 16,
+      "passed": 16,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    },
+    "customer-guide": {
+      "cases": 13,
+      "passed": 13,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    },
+    "checkout-assist": {
+      "cases": 13,
+      "passed": 13,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    },
+    "checkout-escalate": {
+      "cases": 13,
+      "passed": 13,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    },
+    "inspect-conditions": {
+      "cases": 37,
+      "passed": 37,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 0,
+        "needs-review": 3
+      }
+    },
+    "recheck-obstruction": {
+      "cases": 28,
+      "passed": 28,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 0,
+        "needs-review": 3
+      }
+    },
+    "check-expiry": {
+      "cases": 25,
+      "passed": 25,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 0,
+        "needs-review": 3
+      }
+    },
+    "check-rotation": {
+      "cases": 25,
+      "passed": 25,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 0,
+        "needs-review": 3
+      }
+    },
+    "check-cold-chain": {
+      "cases": 28,
+      "passed": 28,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 0,
+        "needs-review": 3
+      }
+    },
+    "find-recall": {
+      "cases": 25,
+      "passed": 25,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 0,
+        "needs-review": 3
+      }
+    },
+    "verify-hold": {
+      "cases": 28,
+      "passed": 28,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    },
+    "report-damage": {
+      "cases": 28,
+      "passed": 28,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 0,
+        "needs-review": 3
+      }
+    },
+    "track-go-backs": {
+      "cases": 25,
+      "passed": 25,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    },
+    "audit-seasonal": {
+      "cases": 25,
+      "passed": 25,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 0,
+        "needs-review": 3
+      }
+    },
+    "check-opening": {
+      "cases": 25,
+      "passed": 25,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 0,
+        "needs-review": 3
+      }
+    },
+    "check-closing": {
+      "cases": 25,
+      "passed": 25,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 0,
+        "needs-review": 3
+      }
+    },
+    "review-interruption": {
+      "cases": 25,
+      "passed": 25,
+      "failed": 0,
+      "missionOutcomes": {
+        "complete": 3,
+        "needs-review": 0
+      }
+    }
+  }
+}

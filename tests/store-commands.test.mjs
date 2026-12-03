@@ -10,6 +10,23 @@ const intent = (text, pending) => {
   return Object.fromEntries(Object.entries({ action, mission, zoneId, itemId }).filter(([, value]) => value !== undefined));
 };
 
+test("pilot wording honors the requested scope and yields to explicit controls", () => {
+  assert.equal(command("Please inspect damaged stock in receiving").operation, "report-damage");
+  assert.equal(command("Please inspect damaged stock in receiving").zoneId, "dock");
+  assert.equal(command("Can you find the barcode for whole grain oats?").operation, "find-stock");
+  assert.equal(command("Look across all the endcaps for rechargeable AA batteries").itemId, "rechargeable-aa");
+  assert.equal(command("At the end of my shift, show me the open work and handoff").operation, "shift-summary");
+  assert.equal(command("Check whether the recalled stock is in quarantine").operation, "verify-hold");
+  assert.equal(command("Head to aisle 8, then check the milk cooler").action, "clarify");
+  assert.equal(command("Hold on for a second").action, "pause");
+  assert.equal(command("Keep going on the mission").action, "resume");
+  assert.equal(command("Find milk, never mind").action, "cancel");
+  assert.equal(command("Take damaged stock to claims").action, "unsupported");
+  for (const quantity of ["-1", "−2", "negative 2", "2.5", "1/2"]) {
+    assert.equal(command(`Restock ${quantity} units of oats`).action, "clarify");
+  }
+});
+
 test("plain-language whole-store floor search and cleanup are distinct missions", () => {
   assert.equal(command("Search the whole store for items on the ground").mission, "floor-search");
   assert.equal(command("Check the entire store including the back room for dropped products").mission, "floor-search");
@@ -203,10 +220,12 @@ test("natural stock requests preserve the explicitly requested product and locat
   for (const text of ["Go to Aisle 8 and scan the shelves", "Drive to Aisle 8 and inspect the shelf", "Go to Aisle 8 and scan Aisle 8"]) {
     assert.deepEqual(intent(text), { action: "scan", zoneId: "aisle-08" }, text);
   }
-  for (const text of ["Go to Electronics and scan Aisle 8", "Go to Electronics and scan Toys for batteries"]) {
-    assert.equal(command(text).handled, true, text);
-    assert.equal(command(text).action, "unsupported", text);
-  }
+  const twoStops = command("Go to Electronics and scan Aisle 8");
+  assert.equal(twoStops.action, "clarify");
+  assert.deepEqual(twoStops.pending.choices, ["electronics", "aisle-08"]);
+  const conflicting = command("Go to Electronics and scan Toys for batteries");
+  assert.equal(conflicting.handled, true);
+  assert.equal(conflicting.action, "unsupported");
 });
 
 test("explicit reserve checks distinguish the oats exercise from other inventory and room scans", () => {

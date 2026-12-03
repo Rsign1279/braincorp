@@ -185,6 +185,22 @@ export function createProductSample(id, label = "Sample") {
   return group;
 }
 
+export function createContainerSample(id, label) {
+  const group = new T.Group();
+  const finish = packagePrint(`container-${id}`, label);
+  const shell = new T.MeshStandardMaterial({ color: 0x35536b, roughness: .74 });
+  const rim = new T.MeshStandardMaterial({ color: 0x758b9b, roughness: .64 });
+  box(group, cube, shell, [.37, .025, .27], [0, .013, 0]);
+  for (const direction of [-1, 1]) {
+    box(group, cube, shell, [.37, .16, .019], [0, .085, direction * .127]);
+    box(group, cube, shell, [.019, .16, .257], [direction * .176, .085, 0]);
+    box(group, cube, rim, [.384, .027, .027], [0, .165, direction * .132]);
+    box(group, cube, rim, [.027, .027, .28], [direction * .183, .165, 0]);
+    box(group, card, finish.print, [.10, .13, 1], [0, .088, direction * .138], direction < 0 ? Math.PI : 0);
+  }
+  return group;
+}
+
 /** One draw call for the non-dairy shelf samples across all mapped departments. */
 export function createShelfSampleBatch(entries, constrained) {
   const items = new Map(entries.map(({ itemId, label }) => [itemId, label]));

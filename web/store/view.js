@@ -1,5 +1,6 @@
 import { AISLES, DEPARTMENTS, FIXTURES, FLOOR } from "./layout.js";
 import { createStoreInventory, createStoreMission, STORE_MISSIONS } from "./mission.js";
+import { PILOT_OPERATIONS } from "./pilot-actions.js";
 import { createStoreScene } from "./scene.js";
 import { createCommandDesk } from "./command-desk.js";
 import { createAssistantOrb } from "./assistant-orb.js";
@@ -126,8 +127,8 @@ function download(blob, filename) {
 }
 
 function saveReport(state, wasCancelled = false) {
-  const { scenario, result, elapsed, visited, counters, checks, dialogue, payload, log, evidence, pathEvidence, mapRevision, inventory, inventoryReport, floorItems, floorAudit, cargo } = state;
-  const data = { mode: "simulation", scenario, result: wasCancelled ? "cancelled" : result, simulatedMs: Math.round(elapsed), visited, counters, checks, evidence, pathEvidence, mapRevision, inventory, inventoryReport, floorItems, floorAudit, cargo, dialogue, payload, log };
+  const { scenario, task, result, elapsed, visited, counters, checks, dialogue, payload, log, evidence, pathEvidence, mapRevision, inventory, inventoryReport, floorItems, floorAudit, cargo, pilotEvidence } = state;
+  const data = { mode: "simulation", scenario, task, result: wasCancelled ? "cancelled" : result, simulatedMs: Math.round(elapsed), visited, counters, checks, evidence, pathEvidence, mapRevision, inventory, inventoryReport, floorItems, floorAudit, cargo, dialogue, payload, log, pilotEvidence };
   download(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), `stocktrace-store-${scenario}.json`);
 }
 
@@ -241,6 +242,14 @@ export function buildStore() {
           <div><h4>Customer and associate dialogue</h4><ol class="ops-dialogue"></ol></div>
         </div>
       </section>
+      <section class="ops-card ops-pilot-evidence" id="ops-pilot-evidence" aria-labelledby="ops-pilot-result-title" hidden>
+        <div class="ops-panel-title"><div><h3 id="ops-pilot-result-title" tabindex="-1">Workflow evidence</h3><p data-field="pilot-summary"></p></div></div>
+        <pre data-field="pilot-evidence"></pre>
+      </section>
+      <details class="ops-card ops-pilot-catalog">
+        <summary>Try a store workflow</summary>
+        <div></div>
+      </details>
       <p class="ops-drawer-note">Reference floor plan. Distances, inventory, sensors, and associate messages are simulated.</p>
     </aside>
     <span class="ops-sr" role="status" data-field="announce"></span>`;
@@ -383,7 +392,7 @@ export function buildStore() {
     const confirmation = completedTransfer && {
       placed: "Floor drop recorded",
       restored: inventory ? "Original shelf slot verified" : "",
-      delivered: "Associate handoff acknowledged",
+      delivered: state.payload?.status === "acknowledged" ? "Associate handoff acknowledged" : "Destination verified",
     }[state.cargo.status];
     const floorProgress = !cancelled && started && state.floorAudit
       ? `${state.counters.floorZones}/${state.coverageTotal} floor stops · ${state.counters.floorFound} found · ${state.counters.floorReturned} returns verified` : "";
@@ -392,7 +401,7 @@ export function buildStore() {
     find(".ops-inventory").hidden = !inventory && !state.cargo;
     if (state.cargo) {
       put("item", state.cargo.label);
-      put("inventory", { staged: "Awaiting pickup at the service dock", carrying: "On the simulated cart", delivered: "Simulated delivery acknowledged", placed: "Placed on the floor", restored: inventory ? "Verified on its original shelf" : "On its original shelf · verification incomplete" }[state.cargo.status]);
+      put("inventory", { staged: "Awaiting pickup at the service dock", carrying: "On the simulated cart", delivered: state.payload?.status === "acknowledged" ? "Simulated delivery acknowledged" : "Verified at the destination", placed: "Placed on the floor", restored: inventory ? "Verified on its original shelf" : "On its original shelf · verification incomplete" }[state.cargo.status]);
     } else if (inventory) {
       put("item", inventory.item);
       const counts = [];
@@ -467,6 +476,7 @@ export function buildStore() {
     pitchIsLast = false;
     lastTick = 0;
     lastEvent = lastDialogue = null;
+    find(".ops-pilot-evidence").hidden = true;
     if (options.scenario) opt("mission").value = options.scenario;
     refresh();
   }
@@ -554,13 +564,13 @@ export function buildStore() {
       const intent = validateAssistantIntent(reply.intent, taskContext, storeInventory);
       if (!intent) return readOnly ? idleReply : localReply;
       if (taskContext?.prompt && intent.action === "clarify") return taskContext.prompt;
-      if (["help", "clarify"].includes(intent.action)) return { text: reply.message || intent.message, provider: true };
+      if (["help", "clarify"].includes(intent.action)) return { text: reply.message || intent.message, provider: reply.provider ?? true };
       if (intent.action === "unsupported") return intent.message;
       if (readOnly) return intent.action === "status" ? currentStatus() : idleReply;
       if (intent.action === "status") return dispatch(intent);
       if (taskContext?.prompt) return taskContext.prompt;
       proposedCommand = intent;
-      return { text: `Do you want me to ${describeAssistantIntent(intent)}? Say “yes” to confirm.`, provider: true };
+      return { text: `Do you want me to ${describeAssistantIntent(intent)}? Say “yes” to confirm.`, provider: reply.provider ?? true };
     } catch (error) {
       if (signal?.aborted) return;
       const reason = error instanceof AssistantProviderError ? error.message : "The assistant provider couldn’t respond.";
@@ -568,7 +578,7 @@ export function buildStore() {
     }
   }
 
-  const dispatchable = ["scan", "navigate", "handoff", "place", "return", "inventory", "mission", "associate"];
+  const dispatchable = ["scan", "navigate", "handoff", "place", "return", "inventory", "mission", "associate", "pilot"];
   function dispatch(result) {
     const report = getPitchRun();
     if (!dispatchable.includes(result.action)) pending = result.pending ?? null;
@@ -617,6 +627,7 @@ export function buildStore() {
       case "inventory":
       case "mission":
       case "associate":
+      case "pilot":
         if (pitchIsLast && report && !report.done) return "The pitch proof is paused. Say “resume” to reopen it or “cancel” to start another task.";
         if (started && !mission.state.done && !cancelled) return `I’m already on a task. ${currentStatus()} Cancel it before starting another.`;
         if (result.mission === "restock") {
@@ -633,6 +644,7 @@ export function buildStore() {
             : { task: {
                 type: result.action, zoneId: result.zoneId, itemId: result.itemId, placementId: result.placementId,
                 channel: result.channel, text: result.text,
+                operation: result.operation, ref: result.ref, qty: result.qty,
               }, ...safePose() };
           prepare(options, true, true);
           pending = null;
@@ -670,6 +682,24 @@ export function buildStore() {
 
   function showCommandOutcome(state) {
     const row = desk.outcome(currentStatus());
+    if (state.pilotEvidence && row) {
+      const panel = find(".ops-pilot-evidence");
+      const evidenceButton = document.createElement("button");
+      evidenceButton.type = "button";
+      evidenceButton.className = "ops-result-link";
+      evidenceButton.textContent = "View evidence";
+      evidenceButton.setAttribute("aria-controls", panel.id);
+      evidenceButton.addEventListener("click", () => {
+        put("pilot-summary", state.resultSummary);
+        put("pilot-evidence", JSON.stringify(state.pilotEvidence, null, 2));
+        panel.hidden = false;
+        showTelemetry(true);
+        panel.scrollIntoView({ block: "start" });
+        panel.querySelector("h3").focus({ preventScroll: true });
+      });
+      row.append(evidenceButton);
+      row.parentElement.scrollTop = row.parentElement.scrollHeight;
+    }
     if (!state.inventoryReport?.rows.length) return;
     const button = document.createElement("button");
     button.type = "button";
@@ -701,7 +731,7 @@ export function buildStore() {
         running = false;
         const { state } = mission;
         const { task, evidence, result } = state;
-        if (result === "complete" && ["place", "handoff", "return", "inventory"].includes(task?.type) && task.itemId) {
+        if (result === "complete" && ["place", "handoff", "return", "inventory", "pilot"].includes(task?.type) && task.itemId) {
           lastItemId = task.itemId;
         } else if (result === "complete" && task?.type === "scan") {
           const verified = evidence.findLast(frame => frame.identified && frame.sku)?.sku.toLowerCase();
@@ -781,6 +811,23 @@ export function buildStore() {
   }));
 
   const telemetry = find(".ops-telemetry");
+  const workflowCatalog = find(".ops-pilot-catalog");
+  workflowCatalog.addEventListener("toggle", () => {
+    const list = workflowCatalog.querySelector("div");
+    if (!workflowCatalog.open || list.childElementCount) return;
+    for (const { examples } of Object.values(PILOT_OPERATIONS)) {
+      if (!examples?.length) continue;
+      const example = document.createElement("button");
+      example.type = "button";
+      example.className = "ops-secondary";
+      example.textContent = examples[0];
+      example.addEventListener("click", () => {
+        showTelemetry(false);
+        desk.setDraft(examples[0]);
+      });
+      list.append(example);
+    }
+  });
   const narrowTelemetry = window.matchMedia("(max-width: 510px)");
   const updateTelemetryFocus = () => { stage.inert = narrowTelemetry.matches && !telemetry.hidden; };
   narrowTelemetry.addEventListener("change", updateTelemetryFocus);

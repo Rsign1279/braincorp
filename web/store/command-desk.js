@@ -87,7 +87,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     row.dataset.sender = who;
     const name = document.createElement("small");
     const body = document.createElement("p");
-    const providerName = provider && assistantProviderNames[agent.provider];
+    const providerName = provider && assistantProviderNames[typeof provider === "string" ? provider : agent.provider];
     name.textContent = who === "assistant" ? (providerName ? `StockTrace · ${providerName}` : "StockTrace") : who === "voice" ? "You · Voice transcript" : "You";
     body.textContent = text;
     row.append(name, body);
@@ -272,6 +272,13 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
       else if (speechStatus.textContent === preparingVoice) speechStatus.textContent = muted ? "Microphone muted. You can still type requests." : ready;
     },
     setStatus(text) { if (status.textContent !== text) status.textContent = text; },
+    setDraft(text) {
+      if (typeof text !== "string" || !text.trim() || text !== redactAssistantKeys(text)) return;
+      if (content.hidden) toggle.click();
+      input.value = text.trim().slice(0, input.maxLength);
+      relay.disabled = false;
+      input.focus();
+    },
     cancelRequest: stopRequest,
     openSettings,
     providerReady() {

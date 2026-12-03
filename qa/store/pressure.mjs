@@ -6,10 +6,11 @@ import { createStoreMission, STORE_MISSIONS } from "../../web/store/mission.js";
 
 const started = performance.now();
 const inputs = [16.7, 93, 180, 384, 725, 1500, 3250, 8000];
+const qrMissions = new Set(["sweep", "stock", "assist"]);
 const results = { passes: 0, held: 0, decodedLocations: 0, pathwayScans: 0, handoffs: 0, simulatedMs: 0, completionByMission: {} };
 for (let round = 0; round < 16; round++) {
   for (const scenario of Object.keys(STORE_MISSIONS)) {
-    const blocked = round % 4 === 3 && scenario !== "path";
+    const blocked = round % 4 === 3 && qrMissions.has(scenario);
     const mission = createStoreMission({
       scenario,
       captureFrame: labels => capture(blocked ? [null, ...labels.slice(1)] : labels),

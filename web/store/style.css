@@ -323,6 +323,11 @@ body.fx .store-ops .ops-key-form p { margin: 0 0 10px; color: var(--ops-muted); 
 .ops-drawer-head h3 { margin: 0; font: 650 20px/1.15 var(--font-display, system-ui); }
 body.fx .store-ops :is(.ops-drawer-head p,.ops-drawer-note) { margin: 0; color: var(--ops-muted); font-size: 12px; }
 .ops-card { margin: 0 0 8px; border: 1px solid var(--ops-line); background: var(--ops-panel); }
+.ops-pilot-evidence pre { margin: 0 10px 10px; max-height: 22rem; overflow: auto; font: 12px/1.45 var(--ops-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ops-pilot-catalog { padding: 10px; }
+.ops-pilot-catalog summary { cursor: pointer; font-weight: 650; }
+.ops-pilot-catalog > div { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 8px; }
+.ops-pilot-catalog button { text-align: left; }
 .ops-panel-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 10px; min-height: 43px; }
 .ops-panel-title h3 { margin: 0; color: var(--ops-white); font-size: 15px; font-weight: 710; }
 body.fx .store-ops .ops-panel-title p { margin: 2px 0 0; color: var(--ops-muted); font-size: 12px; line-height: 1.35; }

@@ -5,6 +5,8 @@ const FAILURE_TEXT = {
   key_required: "Enter a valid Groq or xAI API key to connect.",
   key_rejected: "rejected this key or its permissions.",
   credits_required: "Check the API balance for this key.",
+  providers_busy: "The configured assistant providers are cooling down. Try again shortly.",
+  server_busy: "StockTrace is handling other provider requests. Try again shortly.",
   rate_limited: "is rate limited. Try again shortly.",
   timed_out: "took too long to respond.",
   invalid_text: "Enter a short message without API credentials.",
@@ -68,11 +70,14 @@ export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } 
     }
     if (active.aborted) throw new AssistantProviderError("disconnected");
     if (signal?.aborted) throw signal.reason;
+    const attributed = response.headers.get("X-StockTrace-Provider");
+    const actualProvider = Object.hasOwn(assistantProviderNames, attributed) && (!key || attributed === connectedProvider)
+      ? attributed : connectedProvider;
     if (!response.ok) {
       const body = await response.json().catch(() => null);
-      throw new AssistantProviderError(body?.code, connectedProvider);
+      throw new AssistantProviderError(body?.code, actualProvider);
     }
-    return { response, active, connectedProvider };
+    return { response, active, actualProvider };
   }
 
   return {
@@ -107,19 +112,19 @@ export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } 
     },
     clearKey() { updateKey("", defaultProvider, Boolean(defaultProvider)); },
     async ask(text, { context, pending, history, signal } = {}) {
-      const { response, active, connectedProvider } = await post({ kind: "chat", text, context, pending, history }, signal);
+      const { response, active, actualProvider } = await post({ kind: "chat", text, context, pending, history }, signal);
       const proposal = await response.json().catch(() => null);
       if (active.aborted) throw new AssistantProviderError("disconnected");
       if (signal?.aborted) throw signal.reason;
       if (typeof proposal?.message !== "string" || !proposal.intent || typeof proposal.intent !== "object" || Array.isArray(proposal.intent)) {
-        throw new AssistantProviderError("invalid_intent", connectedProvider);
+        throw new AssistantProviderError("invalid_intent", actualProvider);
       }
-      return proposal;
+      return { ...proposal, provider: actualProvider };
     },
     async voice(text, { signal } = {}) {
-      const { response, active, connectedProvider } = await post({ kind: "voice", text }, signal);
-      const expectedType = connectedProvider === "groq" ? "audio/wav" : "audio/mpeg";
-      if (response.headers.get("content-type")?.split(";")[0] !== expectedType) throw new AssistantProviderError("invalid_audio", connectedProvider);
+      const { response, active, actualProvider } = await post({ kind: "voice", text }, signal);
+      const expectedType = actualProvider === "groq" ? "audio/wav" : "audio/mpeg";
+      if (response.headers.get("content-type")?.split(";")[0] !== expectedType) throw new AssistantProviderError("invalid_audio", actualProvider);
       const blob = await response.blob();
       if (active.aborted) throw new AssistantProviderError("disconnected");
       if (signal?.aborted) throw signal.reason;

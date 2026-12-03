@@ -314,6 +314,60 @@ test("Groq discards invalid outputs and sends the key only to its chat API", asy
   }
 });
 
+test("Groq output fields must match their action and describe a complete simulator command", async () => {
+  const authorization = { Authorization: `Bearer ${groqKey}` };
+  const reply = {
+    action: "help", mission: null, zoneId: null, itemId: null,
+    channel: null, text: null, message: "Here’s what I can do.",
+  };
+  const accepted = [
+    reply,
+    { ...reply, action: "clarify", message: "Which aisle?" },
+    { ...reply, action: "status" },
+    { ...reply, action: "pause" },
+    { ...reply, action: "resume" },
+    { ...reply, action: "cancel" },
+    { ...reply, action: "scan", zoneId: "aisle-08" },
+    { ...reply, action: "scan", zoneId: "aisle-08", itemId: "milk" },
+    { ...reply, action: "navigate", zoneId: "electronics" },
+    { ...reply, action: "handoff", zoneId: "customer-service", itemId: "cereal" },
+    { ...reply, action: "place", zoneId: "here", itemId: "milk" },
+    { ...reply, action: "mission", mission: "sweep" },
+    { ...reply, action: "mission", mission: "stock", itemId: "rolled-oats" },
+    { ...reply, action: "associate", channel: "phone", text: "Meet me at the dock." },
+  ];
+  const rejected = [
+    { ...reply, zoneId: "electronics" },
+    { ...reply, action: "clarify", itemId: "milk" },
+    { ...reply, action: "status", mission: "sweep" },
+    { ...reply, action: "cancel", zoneId: "aisle-08" },
+    { ...reply, action: "scan", zoneId: "here" },
+    { ...reply, action: "scan", zoneId: null },
+    { ...reply, action: "navigate", zoneId: "electronics", itemId: "milk" },
+    { ...reply, action: "handoff", zoneId: "customer-service" },
+    { ...reply, action: "place", zoneId: "here" },
+    { ...reply, action: "place", zoneId: "here", itemId: "cereal" },
+    { ...reply, action: "mission", mission: "sweep", itemId: "rolled-oats" },
+    { ...reply, action: "mission", mission: "stock", itemId: "milk" },
+    { ...reply, action: "associate", channel: "phone" },
+    { ...reply, action: "associate", channel: "phone", text: "..." },
+    { ...reply, action: "associate", zoneId: "electronics", channel: "phone", text: "Meet me there." },
+  ];
+  for (const intent of accepted) {
+    const response = await handleAgentRequest(request(undefined, authorization), { fetchImpl: () => groqOutput(intent) });
+    assert.equal(response.status, 200, JSON.stringify(intent));
+    assert.deepEqual((await response.json()).intent, intent);
+  }
+  for (const intent of rejected) {
+    const response = await handleAgentRequest(request(undefined, authorization), { fetchImpl: () => groqOutput(intent) });
+    assert.equal(response.status, 502, JSON.stringify(intent));
+    assert.equal((await response.json()).code, "invalid_intent");
+  }
+  const invalid = await handleAgentRequest(request(undefined, authorization), { fetchImpl: () => new Response("<html>") });
+  assert.equal(invalid.status, 502);
+  assert.equal((await invalid.json()).code, "invalid_intent");
+});
+
 test("switching providers aborts old requests and Groq only supports browser voice", async () => {
   let finishOld;
   let oldSignal;

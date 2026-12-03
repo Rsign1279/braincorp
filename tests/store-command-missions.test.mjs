@@ -44,6 +44,19 @@ test("directed scans use the matching sample frame and park at the named zone", 
   }
 });
 
+test("a full sweep and directed shelf checks use the same stock after a pickup", () => {
+  const storeInventory = createStoreInventory();
+  const place = createStoreMission({ task: { type: "place", zoneId: "here", itemId: "milk" }, storeInventory });
+  assert.equal(place.advance(1_000_000).result, "complete");
+  const sweep = createStoreMission({ scenario: "sweep", storeInventory }).advance(1_000_000);
+  assert.equal(sweep.result, "complete");
+  for (const [zoneId, itemId, expected] of [["milk", "milk", 1], ["aisle-08", "rolled-oats", 2], ["electronics", "rechargeable-aa", 2]]) {
+    const scan = createStoreMission({ task: { type: "scan", zoneId, itemId }, storeInventory }).advance(1_000_000);
+    assert.equal(scan.inventory.shelf, expected, zoneId);
+    assert.equal(sweep.evidence.find(frame => frame.targetId === zoneId).visibleQty, expected, zoneId);
+  }
+});
+
 test("a missing identity or a different sample cannot complete the requested item scan", () => {
   const task = { type: "scan", zoneId: "electronics", itemId: "rolled-oats" };
   const wrong = createStoreMission({ task }).advance(1_000_000);
@@ -114,6 +127,32 @@ test("delivery returns to the dock for pickup and waits at the target until the 
   assert.equal(state.evidence.length, 0);
   assert.match(state.resultSummary, /Simulated delivery complete/);
   assert.doesNotMatch(state.resultSummary, /restock|verified/i);
+});
+
+test("a loaded handoff survives interruption and can be redirected without a second pickup", () => {
+  const storeInventory = createStoreInventory();
+  const task = { type: "handoff", zoneId: "entrance-west", itemId: "cereal" };
+  const first = createStoreMission({ task, storeInventory });
+  first.advance(2_500);
+  assert.equal(first.state.cargo.status, "carrying");
+  assert.equal(storeInventory.carrying?.itemId, "cereal");
+
+  const move = createStoreMission({
+    task: { type: "navigate", zoneId: "cross-aisle" }, initialPosition: first.state.position, storeInventory,
+  }).advance(1_000_000);
+  assert.equal(move.cargo?.status, "carrying");
+  assert.throws(() => createStoreMission({ task: { ...task, itemId: "milk" }, storeInventory }), /already carrying Cereal/);
+
+  const continued = createStoreMission({ task: { ...task, zoneId: "electronics" }, initialPosition: move.position, storeInventory });
+  const done = continued.advance(1_000_000);
+  assert.deepEqual(done.visited, ["electronics"]);
+  assert.equal(done.result, "complete");
+  assert.equal(done.cargo.status, "delivered");
+  assert.equal(done.cargo.pickedUpAt, 0);
+  assert(done.cargo.deliveredAt > done.cargo.pickedUpAt);
+  assert.equal(done.log.some(entry => entry.text.startsWith("Simulated pickup")), false);
+  assert.equal(storeInventory.carrying, null);
+  assert.equal(first.state.cargo.status, "carrying");
 });
 
 test("invalid destinations, loadouts, and starting poses are rejected explicitly", () => {

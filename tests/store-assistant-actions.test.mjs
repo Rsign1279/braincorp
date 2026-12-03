@@ -26,10 +26,39 @@ test("a missing message prompts and keeps its channel, but mission controls stay
   assert.equal(interpretAssociateAction("Cancel", prompt.pending), null);
   assert.equal(interpretAssociateAction("Status", prompt.pending), null);
   assert.equal(interpretAssociateAction("...", prompt.pending).action, "clarify");
-  assert.equal(interpretAssociateAction("Check Aisle 8, please.", prompt.pending).text, "Check Aisle 8, please.");
-  assert.equal(interpretAssociateAction("Please check Aisle 8.", prompt.pending).text, "Please check Aisle 8.");
+  assert.equal(interpretAssociateAction("Check Aisle 8, please.", prompt.pending), null);
+  assert.equal(interpretAssociateAction("Please check Aisle 8.", prompt.pending), null);
+  assert.equal(interpretAssociateAction("Say: Please check Aisle 8.", prompt.pending).text, "Please check Aisle 8.");
+  assert.equal(interpretAssociateAction("The oats are ready at Aisle 8.", prompt.pending).text, "The oats are ready at Aisle 8.");
   assert.equal(interpretAssociateAction("Actually, text them: Send 2 Cases.", prompt.pending).channel, "phone");
   assert.equal(interpretAssociateAction("Actually, scan aisle eight.", prompt.pending), null);
+});
+
+test("a pending associate message yields to a new task or a question and can be discarded", () => {
+  const { pending } = interpretAssociateAction("Text Jordan");
+  for (const input of [
+    "No, scan aisle 8", "Can you go to Electronics?", "How do you verify a restock?", "Don't scan Aisle 8",
+    "Can you pause it", "Resume the cart", "Never mind, stop the cart", "Cancel my request",
+    "Cancel the current task", "Can you stop what you are doing?", "Pause the current mission",
+    "Take two cartons of milk to Electronics", "Put milk on the shelf", "Go to Electronics and scan Aisle 8",
+  ]) {
+    assert.equal(interpretAssociateAction(input, pending), null, input);
+  }
+  for (const input of [
+    "Don’t send it", "Don’t tell Jordan yet", "Could you not send that?", "Forget it", "Hold off", "Not yet", "Cancel the message", "Stop sending",
+  ]) {
+    const action = interpretAssociateAction(input, pending);
+    assert.equal(action?.action, "clarify", input);
+    assert.equal(action.pending, null, input);
+  }
+  assert.equal(interpretAssociateAction("Tell Jordan: Don't block Aisle 8", pending).text, "Don't block Aisle 8");
+  const quotedControl = interpretAssociateAction("Say: Cancel my request", pending);
+  assert.equal(quotedControl.text, "Cancel my request");
+  assert.equal(quotedControl.explicit, true);
+  assert.equal(interpretAssociateAction("Tell Jordan: Check Aisle 8, but don't start yet").explicit, true);
+  for (const input of ["Call Jordan", "Email Jordan", "Tell Alex instead", "Tell Jordan and Alex about milk"]) {
+    assert.equal(interpretAssociateAction(input, pending).action, "clarify", input);
+  }
 });
 
 test("associate parsing does not reinterpret other commands, negation, or unknown recipients", () => {

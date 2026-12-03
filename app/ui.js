@@ -385,6 +385,12 @@ const wedge = createWedgeParser();
 let wedgeBusy = false;
 document.addEventListener("keydown", async (ev) => {
   if (ev.isComposing) return;
+  if (ev.key === " " && ev.target.closest?.(
+    "button, summary, input[type=button], input[type=submit], input[type=reset], input[type=checkbox], input[type=radio], input[type=file], [role=button], [role=checkbox], [role=radio], [role=switch]"
+  )) {
+    wedge.reset();
+    return;
+  }
   const result = wedge.pushKey({
     key: ev.key,
     at: typeof performance !== "undefined" ? performance.now() : Date.now(),

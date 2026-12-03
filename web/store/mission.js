@@ -271,8 +271,8 @@ function resolveCommand(task, position, inventory) {
   if (itemId !== null && !item) throw new Error(`Unknown store item: ${task.itemId}`);
   if (type === "handoff" && !item) throw new Error("Choose a sample item for the simulated delivery");
   if (type === "place" && !item?.zoneId) throw new Error("Choose a product with a mapped shelf for the floor placement.");
-  if (inventory.carrying && (type === "handoff" || type === "place" && inventory.carrying.itemId !== itemId)) {
-    throw new Error(`The cart is already carrying ${inventory.carrying.label}. Put it down first.`);
+  if (inventory.carrying && ["handoff", "place"].includes(type) && inventory.carrying.itemId !== itemId) {
+    throw new Error(`The cart is already carrying ${inventory.carrying.label}. Finish with that item before picking up another.`);
   }
   const zoneLabel = commandZoneLabel(target);
   const detail = item && type !== "navigate" ? ` · ${item.label}` : "";
@@ -328,6 +328,12 @@ export function createStoreMission({
   const activeScenario = command ? "command" : scenario;
   const destination = command?.target ?? dock;
   const taskSummary = command?.summary ?? STORE_MISSIONS[scenario].summary;
+  let cargo = null;
+  if (storeInventory.carrying) {
+    cargo = { ...storeInventory.carrying, pickedUpAt: 0 };
+  } else if (command?.task.type === "handoff") {
+    cargo = { itemId: command.task.itemId, label: command.item.label, status: "staged", pickedUpAt: null, deliveredAt: null };
+  }
   const state = {
     scenario: activeScenario, summary: taskSummary, task: command?.task ?? null,
     phase: "Briefing", phaseKind: "briefing", stage: 0,
@@ -347,10 +353,7 @@ export function createStoreMission({
     coverageTotal: command ? Number(["scan", "place"].includes(command.task.type)) : scenario === "sweep" ? publicTargets.length : (scenario === "path" ? 0 : 1),
     hardware: { mode: "simulated", npu: "ready", grounding: "idle", servoUs: 1500 },
     inventory: null, payload: null, dialogue: [], log: [],
-    floorItems: storeInventory.floorItems,
-    cargo: command?.task.type === "handoff" ? {
-      itemId: command.task.itemId, label: command.item.label, status: "staged", pickedUpAt: null, deliveredAt: null,
-    } : storeInventory.carrying,
+    floorItems: storeInventory.floorItems, cargo,
   };
   let remaining = 0;
   let nextAction;
@@ -444,7 +447,7 @@ export function createStoreMission({
     });
   }
 
-  function scan(target, item, qty, checked, phaseKind = "shelf") {
+  function scan(target, item, checked, { initialQty = 2, phaseKind = "shelf" } = {}) {
     focus(target);
     if (target.rect) {
       const [x, z, w, d] = target.rect;
@@ -459,7 +462,7 @@ export function createStoreMission({
       const labels = [`ST:BAY:${expectedBay}`];
       if (item) {
         // Backplane markers appear in the virtual frame only when a facing is empty.
-        const available = Math.max(0, qty - (storeInventory.pickedByZone.get(target.id) ?? 0));
+        const available = Math.max(0, initialQty - (storeInventory.pickedByZone.get(target.id) ?? 0));
         for (let slot = 1; slot <= 2; slot++) labels.push(slot <= available ? `ST:SKU:${item.sku}` : `ST:LOC:EMPTY-${slot}`);
       }
       state.frame = captureFrame(labels);
@@ -530,19 +533,20 @@ export function createStoreMission({
       if (!remainingTargets.length) return home(`Sweep complete. Checked ${state.counters.shelves} aisle and department targets.`);
       remainingTargets.sort((a, b) => distance(state.position, a.approach) - distance(state.position, b.approach));
       const target = remainingTargets.shift();
-      drive(target, () => scan(target, sweepItem(target), 1 + (state.counters.shelves % 2), next));
+      drive(target, () => scan(target, sweepItem(target), next));
     }
     next();
   }
 
   function stock() {
-    drive(stockAisle, () => scan(stockAisle, oats, 0, shelf => {
+    // The reserve exercise starts with a scripted empty oat shelf.
+    drive(stockAisle, () => scan(stockAisle, oats, shelf => {
       state.inventory = { item: oats.label, shelf: shelf.visibleQty, expectedShelf: 2, reserve: null };
       if (shelf.visibleQty >= state.inventory.expectedShelf) {
         return home(`The shelf meets its target with ${shelf.visibleQty} matching units.`);
       }
       record("Shelf count is below target. Checking the reserve bin.", "inventory", "warn");
-      drive(reserve, () => scan(reserve, oats, 2, backroom => {
+      drive(reserve, () => scan(reserve, oats, backroom => {
         state.inventory.reserve = backroom.visibleQty;
         ground("Recorded the simulated shelf and reserve observations.", () => {
           const reserveQty = backroom.visibleQty;
@@ -551,8 +555,8 @@ export function createStoreMission({
             home(reserveQty ? "Reserve inventory and coworker acknowledgment recorded." : "Reserve shortage and coworker acknowledgment recorded.");
           });
         });
-      }, "stock"));
-    }));
+      }, { phaseKind: "stock" }));
+    }, { initialQty: 0 }));
   }
 
   function patrol() {
@@ -587,7 +591,7 @@ export function createStoreMission({
         state.stage++;
         say("Alex", "ST-01", "Can you help me find rechargeable AA batteries?", "text");
         say("ST-01", "Alex", "I’ll check the electronics shelf and ask a coworker to help.", "voice");
-        drive(electronics, () => scan(electronics, batteries, 2, shelf => {
+        drive(electronics, () => scan(electronics, batteries, shelf => {
           state.inventory = { item: batteries.label, shelf: shelf.visibleQty, expectedShelf: 2, reserve: null };
           const qty = shelf.visibleQty;
           const fact = `${qty} matching ${qty === 1 ? "unit" : "units"} on the electronics shelf`;
@@ -638,7 +642,7 @@ export function createStoreMission({
       takeToDestination();
       return;
     }
-    drive(source, () => scan(source, item, 2, evidence => {
+    drive(source, () => scan(source, item, evidence => {
       if (evidence.visibleQty === 0) return finish(`I checked the shelf for ${item.label}. Both facings are empty.`, "needs-review");
       wait("Pick up the verified item", "pickup", 900, () => {
         const count = storeInventory.pickedByZone.get(source.id) ?? 0;
@@ -679,7 +683,7 @@ export function createStoreMission({
     }
     if (type === "scan") {
       const observedItem = target === reserve ? oats : publicTargets.includes(target) ? sweepItem(target) : null;
-      drive(target, () => scan(target, observedItem, 2, evidence => {
+      drive(target, () => scan(target, observedItem, evidence => {
         if (item && item.sku !== observedItem?.sku) {
           state.checks.evidence = "blocked";
           finish(`The QR evidence at ${zoneLabel} did not identify ${item.label}.`, "needs-review");
@@ -698,31 +702,35 @@ export function createStoreMission({
         } else {
           finish(`Scan complete at ${zoneLabel}. ${state.observation}`);
         }
-      }, target === reserve ? "stock" : "shelf"));
+      }, target === reserve ? { phaseKind: "stock" } : undefined));
       return;
+    }
+
+    function deliver() {
+      drive(target, () => {
+        state.actors.coworker = placeAssociate(state.position, state.heading);
+        if (!state.actors.coworker) return finish(`No clear handoff space at ${zoneLabel}. The item is still on the cart.`, "needs-review");
+        notify(item, `I arrived at ${zoneLabel} with a simulated sample of ${item.label}. Please confirm receipt.`, () => {
+          storeInventory.carrying = null;
+          state.cargo = { ...state.cargo, status: "delivered", deliveredAt: state.elapsed };
+          state.visited.push(target.id);
+          finish(`Simulated delivery complete. Jordan acknowledged ${item.label} at ${zoneLabel}.`);
+        }, `I received the simulated sample of ${item.label} at ${zoneLabel}.`);
+      });
     }
 
     function pickUp() {
       focus(dock);
       wait("Load staged sample at the service dock", "dock", 1150, () => {
-        state.cargo.status = "carrying";
-        state.cargo.pickedUpAt = state.elapsed;
+        state.cargo = storeInventory.carrying = { ...state.cargo, status: "carrying", pickedUpAt: state.elapsed };
         state.stage++;
         record(`Simulated pickup: ${item.label} at the service dock.`, "handoff", "good");
-        drive(target, () => {
-          state.actors.coworker = placeAssociate(state.position, state.heading);
-          if (!state.actors.coworker) return finish(`No clear handoff space at ${zoneLabel}. The item is still on the cart.`, "needs-review");
-          notify(item, `I arrived at ${zoneLabel} with a simulated sample of ${item.label}. Please confirm receipt.`, () => {
-            state.cargo.status = "delivered";
-            state.cargo.deliveredAt = state.elapsed;
-            state.visited.push(target.id);
-            finish(`Simulated delivery complete. Jordan acknowledged ${item.label} at ${zoneLabel}.`);
-          }, `I received the simulated sample of ${item.label} at ${zoneLabel}.`);
-        });
+        deliver();
       });
     }
 
-    if (equal(state.position, dockPosition)) pickUp();
+    if (storeInventory.carrying) deliver();
+    else if (equal(state.position, dockPosition)) pickUp();
     else drive(dock, pickUp, "dock");
   }
 

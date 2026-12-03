@@ -439,33 +439,29 @@ export function buildStore() {
   }
 
   async function command(text, { signal, history } = {}) {
+    if (signal?.aborted) return;
     const report = getPitchRun();
-    if (/\b(?:what (?:just )?happened|last (?:run|result)|pitch (?:result|status)|why did (?:the )?(?:last )?(?:run|demo) (?:hold|pass|fail))\b/i.test(text)) {
+    const associate = interpretAssociateAction(text, pending);
+    const readOnly = !associate?.explicit && isReadOnlyStoreRequest(text);
+    if (!associate && /\b(?:what (?:just )?happened|last (?:run|result)|pitch (?:result|status)|why did (?:the )?(?:last )?(?:run|demo) (?:hold|pass|fail))\b/i.test(text)) {
       return report && (pitchIsLast || /\bpitch\b/i.test(text)) ? pitchStatus(report) : currentStatus();
     }
     const referredItem = storeInventory.carrying?.itemId ?? lastItemId;
-    const result = interpretAssociateAction(text, pending) ?? interpretStoreCommand(
-      pending?.action === "associate" ? text.replace(/^(?:actually|instead|i meant)[,\s]+/i, "") : text, pending, referredItem);
+    const result = associate ?? interpretStoreCommand(text, pending, referredItem);
     const pitch = matchPitchQuestion(text);
-    if (pitch && (result.action === "unsupported" || (result.action === "clarify" && /^(?:what|why|when|where|how|can|is|does|would|did)\b/i.test(text)))) {
+    if (!associate && pitch && (readOnly || result.action === "unsupported"
+        || (result.action === "clarify" && /^(?:what|why|when|where|how|can|is|does|would|did)\b/i.test(text)))) {
       return pitch.answer + (report && ["stale", "wrong-tote", "verification", "fresh-shelf", "partial"].includes(pitch.id) ? " " + pitchStatus(report) : "");
     }
-    if (["status", "pause", "resume", "cancel"].includes(result.action) || result.mission === "restock"
-        || pending?.action === "associate" || result.pending?.action === "associate"
-        || result.action === "place" || result.pending?.action === "place") return dispatch(result);
+    if (associate?.action === "clarify" || (!readOnly && (result.action !== "unsupported" || result.handled))) return dispatch(result);
 
-    const readOnly = isReadOnlyStoreRequest(text);
-    const localDispatch = !readOnly && dispatchable.includes(result.action);
+    const idleReply = "No new task started. Tell me when you want me to run it.";
     if (!agent.configured) await providerStatus;
     if (signal?.aborted) return;
-    if (!agent.configured) {
-      return readOnly && dispatchable.includes(result.action)
-        ? "I’ll keep the cart where it is. Tell me when you want me to run the task."
-        : dispatch(result);
-    }
+    if (!agent.configured) return readOnly ? idleReply : result.message;
 
     const { state } = mission;
-    const taskContext = result.pending ?? pending;
+    const taskContext = pending;
     try {
       const reply = await agent.ask(text, {
         signal, history, pending: taskContext,
@@ -476,22 +472,14 @@ export function buildStore() {
       });
       if (signal?.aborted) return;
       const intent = validateAssistantIntent(reply.intent, taskContext);
-      if (!intent) {
-        return localDispatch
-          ? dispatch(result)
-          : "I couldn’t match that to a supported store task. Tell me the item you want checked or where the cart should go.";
-      }
-      if (intent.action === "clarify") pending = intent.pending;
+      if (!intent) return readOnly ? idleReply : result.message;
       if (["help", "clarify"].includes(intent.action)) return { text: reply.message || intent.message, provider: true };
-      if (readOnly && intent.action !== "status") {
-        return "I’ll keep the cart where it is. Ask me how the task works or tell me when you want me to run it.";
-      }
+      if (readOnly) return intent.action === "status" ? currentStatus() : idleReply;
       return { text: dispatch(intent), provider: true };
     } catch (error) {
       if (signal?.aborted) return;
-      if (localDispatch) return dispatch(result);
       const reason = error instanceof AssistantProviderError ? error.message : "The assistant provider couldn’t respond.";
-      return `${reason} ${dispatch(result)}`;
+      return `${reason} ${readOnly ? idleReply : result.message}`;
     }
   }
 
@@ -542,8 +530,8 @@ export function buildStore() {
       case "associate":
         if (pitchIsLast && report && !report.done) return "The pitch proof is paused. Say “resume” to reopen it or “cancel” to start another task.";
         if (started && !mission.state.done && !cancelled) return `I’m already on a task. ${currentStatus()} Cancel it before starting another.`;
-        pending = null;
         if (result.mission === "restock") {
+          pending = null;
           pitchIsLast = true;
           requestPitchRun();
           location.hash = "autonomy";
@@ -555,6 +543,7 @@ export function buildStore() {
             ? { scenario: result.mission, ...safePose() }
             : { task: { type: result.action, zoneId: result.zoneId, itemId: result.itemId, channel: result.channel, text: result.text }, ...safePose() };
           prepare(options, true, true);
+          pending = null;
           if (!cameraChosen && map.hidden && result.action !== "associate") setCamera("follow");
           return result.message;
         } catch (error) {
@@ -599,10 +588,12 @@ export function buildStore() {
       mission.advance(dt * Number(opt("speed").value));
       if (mission.state.done) {
         running = false;
-        const { task, evidence } = mission.state;
-        if (["scan", "place"].includes(task?.type)) {
+        const { task, evidence, result } = mission.state;
+        if (result === "complete" && ["place", "handoff"].includes(task?.type)) {
+          lastItemId = task.itemId;
+        } else if (result === "complete" && task?.type === "scan") {
           const verified = evidence.findLast(frame => frame.identified && frame.sku)?.sku.toLowerCase();
-          if (STORE_COMMAND_ITEMS[verified]?.zoneId) lastItemId = verified;
+          if (STORE_COMMAND_ITEMS[verified]?.zoneId && (!task.itemId || task.itemId === verified)) lastItemId = verified;
         }
         refresh();
         if (fromChat) desk.outcome(currentStatus());

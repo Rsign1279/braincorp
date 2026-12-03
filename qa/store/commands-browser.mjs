@@ -17,7 +17,8 @@ async function shot(page, name) {
 }
 
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, serviceWorkers: "block" });
+  await page.route("**/api/store-agent", route => route.fulfill({ json: { provider: null } }));
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.addInitScript(() => {
@@ -49,6 +50,15 @@ try {
   }
   await chat.getByText(/^What can I do for you/).waitFor();
   await page.waitForFunction(() => (document.querySelector(".ops-world")?.width ?? 0) > 400);
+  await input.fill("Status");
+  await send.press("Space");
+  await answer(/ready/i);
+  assert.match(await chat.locator('[data-sender="typed"]').last().textContent(), /status/i);
+  await input.fill("Help");
+  await input.press("Enter");
+  await answer(/mapped store tasks/i);
+  assert.equal(await input.evaluate(element => document.activeElement === element), true);
+  results.push("Space activates focused Send and Enter keeps the command textbox focused");
   await shot(page, "stocktrace-command-console.png");
 
   await type("Drop off oats");
@@ -118,7 +128,8 @@ try {
   assert.equal(await confirmation.isVisible(), false);
   results.push("cancelling from commands closes the pending pitch confirmation");
 
-  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, deviceScaleFactor: 1 });
+  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, deviceScaleFactor: 1, serviceWorkers: "block" });
+  await mobile.route("**/api/store-agent", route => route.fulfill({ json: { provider: null } }));
   await mobile.addInitScript(() => {
     Object.defineProperty(window, "SpeechRecognition", { value: undefined });
     Object.defineProperty(window, "webkitSpeechRecognition", { value: undefined });

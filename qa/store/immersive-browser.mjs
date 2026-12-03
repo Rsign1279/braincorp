@@ -14,6 +14,7 @@ const promptInvalid = "I wonder whether the western battery display would make a
 const promptAbort = "Please opine about the current situation";
 const promptMilk = "Could you get the milk from the aisle and check if it's there?";
 const promptMilkFollowup = "Thanks, how many did you see?";
+const promptUnavailable = "What do you think about today's rehearsal?";
 const readOnlyPrompt = "Don't go to Household Chemicals";
 const results = [];
 let releaseDelayedRequest;
@@ -130,8 +131,8 @@ async function orb(page, state) {
 
 async function reply(page, pattern) {
   await page.waitForFunction(source => {
-    const rows = document.querySelectorAll('.ops-chat [data-sender="assistant"]');
-    return new RegExp(source, "i").test(rows[rows.length - 1]?.textContent);
+    const last = document.querySelector(".ops-chat")?.lastElementChild;
+    return last?.dataset.sender === "assistant" && new RegExp(source, "i").test(last.textContent);
   }, pattern.source, { timeout: 25_000 });
 }
 
@@ -156,7 +157,7 @@ function spokenToggle(page) {
 async function openStore(page, { settings = false } = {}) {
   const url = new URL("#store", base);
   if (settings) url.searchParams.set("assistant", "settings");
-  await page.goto(url.href, { waitUntil: "networkidle" });
+  await page.goto(url.href, { waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { name: "Store operations" }).waitFor();
   await page.waitForFunction(() => document.querySelector(".ops-world")?.width > 300);
 }
@@ -168,7 +169,7 @@ try {
   await page.addInitScript(installBrowserDoubles);
 
   const requests = [];
-  let groqRateLimited = false;
+  let providerFailure;
   const delayedRequest = deferred();
   let pendingResponse;
   await page.route("**/api/store-agent", async route => {
@@ -186,8 +187,8 @@ try {
       authorizedGroq: request.headers().authorization === `Bearer ${groqTestKey}`,
       hasCredentialInBody: [testKey, groqTestKey].some(key => request.postData()?.includes(key)),
     });
-    if (groqRateLimited) {
-      await route.fulfill({ status: 429, json: { code: "rate_limited" } });
+    if (providerFailure) {
+      await route.fulfill(providerFailure);
       return;
     }
     if (body?.kind === "voice") {
@@ -196,8 +197,7 @@ try {
     }
     const payload = { action: "navigate", mission: null, zoneId: "chemicals", itemId: null, channel: null, text: null, message: "Proposed navigation." };
     if (body?.text === promptInvalid) payload.zoneId = "../../unsupported-zone";
-    if (body?.text === promptMilk) Object.assign(payload, { action: "scan", zoneId: "milk", itemId: "milk" });
-    if (body?.text === promptMilkFollowup) Object.assign(payload, { action: "help", zoneId: "milk", itemId: "milk", message: "I confirmed two cartons in the milk cooler." });
+    if (body?.text === promptMilkFollowup) Object.assign(payload, { action: "help", zoneId: null, message: "I confirmed two cartons in the milk cooler." });
     if (body?.text === promptAbort) {
       pendingResponse = deferred();
       releaseDelayedRequest = pendingResponse.resolve;
@@ -305,10 +305,10 @@ try {
   assert(await page.evaluate(url => window.__immersiveActivity.releasedAudio.includes(url), remoteVoice));
   results.push("configured replies play mocked provider audio and release its object URL on mute");
   await send(promptInvalid);
-  await reply(page, /couldn.t match that to a supported store task/i);
+  await reply(page, /which product you want checked or where/i);
   assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "cancelled");
   await send(readOnlyPrompt);
-  await reply(page, /keep the cart where it is/i);
+  await reply(page, /keep the cart where it is|no new task started/i);
   assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "cancelled");
 
   await send(promptProposal);
@@ -372,7 +372,7 @@ try {
   await page.getByRole("button", { name: "Start dictation", exact: true }).click();
   await orb(page, "listening");
   await page.getByRole("button", { name: "Stop dictation", exact: true }).click();
-  await reply(page, /heading to the milk cooler/i);
+  await reply(page, /(?:go to|heading to) the milk cooler/i);
   await orb(page, "speaking");
   assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "pending");
   await page.evaluate(() => window.__immersiveActivity.finishSpeaking());
@@ -380,19 +380,36 @@ try {
   assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "complete");
   assert.match(await page.locator("[data-field=inventory]").textContent(), /Shelf 2 of 2 expected/);
   assert((await page.evaluate(() => window.__immersiveActivity.spoken)).some(text => /found 2 cartons of milk/i.test(text)));
+  assert.equal(requests.length, groqFirstRequest, "the explicit stock check, including spoken replies, stays local");
   await send(promptMilkFollowup);
   await reply(page, /confirmed two cartons/i);
   const groqRequests = requests.slice(groqFirstRequest);
-  assert.equal(groqRequests.length, 2, "Groq spoken replies should require no separate audio request");
+  assert.equal(groqRequests.length, 1, "only the conversational follow-up uses Groq, with no separate audio request");
   assert(groqRequests.every(request => request.kind === "chat" && request.authorizedGroq && !request.hasCredentialInBody));
-  assert(groqRequests[1].history.some(entry => entry.role === "assistant" && /found 2 cartons of milk/.test(entry.text)));
+  assert(groqRequests[0].history.some(entry => entry.role === "assistant" && /found 2 cartons of milk/.test(entry.text)));
   await send(groqTestKey);
   await dialog.waitFor();
   assert(!await controls(page).chat.textContent().then(content => content.includes(groqTestKey)));
-  assert.equal(requests.length, groqFirstRequest + 2, "a key pasted into chat should never be sent");
-  results.push("spoken Groq request dispatches the cart to the milk cooler, reports a verified count aloud, and answers a follow-up");
+  assert.equal(requests.length, groqFirstRequest + 1, "a key pasted into chat should never be sent");
+  results.push("spoken stock check dispatches locally, reports a verified count aloud, and Groq receives only the conversational follow-up");
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
-  groqRateLimited = true;
+
+  const callsBeforeNavigation = requests.length;
+  await send("Go to Electronics");
+  await reply(page, /navigating to electronics/i);
+  await reply(page, /arrived at electronics/i);
+  assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "complete");
+  assert.equal(requests.length, callsBeforeNavigation, "the contradictory but valid navigation fixture cannot replace a mapped instruction");
+  results.push("the provider's valid Chemicals proposal cannot override an explicit Electronics destination");
+
+  providerFailure = { status: 429, json: { code: "rate_limited" } };
+  await send(promptUnavailable);
+  await reply(page, /groq is rate limited/i);
+  assert.equal(requests.length, callsBeforeNavigation + 1, "the conversational fixture actually entered the rate-limited provider");
+  providerFailure = { status: 502, json: { code: "provider_error" } };
+  await send(promptUnavailable);
+  await reply(page, /groq is currently unavailable/i);
+  assert.equal(requests.length, callsBeforeNavigation + 2, "conversational requests report an unavailable provider");
   const callsBeforePlacement = requests.length;
   await send("go get some and put it on the floor");
   await reply(page, /Where should I set a carton of milk down/i);
@@ -405,8 +422,8 @@ try {
   assert.equal(requests.length, callsBeforePlacement, "floor-placement clarification can finish without Groq");
   await send("Check for milk");
   await reply(page, /found 1 carton of milk in the cooler/i);
-  assert.equal(requests.length, callsBeforePlacement + 1, "one rate-limited request uses the verified local scan");
-  results.push("retains milk and resolves the location typo during a Groq rate limit, then scans one remaining carton");
+  assert.equal(requests.length, callsBeforePlacement, "verification of the remaining carton also runs locally during the outage");
+  results.push("Groq rate limits and unavailable responses leave local placement and stock verification available");
 
   assert.deepEqual(errors, []);
   await page.close();
@@ -418,6 +435,7 @@ try {
     Object.defineProperty(window, "webkitSpeechRecognition", { value: undefined });
     HTMLElement.prototype.requestFullscreen = () => Promise.reject(new Error("Fullscreen unavailable in this test browser"));
   });
+  await phone.route("**/api/store-agent", route => route.fulfill({ json: { provider: null } }));
   await openStore(phone, { settings: true });
   const phoneDialog = phone.getByRole("dialog", { name: "Connect an AI provider" });
   await phoneDialog.getByLabel("API key").waitFor();

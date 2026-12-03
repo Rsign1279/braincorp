@@ -104,8 +104,13 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     },
     onTranscript(text) {
       if (!panel.isConnected || muted) return;
+      if (text.length > input.maxLength) {
+        speech.cancel();
+        speechStatus.textContent = `That voice request was longer than ${input.maxLength} characters. Try a shorter request.`;
+        return;
+      }
       if (!voicePreferenceSet) setSpokenReplies(true);
-      submit(text.slice(0, input.maxLength), "voice");
+      submit(text, "voice");
     },
   });
   mic.disabled = !speech.supported;
@@ -131,8 +136,10 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     stopRequest();
     stopVoice();
     speech.cancel();
-    input.value = "";
-    relay.disabled = true;
+    if (sender === "typed") {
+      input.value = "";
+      relay.disabled = true;
+    }
     if (redactAssistantKeys(request) !== request) {
       message(agent.managed ? "StockTrace is already using its server key." : "Paste API keys in Provider settings.");
       openSettings();

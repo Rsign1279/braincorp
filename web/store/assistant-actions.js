@@ -1,4 +1,4 @@
-import { floorPlacementIntent, interpretStoreCommand } from "./commands.js";
+import { floorPlacementIntent, interpretStoreCommand, isReadOnlyStoreRequest } from "./commands.js";
 import { STORE_COMMAND_ITEMS, STORE_COMMAND_ZONES, STORE_MISSIONS } from "./mission.js";
 
 const channels = new Set(["voice", "text", "phone"]);
@@ -17,20 +17,23 @@ function proposal(action, message, options = {}) {
   return { action, message, pending: null, ...options };
 }
 
-function associateMessage(channel, text) {
+function associateMessage(channel, text, explicit = false) {
   const instruction = channel === "voice"
     ? "Preparing a simulated voice exchange with Jordan."
     : channel === "phone"
       ? "Preparing a simulated phone message for Jordan."
       : "Preparing a simulated text exchange with Jordan.";
-  return proposal("associate", instruction, { channel, text });
+  return proposal("associate", instruction, { channel, text, ...(explicit && { explicit: true }) });
 }
 
 const greeting = /^(?:(?:hey|ok|okay)\s+)?stock\s?trace(?:\s*[,;:]\s*|\s+)/i;
 const politeRequest = /^(?:(?:can|could|would|will) you\s+)?(?:please\s+)?/i;
-const correction = /^(?:actually|instead|i meant)(?:\s*[,;:]\s*|\s+)/i;
+const correction = /^(?:actually|instead|i meant|no)(?:\s*[,;:]\s*|\s+)/i;
 const associateRequest = /^(ask|tell|message|text|notify|talk to|speak to|say to|send (?:a )?(?:message|text|notification) to)\s+(?:(?:the|an?|my)\s+)?(?:associate|colleague|co[ -]?worker|staff member|jordan)\b(?:[\s,.:!?—-]+(.*))?$/is;
 const associatePronoun = /^(ask|tell|message|text|notify|talk to|speak to|say to)\s+(?:them|him|her)\b(?:[\s,.:!?—-]+(.*))?$/is;
+const payloadPrefix = /^(?:say|message|send|tell (?:them|jordan))\s*:\s*(.*)$/is;
+const otherStoreActions = new Set(["scan", "navigate", "handoff", "place", "mission"]);
+const abandonMessage = /^(?:(?:no|not yet|hold off|forget it|scratch that|never mind)(?:[.!?]*$|[,;:]\s*\S)|(?:cancel|discard|clear) (?:the |that )?(?:message|draft)\b|stop (?:sending|typing|messaging)\b|(?:(?:can|could|would|will) you (?:please )?not|(?:please )?(?:don['’]t|do not|never))\s+(?:send|tell|ask|message|text|notify|call|say)\b)/i;
 const empty = text => !text || /^[\s.,!?;:—-]+$/.test(text);
 
 /** Parse a request directed at the simulation's seeded associate without changing its text. */
@@ -44,18 +47,35 @@ export function interpretAssociateAction(input, pending = null) {
     const verb = match[1].toLowerCase();
     const channel = /^(?:message|text|notify|send)\b/.test(verb) ? "phone" : "voice";
     const payload = (match[2] ?? "").trim();
+    const addressedPayload = match[2] && /[,:—]\s*$/.test(text.slice(0, -match[2].length));
+    if (/^and\s/i.test(payload)) return proposal("clarify", "I can take one instruction at a time. What should I tell Jordan?", { pending: { action: "associate", channel } });
     return empty(payload)
-      ? proposal("clarify", "What should I tell Jordan? Type or say the message, or say Cancel.", { pending: { action: "associate", channel } })
-      : associateMessage(channel, payload);
+      ? proposal("clarify", "What should I tell Jordan? To send words that sound like a cart command, start with ‘Say:’. Say Cancel to clear the message.", { pending: { action: "associate", channel } })
+      : associateMessage(channel, payload, Boolean(addressedPayload));
   }
 
   if (!awaiting) return null;
-  const storeAction = interpretStoreCommand(source).action;
-  if (Object.hasOwn(controls, storeAction)) return null;
-  if (correction.test(source) && ["scan", "navigate", "handoff", "place", "mission"].includes(interpretStoreCommand(text).action)) return null;
-  return empty(source)
+  const explicitPayload = payloadPrefix.exec(text);
+  const payload = explicitPayload ? explicitPayload[1].trim() : source;
+  if (!explicitPayload) {
+    if (abandonMessage.test(source) || abandonMessage.test(text)) {
+      const corrected = source.replace(/^(?:no|never mind)\s*[,;:]\s*/i, "");
+      const next = corrected === source ? null : interpretStoreCommand(corrected).action;
+      if (next === null || !(Object.hasOwn(controls, next) || otherStoreActions.has(next))) {
+        return proposal("clarify", "Message cleared.");
+      }
+    }
+    const storeRequest = interpretStoreCommand(text);
+    if (storeRequest.handled || Object.hasOwn(controls, storeRequest.action) || otherStoreActions.has(storeRequest.action) ||
+        otherStoreActions.has(storeRequest.pending?.action)) return null;
+    if (isReadOnlyStoreRequest(source) || /^(?:what|how|why|where|when|which|who)\b/i.test(text)) return null;
+    if (/^(?:ask|call|email|message|notify|phone|send|speak to|talk to|tell|text)\b/i.test(text)) {
+      return proposal("clarify", "I can contact Jordan by simulated voice or notification. To send those exact words, start with “Say:”.", { pending });
+    }
+  }
+  return empty(payload)
     ? proposal("clarify", "What should I tell Jordan?", { pending })
-    : associateMessage(pending.channel, source);
+    : associateMessage(pending.channel, payload, Boolean(explicitPayload));
 }
 
 const allowedFields = new Set(["action", "mission", "zoneId", "itemId", "message", "text", "channel"]);

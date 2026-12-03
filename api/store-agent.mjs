@@ -1,4 +1,5 @@
 import { Readable } from "node:stream";
+import { validateAssistantIntent } from "../web/store/assistant-actions.js";
 import { CURRENT_CART_SPOT, STORE_COMMAND_ITEMS, STORE_COMMAND_ZONES } from "../web/store/mission.js";
 import { assistantProviderNames, identifyAssistantProvider, isLoopbackHost, redactAssistantKeys } from "../web/store/assistant-provider.js";
 
@@ -147,14 +148,17 @@ function assistantOutput(data, provider) {
   return Array.isArray(message?.content) ? message.content.find(entry => entry?.type === "output_text")?.text : null;
 }
 
-function parseIntent(output, key) {
-  if (typeof output !== "string" || output.includes(key)) return null;
-  let intent;
+function parseJSON(value) {
   try {
-    intent = JSON.parse(output);
+    return JSON.parse(value);
   } catch {
     return null;
   }
+}
+
+function parseIntent(output, key) {
+  if (typeof output !== "string" || output.includes(key)) return null;
+  const intent = parseJSON(output);
   if (!record(intent) || Object.keys(intent).length !== RESPONSE_KEYS.length ||
     RESPONSE_KEYS.some(name => !Object.hasOwn(intent, name)) || !ACTIONS.includes(intent.action)) return null;
   if (intent.mission !== null && !MISSIONS.includes(intent.mission)) return null;
@@ -165,7 +169,13 @@ function parseIntent(output, key) {
   const text = intent.text === null ? null : plain(intent.text, 180);
   if (!summary || (intent.text !== null && !text) || summary !== redactAssistantKeys(summary) ||
     (text && text !== redactAssistantKeys(text))) return null;
-  return { intent: { ...intent, text, message: summary }, message: summary };
+  // The browser safely discards incidental fields on these replies. The API
+  // requires the provider to honor its stricter response contract.
+  if (["help", "status", "clarify"].includes(intent.action) &&
+    [intent.mission, intent.zoneId, intent.itemId, intent.channel, intent.text].some(value => value !== null)) return null;
+  const sanitized = { ...intent, text, message: summary };
+  if (!validateAssistantIntent(sanitized)) return null;
+  return { intent: sanitized, message: summary };
 }
 
 function providerError(status, label) {
@@ -279,7 +289,7 @@ export async function handleAgentRequest(request, { fetchImpl = fetch, serverGro
         ? new Response(bytes, { headers: { ...NO_STORE, "Content-Type": "audio/mpeg" } })
         : failure(502, "invalid_audio", "Grok returned unusable audio.");
     }
-    const data = bytes ? JSON.parse(new TextDecoder().decode(bytes)) : null;
+    const data = bytes ? parseJSON(new TextDecoder().decode(bytes)) : null;
     const result = parseIntent(assistantOutput(data, provider), key);
     if (!result) return failure(502, "invalid_intent", `${label} returned an unusable proposal.`);
     return Response.json(result, { headers: NO_STORE });

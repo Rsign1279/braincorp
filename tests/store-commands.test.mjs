@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { AISLES, DEPARTMENTS } from "../web/store/layout.js";
-import { STORE_COMMAND_ITEMS as missionItems } from "../web/store/mission.js";
+import { STORE_COMMAND_ITEMS as missionItems, STORE_COMMAND_ZONES } from "../web/store/mission.js";
 import { interpretStoreCommand, isReadOnlyStoreRequest, storeCommandHelp, STORE_COMMAND_ITEMS } from "../web/store/commands.js";
 
 const command = interpretStoreCommand;
@@ -148,4 +148,120 @@ test("floor pickup keeps the scanned product and accepts the current-position ty
   assert.match(missing.message, /which product/i);
   assert.deepEqual(intent("milk", missing.pending), { action: "place", zoneId: "here", itemId: "milk" });
   assert.equal(isReadOnlyStoreRequest("Don't put milk on the floor"), true);
+});
+
+test("every dispatchable stop accepts its stable ID and displayed name", () => {
+  for (const { id, label } of STORE_COMMAND_ZONES) {
+    for (const [verb, action] of [["Go to", "navigate"], ["Scan", "scan"]]) {
+      assert.equal(command(`${verb} ${id}`).zoneId, id, id);
+      const result = command(`${verb} ${label}`);
+      if (result.action === "clarify") {
+        assert.equal(result.pending.action, action, label);
+        assert.ok(result.pending.choices?.includes(id), label);
+      } else assert.equal(result.zoneId, id, label);
+    }
+  }
+});
+
+test("natural stock requests preserve the explicitly requested product and location", () => {
+  for (const [text, zoneId, itemId] of [
+    ["Do you have any milk?", "milk", "milk"],
+    ["How many cartons of milk are on the shelf?", "milk", "milk"],
+    ["Tell me if there is milk in aisle 2", "aisle-02", "milk"],
+    ["Is the milk still there?", "milk", "milk"],
+    ["Can you check if the milk is still on the shelf?", "milk", "milk"],
+    ["Is milk in stock in aisle 8?", "aisle-08", "milk"],
+    ["Check Aisle 2 for milk", "aisle-02", "milk"],
+    ["Check the shelf for milk in Aisle 8", "aisle-08", "milk"],
+    ["Scan for milk on the shelf in Aisle 8", "aisle-08", "milk"],
+    ["Scan Electronics for batteries", "electronics", "rechargeable-aa"],
+    ["Look for batteries in Electronics", "electronics", "rechargeable-aa"],
+    ["Go over to the Milk Cooler and check for milk", "milk", "milk"],
+    ["Check stock for milk", "milk", "milk"],
+  ]) assert.deepEqual(intent(text), { action: "scan", zoneId, itemId }, text);
+  for (const text of ["Go to Aisle 8 and scan the shelves", "Drive to Aisle 8 and inspect the shelf", "Go to Aisle 8 and scan Aisle 8"]) {
+    assert.deepEqual(intent(text), { action: "scan", zoneId: "aisle-08" }, text);
+  }
+  for (const text of ["Go to Electronics and scan Aisle 8", "Go to Electronics and scan Toys for batteries"]) {
+    assert.equal(command(text).handled, true, text);
+    assert.equal(command(text).action, "unsupported", text);
+  }
+});
+
+test("explicit reserve checks distinguish the oats exercise from other inventory and room scans", () => {
+  for (const text of [
+    "Look for oatmeal in the stockroom",
+    "Do you have oats in the backroom?",
+    "Can you check for oats in reserve?",
+    "Check the stock room inventory",
+  ]) assert.equal(command(text).mission, "stock", text);
+  for (const text of ["Scan reserve stockroom", "Look in the back room"]) {
+    assert.deepEqual(intent(text), { action: "scan", zoneId: "stockroom" }, text);
+  }
+  assert.equal(command("How many milk cartons are in the stockroom?").handled, true);
+});
+
+test("pickup wording, floor location and item count cannot silently change what runs", () => {
+  for (const text of [
+    "Get a carton of milk and put it on the floor right here.",
+    "Get a carton of milk, and then set it down here",
+    "I need you to grab a carton of milk from its cooler, then leave it on the ground beside the cart",
+    "Pick up one carton of milk and place that carton down right where you are",
+    "Get milk and put it here on the floor",
+    "Drop off milk on the ground right here",
+  ]) assert.deepEqual(intent(text), { action: "place", itemId: "milk", zoneId: "here" }, text);
+  for (const text of [
+    "Put a case of milk on the floor here",
+    "Put zero cartons of milk on the floor here",
+    "Deliver two cartons of milk to Customer Service",
+    "Get milk from Aisle 8 and put it on the floor here",
+    "Put milk on a shelf in Electronics",
+  ]) {
+    const result = command(text);
+    assert.equal(result.action, "unsupported", text);
+    assert.equal(result.handled, true, text);
+  }
+});
+
+test("clarifications retain product and location through corrections and unrelated chat", () => {
+  const original = command("Check milk at the entrance");
+  const invalid = command("Aisle 15", original.pending);
+  const corrected = command("I meant oats", invalid.pending);
+  assert.deepEqual(intent("the second option", corrected.pending), { action: "scan", itemId: "rolled-oats", zoneId: "entrance-east" });
+  assert.deepEqual(intent("at the west one", command("Go to the entrance").pending), { action: "navigate", zoneId: "entrance-west" });
+  const awaiting = command("Can you fetch the milk?");
+  const question = command("What's your name?", awaiting.pending);
+  assert.equal(question.action, "unsupported");
+  assert.deepEqual(question.pending, awaiting.pending);
+  assert.deepEqual(intent("Actually, put it down right here", question.pending), { action: "place", itemId: "milk", zoneId: "here" });
+  const destination = command("Take milk to");
+  assert.deepEqual(intent("Bring it to Customer Service", destination.pending), { action: "handoff", itemId: "milk", zoneId: "customer-service" });
+});
+
+test("quoted, hypothetical and negative instructions never start a task or move the cart", () => {
+  for (const text of [
+    "Héy StockTrace — ‘go to Electronics’",
+    "StockTrace! 'Cancel'",
+    "Actually, don’t put milk on the floor right here",
+    "What happens when you scan the milk shelf?",
+    "What does StockTrace do when it scans a shelf?",
+    "What are your limits in this sandbox?",
+    "If you were to scan Aisle 8",
+    "Could you tell me why you would move to Electronics?",
+    "Scan aisle 8; do not do it yet",
+  ]) {
+    assert.equal(isReadOnlyStoreRequest(text), true, text);
+    assert.equal(command(text).action, "unsupported", text);
+  }
+  assert.equal(command("Never mind").action, "cancel");
+  assert.equal(command("Can you pause it?").action, "pause");
+  assert.equal(command("Resume the cart").action, "resume");
+  assert.equal(command("Stop what you're doing").action, "cancel");
+  assert.deepEqual(intent("Never mind, go to Electronics"), { action: "navigate", zoneId: "electronics" });
+  for (const text of ["Scan aisle -1", "Scan aisle –1", "Go to aisle－１", "Scan aisle -①"]) {
+    assert.equal(command(text).action, "clarify", text);
+  }
+  const aisle = command("Go to aisle");
+  assert.equal(command("-1", aisle.pending).action, "clarify");
+  assert.deepEqual(intent("eight", aisle.pending), { action: "navigate", zoneId: "aisle-08" });
 });

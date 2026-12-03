@@ -2,7 +2,8 @@ body.fx .top .tabs { max-width: 100%; }
 body.fx .top .tabs a[data-view="store"].active { color: #a2ecff; }
 body.fx .top .tabs a[data-view="hardware"].active { color: #a5ebc7; }
 @media (min-width: 901px) {
-  body.fx .top .tabs { width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+  body.fx .top .tabs { width: 100%; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -ms-overflow-style: none; }
+  body.fx .top .tabs::-webkit-scrollbar { display: none; }
   body.fx .top .tabs a { flex-shrink: 0; min-height: 54px; padding-inline: clamp(5px, .55vw, 11px); }
 }
 @media (min-width: 901px) and (max-width: 1520px) {

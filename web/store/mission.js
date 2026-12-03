@@ -468,10 +468,17 @@ export function createStoreMission({
     state.result = result;
     state.resultSummary = text;
     if (command?.task.type === "pilot") {
-      state.pilotEvidence = evidence;
+      state.pilotEvidence = evidence ?? {
+        operation: command.task.operation,
+        mode: "simulation",
+        disposition: result,
+        reason: text,
+        observedAt: Math.round(state.elapsed),
+        lastScan: state.evidence.at(-1) ?? null,
+      };
       const pilot = storeInventory.pilot ??= {};
       const history = pilot.history ??= [];
-      history.push({ operation: command.task.operation, result, summary: text, simulatedMs: Math.round(state.elapsed), evidence });
+      history.push({ operation: command.task.operation, result, summary: text, simulatedMs: Math.round(state.elapsed), evidence: state.pilotEvidence });
       if (history.length > 100) history.shift();
     }
     state.route = [];

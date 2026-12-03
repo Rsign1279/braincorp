@@ -6,6 +6,18 @@ import { STORE_COMMAND_ITEMS, STORE_COMMAND_ZONES, createStoreInventory, createS
 
 const distance = ([a, b], [x, z]) => Math.hypot(a - x, b - z);
 
+test("a shared QR failure leaves pilot evidence without recording a pick", () => {
+  const storeInventory = createStoreInventory();
+  const mission = createStoreMission({ storeInventory, task: { type: "pilot", operation: "pick-order", ref: "ORDER-101" },
+    captureFrame: labels => capture(labels, { occluded: true }) });
+  const state = mission.advance(3_600_000);
+  assert.equal(state.result, "needs-review");
+  assert.equal(state.pilotEvidence.operation, "pick-order");
+  assert.equal(state.pilotEvidence.lastScan.identified, false);
+  assert.equal(storeInventory.carrying, null);
+  assert.deepEqual(storeInventory.shelfVacancies, []);
+});
+
 test("floor patrol finds items in different departments and the stockroom, then verifies exact returns", () => {
   const storeInventory = createStoreInventory();
   const run = options => createStoreMission({ ...options, storeInventory }).advance(3_600_000);

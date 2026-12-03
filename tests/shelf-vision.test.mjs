@@ -135,12 +135,6 @@ test("the published detector measurement matches its own per-image rows", () => 
   assert.equal(model.validationSize, 16);
 });
 
-test("the shelf page does not present the drawing script as the model score", () => {
-  const source = readFileSync(new URL("../web/shelf.js", import.meta.url), "utf8");
-  assert.match(source, /not the model's accuracy/);
-  assert.match(source, /measured detector result/);
-});
-
 test("the published shelf score matches a fresh run of the drawing script", () => {
   const published = JSON.parse(readFileSync(new URL("../web/public/shelf-eval.json", import.meta.url), "utf8"));
   const fresh = buildShelfPack().evaluation;

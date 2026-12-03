@@ -8,7 +8,7 @@ const stamp = ms => {
   return [Math.floor(secs / 60), secs % 60].map(x => String(x).padStart(2, "0")).join(":");
 };
 const checkNames = ["Tote + item QR", "Destination QR", "Load cell drop", "Fresh shelf scan"];
-const cameraModes = { store: "Floor", cart: "Follow", camera: "Onboard", cad: "Cart CAD" };
+const cameraModes = { store: "Floor", cart: "Follow", camera: "Onboard" };
 
 function minimap(canvas, state) {
   const ctx = canvas.getContext("2d");
@@ -78,16 +78,16 @@ function drawEvidence(canvas, frame) {
   }
 }
 
-export function buildAutonomy() {
+export function buildAutonomy(onClose) {
   const root = document.createElement("section");
   root.className = "auto";
   root.innerHTML = `
     <div class="auton-intro">
       <div>
-        <h2>Autonomous restock</h2>
+        <h2>Restock proof</h2>
         <p>Follow a tote from staging to a verified shelf.</p>
       </div>
-      <div class="auton-intro-tools"><a href="#store">Store commands</a><span class="auton-sim"><i></i> SIMULATED STORE</span></div>
+      <div class="auton-intro-tools"><span class="auton-sim"><i></i> Simulated store</span><button type="button" class="auton-secondary" data-action="close">Back to store</button></div>
     </div>
     <div class="auton-grid">
       <div class="auton-main">
@@ -123,11 +123,6 @@ export function buildAutonomy() {
             <label class="auton-repeat"><input type="checkbox" data-option="repeat"> Loop</label>
           </div>
         </section>
-    <section class="auton-panel auton-inspector" aria-label="CAD assembly inspector" hidden>
-      <div class="auton-panel-title"><h3>Mini cart assembly</h3><a class="auton-secondary" href="/cad/web/mini_cart.glb" download>Download GLB <span aria-hidden="true">↓</span></a></div>
-      <p>203.2 × 127.6 × 110 mm cart envelope from the print manifest. Board and connector shapes show approximate fit.</p>
-      <div class="auton-parts" role="group" aria-label="CAD parts"></div>
-    </section>
         <section class="auton-panel auton-pipeline" aria-label="Evidence pipeline">
           <div class="auton-panel-title"><h3>Restock checks</h3><span data-field="verdict" class="auton-badge">OPEN</span></div>
           <ol>${checkNames.map(name => `<li><i aria-hidden="true"></i><span>${name}<small>Waiting</small></span></li>`).join("")}</ol>
@@ -175,7 +170,6 @@ export function buildAutonomy() {
   const buttons = [...root.querySelectorAll("[data-camera]")];
   const events = root.querySelector(".auton-events ol");
   const indicators = [...root.querySelectorAll(".auton-pipeline ol li")];
-  const panel = root.querySelector(".auton-inspector");
   const mapLegend = root.querySelector(".auton-map-footer");
   let mission = createMission();
   let scene;
@@ -187,8 +181,6 @@ export function buildAutonomy() {
   let lastFrame;
   let lastLog;
   let lastPhase;
-  let shouldExplode = true;
-  let isolated = -1;
   let animation = null;
   let next = 0;
   let count = 0;
@@ -254,15 +246,9 @@ export function buildAutonomy() {
     view = mode;
     scene?.setView(mode);
     buttons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.camera === mode)));
-    panel.hidden = mode !== "cad";
     root.dataset.camera = mode;
-    root.querySelector(".auton-window").lastChild.nodeValue = mode === "cad" ? " Cart assembly" : mode === "camera" ? " Forward camera" : " Store floor";
-    read("scenehelp", mode === "cad" || mode === "store" ? "Drag to orbit · Scroll to zoom" : mode === "camera" ? "Cart viewpoint · simulated" : "Tracking ST-01");
-    if (mode === "cad" && running) {
-      running = false;
-      next = 0;
-      refresh();
-    }
+    root.querySelector(".auton-window").lastChild.nodeValue = mode === "camera" ? " Forward camera" : " Store floor";
+    read("scenehelp", mode === "store" ? "Drag to orbit · Scroll to zoom" : mode === "camera" ? "Cart viewpoint · simulated" : "Tracking ST-01");
   }
 
   function reset() {
@@ -336,12 +322,12 @@ export function buildAutonomy() {
       next = 0;
     } else {
       if (mission.state.done) reset();
-      if (view === "cad") switchView("store");
       running = true;
       last = 0;
     }
     refresh();
   });
+  root.querySelector('[data-action="close"]').addEventListener("click", () => onClose?.());
   root.querySelector('[data-action="reset"]').addEventListener("click", () => {
     running = false;
     count = 0;
@@ -391,32 +377,6 @@ export function buildAutonomy() {
       scene = await createScene(world);
       if (!scene) return graphicsUnavailable();
       scene.setView(view);
-      const parts = root.querySelector(".auton-parts");
-      const toggle = document.createElement("button");
-      toggle.type = "button";
-      toggle.className = "auton-secondary";
-      toggle.textContent = "Exploded view";
-      toggle.setAttribute("aria-pressed", "true");
-      toggle.addEventListener("click", () => {
-        shouldExplode = !shouldExplode;
-        toggle.setAttribute("aria-pressed", String(shouldExplode));
-        scene.setExploded(shouldExplode);
-      });
-      parts.append(toggle);
-      for (const [i, label] of scene.groups.entries()) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "auton-secondary";
-        button.textContent = label;
-        button.dataset.part = String(i);
-        button.setAttribute("aria-pressed", "false");
-        button.addEventListener("click", () => {
-          isolated = isolated === i ? -1 : i;
-          scene.setFocus(isolated);
-          parts.querySelectorAll("[data-part]").forEach(el => el.setAttribute("aria-pressed", String(Number(el.dataset.part) === isolated)));
-        });
-        parts.append(button);
-      }
     } catch {
       graphicsUnavailable();
     }

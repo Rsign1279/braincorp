@@ -10,8 +10,8 @@ const viewAngle = new Vector3(.95, .66, 1.28).normalize();
 const accent = new Color("#84efc1");
 
 function installLighting(scene) {
-  scene.background = new Color("#15211f");
-  scene.add(new HemisphereLight("#dfefe7", "#53645b", 2));
+  scene.background = new Color("#0c0e0d");
+  scene.add(new HemisphereLight("#ecebe6", "#5d6168", 2));
   const key = new DirectionalLight("#fff4da", 2.25);
   key.position.set(.32, .7, .48);
   key.castShadow = true;
@@ -24,18 +24,18 @@ function installLighting(scene) {
   key.shadow.bias = -.00015;
   key.shadow.normalBias = .0008;
   key.shadow.mapSize.set(1024, 1024);
-  const rim = new DirectionalLight("#ace8ee", 1.4);
+  const rim = new DirectionalLight("#e4e6ea", 1.4);
   rim.position.set(-.44, .36, -.35);
   scene.add(key, rim);
 
   const floor = new Mesh(new PlaneGeometry(10, 10), new MeshStandardMaterial({
-    color: "#101e1b", roughness: .94, metalness: .04,
+    color: "#121418", roughness: .94, metalness: .04,
   }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -.0015;
   floor.receiveShadow = true;
   scene.add(floor);
-  const grid = new GridHelper(.76, 38, "#48665d", "#3c544c");
+  const grid = new GridHelper(.76, 38, "#555a63", "#41454d");
   grid.position.y = -.001;
   grid.material.transparent = true;
   grid.material.opacity = .32;

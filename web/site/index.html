@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StockTrace</title>
+  <meta name="description" content="StockTrace closes a restock only when the QR code, the weight on the cart and a fresh look at the shelf agree. Explore the store operations simulation and the cart hardware.">
+  <meta name="theme-color" content="#0c0e0d">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230c0e0d'/%3E%3Crect x='11' y='11' width='10' height='10' fill='%236bdc9f'/%3E%3C/svg%3E">
+  <link rel="preload" href="/web/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/web/fonts/plex-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/web/fonts/plex-mono-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/web/site.css">
+  <link rel="stylesheet" href="/web/store.css">
+  <link rel="stylesheet" href="/web/proof.css">
+  <link rel="stylesheet" href="/web/hardware.css">
+</head>
+<body data-route="home" data-head="ink">
+  <script>document.body.dataset.route = { "#store": "store", "#hardware": "hardware" }[location.hash] || "home";</script>
+  <canvas id="fx-stage" aria-hidden="true"></canvas>
+  <div class="lens" aria-hidden="true"></div>
+  <div id="app">
+    <header class="site-head">
+      <a class="brand" href="#" aria-label="StockTrace home">StockTrace<span class="brand-mark" aria-hidden="true"></span></a>
+      <nav class="site-nav" id="site-nav" aria-label="Sections">
+        <a href="#store" data-route="store">Store operations</a>
+        <a href="#hardware" data-route="hardware">Hardware</a>
+      </nav>
+    </header>
+
+    <section id="home" class="story" aria-labelledby="hero-title">
+      <div class="story-pin">
+        <div class="guides" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="case-slot" aria-hidden="true"></div>
+
+        <div class="stage stage-hero">
+          <p class="meta mono"><span><b>A proof layer</b> for restocking</span><span>One point per simulated restock<i> · move the pointer over it to inspect</i></span></p>
+          <div class="hero-body">
+            <h1 id="hero-title" class="headline">
+              <span class="ln" style="--i:0"><span>Proof that the</span></span>
+              <span class="ln" style="--i:1"><span>shelf is <em>right.</em></span></span>
+              <span class="sub"><span class="ln" style="--i:3"><span>Before a restock task closes.</span></span></span>
+            </h1>
+            <div class="hero-foot">
+              <p class="lede">A restock closes only when the QR code on the tote, the weight on the cart slot, and a fresh look at the shelf agree.</p>
+              <div class="cta-row">
+                <a class="btn btn-solid" href="#store" data-magnetic>Open store operations</a>
+                <a class="link-arrow" href="#hardware">Inspect the hardware</a>
+              </div>
+            </div>
+            <p class="hero-note">StockTrace is a student prototype. Store data, cart LEDs, load cells and shelf checks are simulated, and a robot re-check is a proposal, not a result.</p>
+          </div>
+        </div>
+
+        <ol class="steps" aria-label="The three checks">
+          <li class="step">
+            <span class="step-n" aria-hidden="true">C1</span>
+            <h2>The QR codes <em>match.</em></h2>
+            <p>The code on the tote and the code on the bay label must both decode, and they must name the same item in the same place.</p>
+            <p class="mono"><b>Refuses</b><span>wrong tote</span><span>wrong SKU</span><span>wrong bay</span><span>unreadable</span></p>
+          </li>
+          <li class="step">
+            <span class="step-n" aria-hidden="true">C2</span>
+            <h2>The weight drops <em>60% or more.</em></h2>
+            <p>A load cell under each slot weighs the tote. A lift that takes less than 60% of the weight, or is not stable, does not count.</p>
+            <p class="mono"><b>Refuses</b><span>wrong slot</span><span>partial lift</span></p>
+          </li>
+          <li class="step">
+            <span class="step-n" aria-hidden="true">C3</span>
+            <h2>A person <em>confirms</em> the shelf.</h2>
+            <p>A person looks at a fresh photo of the shelf, taken within two minutes of the lift, and confirms it. Any missing check keeps the task open.</p>
+            <p class="mono"><b>Refuses</b><span>old image</span><span>stale bay</span></p>
+          </li>
+        </ol>
+
+        <div class="stage stage-result" aria-label="Result of the simulation">
+          <div class="stats">
+            <div class="stat bad"><b data-scramble="29.9">29.9<small>%</small></b><span>closed falsely on a scan alone<em>1,196 of 4,000 restocks</em></span></div>
+            <div class="stat good"><b data-scramble="0.3">0.3<small>%</small></b><span>closed falsely with all three checks<em>12 of 4,000 restocks</em></span></div>
+          </div>
+          <p class="stats-fine">The price: 1.4% of good restocks are held open.<small>Simulated: 4,000 trials, assumed fault rates. Not store data. The points between the two ends illustrate the checks working together; the simulation reports only the two results.</small></p>
+          <div class="cta-row">
+            <a class="btn btn-solid" href="#store" data-magnetic>Open store operations</a>
+            <a class="link-arrow" href="#hardware">Inspect the hardware</a>
+          </div>
+        </div>
+
+        <ul class="readout" aria-label="What the points show">
+          <li class="bad"><i></i><span>False closes</span><b data-count="bad">1,196</b></li>
+          <li class="good"><i></i><span>Not falsely closed</span><b data-count="good">2,804</b></li>
+          <li class="note">Only the first and last counts are simulation results. The points between them illustrate the checks.</li>
+        </ul>
+        <nav class="rail" aria-label="Jump to a check">
+          <button type="button"><b>C1</b>QR codes</button>
+          <button type="button"><b>C2</b>Weight</button>
+          <button type="button"><b>C3</b>Shelf</button>
+        </nav>
+      </div>
+    </section>
+
+    <section class="plane-bone" aria-labelledby="refuse-title">
+      <div class="sec">
+        <header class="sec-head">
+          <p class="eyebrow"><b>Rules</b></p>
+          <h2 id="refuse-title">What it <em>refuses.</em></h2>
+          <p>Each of these keeps a task open. They are the rules the simulation enforces, and the reason a scan alone is not enough.</p>
+        </header>
+      </div>
+      <div class="marquee" role="group" aria-label="The eight refusals">
+        <ul class="marquee-track">
+          <li><i>R1</i>Stale</li><li><i>R2</i>Wrong tote</li><li><i>R3</i>Wrong SKU</li><li><i>R4</i>Wrong bay</li>
+          <li><i>R5</i>Wrong slot</li><li><i>R6</i>Old image</li><li><i>R7</i>Unreadable, retake</li><li><i>R8</i>Partial</li>
+        </ul>
+        <ul class="marquee-track" aria-hidden="true">
+          <li><i>R1</i>Stale</li><li><i>R2</i>Wrong tote</li><li><i>R3</i>Wrong SKU</li><li><i>R4</i>Wrong bay</li>
+          <li><i>R5</i>Wrong slot</li><li><i>R6</i>Old image</li><li><i>R7</i>Unreadable, retake</li><li><i>R8</i>Partial</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="plane-bone routes" aria-label="Explore">
+      <div class="sec">
+        <header class="sec-head">
+          <p class="eyebrow"><b>Routes</b></p>
+          <h2>Two ways <em>in.</em></h2>
+          <p>Drive the cart through a simulated store, or take the cart apart on the bench.</p>
+        </header>
+        <a class="route" href="#store" data-magnetic-target>
+          <p class="eyebrow"><b>A</b> Simulation</p>
+          <div class="route-main">
+            <h3 class="route-title">Store <em>operations</em></h3>
+            <div class="route-copy"><p>Send the cart on a restock, ask it to check a shelf in plain English, and watch the three checks decide.</p><span class="route-go" aria-hidden="true">&rarr;</span></div>
+          </div>
+          <figure class="route-plate"><img src="/web/editorial/store-plan.webp" width="1200" height="900" alt="" loading="lazy" decoding="async"><figcaption>Capture · the store floor plan</figcaption></figure>
+        </a>
+        <a class="route" href="#hardware" data-magnetic-target>
+          <p class="eyebrow"><b>B</b> Concept</p>
+          <div class="route-main">
+            <h3 class="route-title"><em>Hardware</em></h3>
+            <div class="route-copy"><p>The cart as CAD: exploded, searchable by part, with the signal path from load cell to Raspberry Pi. Nothing here is built.</p><span class="route-go" aria-hidden="true">&rarr;</span></div>
+          </div>
+          <figure class="route-plate"><img src="/web/editorial/cart-exploded.webp" width="1200" height="900" alt="" loading="lazy" decoding="async"><figcaption>Capture · the exploded cart</figcaption></figure>
+        </a>
+      </div>
+    </section>
+
+    <main id="view" class="view" hidden tabindex="-1"></main>
+    <footer class="site-foot"><p>StockTrace is a student prototype. The cart is a concept drawn from our CAD: nothing is built or flashed, and every reading in the simulation is simulated.</p></footer>
+  </div>
+  <script src="/web/main.js" type="module"></script>
+</body>
+</html>

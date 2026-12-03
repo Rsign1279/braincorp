@@ -30,11 +30,11 @@ try {
     contentType: "text/javascript", body: "self.onmessage = ({data}) => self.postMessage({id: data.id, failed: true});",
   }));
   await page.route("**/api/store-agent", route => {
-    if (route.request().method() === "GET") return route.fulfill({ json: { provider: null } });
+    if (route.request().method() === "GET") return route.fulfill({ json: { provider: null, remoteVoice: false } });
     const request = route.request().postDataJSON();
     if (request.kind === "voice") return route.fulfill({ status: 502 });
     assert.match(request.text, /blue freight thing/i);
-    return route.fulfill({ headers: { "X-StockTrace-Provider": "grok" }, json: {
+    return route.fulfill({ headers: { "X-StockTrace-Provider": "openai" }, json: {
       message: "Proposed tote lookup.", intent: { action: "pilot", operation: "locate-container", ref: "TOTE-101" },
     } });
   });
@@ -90,7 +90,7 @@ try {
   }
   await run("Check the milk cooler temperature", { status: "needs-review", pattern: /°C.*associate/i });
   await page.getByRole("button", { name: "Provider settings" }).click();
-  await page.getByLabel("API key", { exact: true }).fill("xai-synthetic-browser-test-123456");
+  await page.getByLabel("API key", { exact: true }).fill("sk-synthetic-browser-test-123456");
   await page.getByRole("button", { name: "Use key", exact: true }).click();
   await input.fill("Could you track that blue freight thing for me?");
   await input.press("Enter");

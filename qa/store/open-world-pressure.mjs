@@ -216,28 +216,34 @@ for (const [name, steps] of invalid) {
   check(`Reject ${name}`, () => assert.equal(validateWorldPlan({ steps }, { zones }), null));
 }
 
-async function modelRequest(request, proposal, provider = "groq", inspect = () => {}) {
-  const key = provider === "groq" ? "gsk_mock-open-world-qa-451" : "xai-mock-open-world-qa-451";
-  const endpoint = provider === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : "https://api.x.ai/v1/responses";
+async function modelRequest(request, proposal, inspect = () => {}) {
+  const key = "sk-mock-open-world-qa-451";
   return handleAgentRequest(request, {
-    ...(provider === "groq" ? { serverGroqKey: key } : { serverXaiKey: key }),
+    serverOpenAIKey: key,
     fetchImpl(url, options) {
-      assert.equal(url, endpoint);
+      assert.equal(url, "https://api.openai.com/v1/responses");
+      assert.equal(options.method, "POST");
       assert.equal(options.headers.Authorization, `Bearer ${key}`);
       assert(!options.body.includes(key), "credential was sent in model input");
       const payload = JSON.parse(options.body);
-      const system = (payload.messages ?? payload.input)[0].content;
-      const format = payload.response_format?.json_schema ?? payload.text?.format;
+      const system = payload.input[0].content;
+      const format = payload.text.format;
+      assert.equal(payload.model, "gpt-6-luna");
+      assert.equal(payload.store, false);
+      assert.deepEqual(payload.reasoning, { effort: "high" });
+      assert.equal(payload.max_output_tokens, 8192);
       assert.equal(format.name, "stocktrace_world_plan");
+      assert.equal(format.type, "json_schema");
       assert.equal(format.strict, true);
+      assert.equal(format.schema.additionalProperties, false);
       assert.match(system, /chocolate-ice-cream/);
       assert.match(system, /aisle-03/);
       assert.match(system, /stockroom/);
       inspect(payload);
-      const content = JSON.stringify(proposal);
-      return Response.json(provider === "groq"
-        ? { choices: [{ finish_reason: "stop", message: { role: "assistant", content } }] }
-        : { status: "completed", output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: content }] }] });
+      return Response.json({
+        status: "completed",
+        output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify(proposal) }] }],
+      });
     },
   });
 }
@@ -269,26 +275,24 @@ for (const [phrase, expected] of [
   });
 }
 
-for (const provider of ["groq", "grok"]) {
-  await checkAsync(`${provider} world plan validates and executes through the virtual cart`, async () => {
-    let upstreamCalls = 0;
-    const response = await modelRequest(worldRequest(naturalGoal, { lastItemId: chocolate, zoneId: "aisle-08", injectedEnum: "bad" }), modelPlan, provider, payload => {
-      upstreamCalls++;
-      const input = JSON.parse((payload.messages ?? payload.input)[1].content);
-      assert.equal(input.request, naturalGoal);
-      assert.equal(input.simulator.lastItemId, chocolate);
-      assert.equal(input.simulator.zoneId, "aisle-08");
-      assert(!Object.hasOwn(input.simulator, "injectedEnum"));
-    });
-    assert.equal(upstreamCalls, 1);
-    assert.equal(response.status, 200);
-    assert.equal(response.headers.get("x-stocktrace-provider"), provider);
-    const final = await response.json();
-    assert.equal(final.outcome, "plan");
-    const rows = mission(final.plan.steps).pilotEvidence.rows;
-    assert(rows.some(row => row.kind === "reserve" && row.quantity === 4));
+await checkAsync("OpenAI world plan validates and executes through the virtual cart", async () => {
+  let upstreamCalls = 0;
+  const response = await modelRequest(worldRequest(naturalGoal, { lastItemId: chocolate, zoneId: "aisle-08", injectedEnum: "bad" }), modelPlan, payload => {
+    upstreamCalls++;
+    const input = JSON.parse(payload.input[1].content);
+    assert.equal(input.request, naturalGoal);
+    assert.equal(input.simulator.lastItemId, chocolate);
+    assert.equal(input.simulator.zoneId, "aisle-08");
+    assert(!Object.hasOwn(input.simulator, "injectedEnum"));
   });
-}
+  assert.equal(upstreamCalls, 1);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-stocktrace-provider"), "openai");
+  const final = await response.json();
+  assert.equal(final.outcome, "plan");
+  const rows = mission(final.plan.steps).pilotEvidence.rows;
+  assert(rows.some(row => row.kind === "reserve" && row.quantity === 4));
+});
 
 await checkAsync("The API refuses a model movement plan for a quoted example", async () => {
   const response = await modelRequest(worldRequest('For example, "check chocolate ice cream".'), modelPlan);
@@ -337,7 +341,7 @@ if (process.env.STOCKTRACE_OPEN_WORLD_BROWSER) {
       const seen = [];
       page.on("pageerror", error => errors.push(error.message));
       await page.route("**/api/store-agent", async route => {
-        if (route.request().method() === "GET") return route.fulfill({ json: { provider: "groq" } });
+        if (route.request().method() === "GET") return route.fulfill({ json: { provider: "openai", remoteVoice: false } });
         const body = route.request().postDataJSON();
         seen.push(body);
         assert.equal(body.kind, "world");

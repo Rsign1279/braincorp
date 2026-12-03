@@ -9,10 +9,7 @@ import { availableCandidates, deferCandidate, isRetryableStatus, MAX_PROVIDER_AT
 import { makeWorldPlanningPrompt, parseWorldProposal, WORLD_PLAN_FORMAT } from "../server/store-world-planning.mjs";
 import { WORLD_PRODUCTS, WORLD_PRODUCT_LOCATIONS } from "../web/store/world-catalog.js";
 
-const CHAT_URLS = {
-  grok: "https://api.x.ai/v1/responses",
-  groq: "https://api.groq.com/openai/v1/chat/completions",
-};
+const RESPONSES_URL = "https://api.openai.com/v1/responses";
 const VOICE_URLS = {
   grok: "https://api.x.ai/v1/tts",
   groq: "https://api.groq.com/openai/v1/audio/speech",
@@ -208,15 +205,11 @@ function safeContext(context, pending, worldPlan = false) {
   return state;
 }
 
-function assistantOutput(data, provider) {
-  if (provider === "groq") {
-    const choice = Array.isArray(data?.choices) ? data.choices[0] : null;
-    return choice?.finish_reason === "stop" && choice.message?.role === "assistant" && !choice.message.refusal
-      ? choice.message.content : null;
-  }
+function assistantOutput(data) {
   if (data?.status !== "completed") return null;
   const message = Array.isArray(data?.output) ? data.output.find(entry => entry?.type === "message" && entry.role === "assistant") : null;
-  return Array.isArray(message?.content) ? message.content.find(entry => entry?.type === "output_text")?.text : null;
+  if (!Array.isArray(message?.content) || message.content.some(entry => entry?.type === "refusal")) return null;
+  return message.content.find(entry => entry?.type === "output_text")?.text;
 }
 
 function parseJSON(value) {
@@ -263,7 +256,7 @@ function providerError(status, label, headers) {
   return failure(502, "provider_error", `${label} is currently unavailable.`, headers);
 }
 
-function chatRequest(provider, text, context, history, advisory, worldPlan) {
+function chatRequest(text, context, history, advisory, worldPlan) {
   const input = { request: text, simulator: context };
   if (history.length) input.history = history;
   const format = worldPlan ? WORLD_PLAN_FORMAT : INTENT_FORMAT;
@@ -271,23 +264,12 @@ function chatRequest(provider, text, context, history, advisory, worldPlan) {
     { role: "system", content: advisory ? CONVERSATION_SYSTEM : worldPlan ? makeWorldPlanningPrompt(text, context, history) : SYSTEM },
     { role: "user", content: JSON.stringify(input) },
   ];
-  if (provider === "groq") {
-    const { name, strict, schema } = format;
-    return {
-      model: "openai/gpt-oss-20b",
-      messages,
-      reasoning_effort: "low",
-      include_reasoning: false,
-      max_completion_tokens: advisory ? 512 : 2048,
-      ...(advisory ? {} : { response_format: { type: "json_schema", json_schema: { name, strict, schema } } }),
-    };
-  }
   return {
-    model: "grok-4.7",
+    model: "gpt-6-luna",
     input: messages,
     store: false,
-    max_output_tokens: worldPlan ? 1600 : 1024,
-    reasoning: { effort: "low" },
+    max_output_tokens: worldPlan ? 8192 : advisory ? 1536 : 4096,
+    reasoning: { effort: worldPlan ? "high" : advisory ? "low" : "medium" },
     ...(advisory ? {} : { text: { format } }),
   };
 }
@@ -359,10 +341,10 @@ async function requestProvider({ candidates, managed, fetchImpl, request, voice,
     const canRetry = () => managed && attemptsLeft > 1 && !deadline.aborted && !request.signal.aborted
       && availableCandidates(untried, kind, managed).candidates.length > 0;
     try {
-      const response = await fetchImpl(voice ? VOICE_URLS[provider] : CHAT_URLS[provider], {
+      const response = await fetchImpl(voice ? VOICE_URLS[provider] : RESPONSES_URL, {
         method: "POST",
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-        body: JSON.stringify(voice ? voiceRequest(text, provider) : chatRequest(provider, text, context, history, advisory, worldPlan)),
+        body: JSON.stringify(voice ? voiceRequest(text, provider) : chatRequest(text, context, history, advisory, worldPlan)),
         signal,
         redirect: "error",
       });
@@ -398,7 +380,7 @@ function providersBusy(retryAfter) {
 }
 
 export async function handleAgentRequest(request, {
-  fetchImpl = fetch, serverGroqKey, serverXaiKey, serverFallbackKeys,
+  fetchImpl = fetch, serverOpenAIKey, serverGroqKey, serverXaiKey, serverFallbackKeys,
 } = {}) {
   const origin = request.headers.get("origin");
   const site = request.headers.get("sec-fetch-site");
@@ -407,13 +389,17 @@ export async function handleAgentRequest(request, {
   }
   const authorization = request.headers.get("authorization");
   const managed = authorization === null;
-  const configured = providerCandidates(authorization, { serverGroqKey, serverXaiKey, serverFallbackKeys });
+  const keys = { serverOpenAIKey, serverGroqKey, serverXaiKey, serverFallbackKeys };
   if (request.method === "GET") {
-    const defaults = managed ? configured : providerCandidates(null, { serverGroqKey, serverXaiKey, serverFallbackKeys });
-    return Response.json({ provider: defaults[0]?.provider ?? null }, { headers: NO_STORE });
+    return Response.json({
+      provider: providerCandidates(null, keys, "chat")[0]?.provider ?? null,
+      remoteVoice: providerCandidates(null, keys, "voice").length > 0,
+    }, { headers: NO_STORE });
   }
   if (request.method !== "POST") return failure(405, "method", "Use GET for provider status or POST for the store assistant.", { Allow: "GET, POST" });
-  if (!configured.length) return failure(401, "key_required", "Enter a valid Groq or xAI API key to connect.");
+  const chatKeys = providerCandidates(authorization, keys, "chat");
+  const voiceKeys = providerCandidates(authorization, keys, "voice");
+  if (!chatKeys.length && !voiceKeys.length) return failure(401, "key_required", "Enter a valid OpenAI API key to connect.");
   if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
     return failure(415, "content_type", "Send a JSON request.");
   }
@@ -430,14 +416,18 @@ export async function handleAgentRequest(request, {
     return failure(400, "invalid_request", "Choose chat, world planning, or voice.");
   }
   const voice = input.kind === "voice";
-  const worldPlan = input.kind === "world";
   const kind = voice ? "voice" : "chat";
+  const configured = voice ? voiceKeys : chatKeys;
+  const worldPlan = input.kind === "world";
   const voiceLimit = configured.every(({ provider }) => provider === "groq") ? GROQ_VOICE_LIMIT : 360;
   const text = plain(input.text, voice ? voiceLimit : 500);
   const context = voice ? null : safeContext(input.context, input.pending, worldPlan);
   if (!text || text !== redactAssistantKeys(text)) {
     return failure(400, "invalid_text", "Enter a short message without API credentials.");
   }
+  if (!configured.length) return failure(401, "key_required", voice
+    ? "No remote speech provider is configured."
+    : "Enter a valid OpenAI API key to connect.");
 
   const eligible = configured.filter(({ provider }) => !voice || provider !== "groq" || text.length <= GROQ_VOICE_LIMIT);
   const { candidates, retryAfter } = availableCandidates(eligible, kind, managed);
@@ -488,7 +478,7 @@ export async function handleAgentRequest(request, {
         : failure(502, "invalid_audio", `${label} returned unusable audio.`, headers);
     }
     const data = bytes ? parseJSON(new TextDecoder().decode(bytes)) : null;
-    const output = assistantOutput(data, provider);
+    const output = assistantOutput(data);
     if (worldPlan) {
       const proposal = parseWorldProposal(output, key, text, context);
       return proposal ? Response.json(proposal, { headers })
@@ -500,11 +490,10 @@ export async function handleAgentRequest(request, {
     }
     const result = advisory ? null : parseIntent(output, key, context);
     if (!result) {
-      const choice = provider === "groq" ? data?.choices?.[0] : null;
       const parsed = typeof output === "string" ? parseJSON(output) : null;
       console.warn("Store assistant returned an invalid proposal", {
         provider,
-        completed: choice?.finish_reason === "stop" || data?.status === "completed",
+        completed: data?.status === "completed",
         content: typeof output === "string",
         structured: record(parsed),
         action: ACTIONS.includes(parsed?.action) ? parsed.action : null,
@@ -532,7 +521,7 @@ function isDirectLoopback(req, url) {
     && String(localPort) === expectedPort;
 }
 
-export async function handleNodeRequest(req, res, { localGroqKey, localXaiKey, fetchImpl } = {}) {
+export async function handleNodeRequest(req, res, { localOpenAIKey, localGroqKey, localXaiKey, fetchImpl } = {}) {
   try {
     const base = new URL(`${req.socket.encrypted || req.headers["x-forwarded-proto"] === "https" ? "https" : "http"}://${req.headers.host}`);
     const abort = new AbortController();
@@ -546,6 +535,7 @@ export async function handleNodeRequest(req, res, { localGroqKey, localXaiKey, f
     const direct = url.origin === base.origin && isDirectLoopback(req, url);
     const response = await handleAgentRequest(new Request(url, init), {
       fetchImpl,
+      serverOpenAIKey: direct ? localOpenAIKey : undefined,
       serverGroqKey: direct ? localGroqKey : undefined,
       serverXaiKey: direct ? localXaiKey : undefined,
     });
@@ -562,6 +552,7 @@ export default {
     const serverGroqKey = [process.env.GROQ_API_KEY, process.env.AgentKey].map(value => value?.trim())
       .find(value => identifyAssistantProvider(value) === "groq");
     return handleAgentRequest(request, {
+      serverOpenAIKey: process.env.OPENAI_API_KEY,
       serverGroqKey,
       serverXaiKey: process.env.XAI_API_KEY?.trim(),
       serverFallbackKeys: process.env.STOCKTRACE_FALLBACK_API_KEYS,

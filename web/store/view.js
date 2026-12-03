@@ -146,13 +146,19 @@ export function buildStore() {
       <div class="ops-target" aria-hidden="true"></div>
       <p class="ops-graphics-unavailable" hidden>3D graphics unavailable. The route map and commands are still active.</p>
       <div class="ops-hud">
+        <div class="ops-headline">
         <header class="ops-title">
-          <span class="ops-kicker">ST-01 <i></i> Walmart simulation</span>
+          <span class="ops-kicker">ST-01 <i></i> Big-box store simulation</span>
           <h2>Store operations</h2>
           <div class="ops-tabs" role="group" aria-label="Camera view">
             ${Object.entries(cameras).map(([key, name]) => `<button type="button" data-camera="${key}" aria-pressed="${key === "follow"}">${name}</button>`).join("")}
           </div>
         </header>
+        <div class="ops-heads-up">
+          <div class="ops-unit"><b data-field="clock">00:00</b><span data-field="phase">Awaiting dispatch</span></div>
+          <div class="ops-focus"><span>Destination</span><b data-field="focus">Dispatch</b></div>
+        </div>
+        </div>
         <div class="ops-tools">
           <button class="ops-secondary" type="button" data-action="telemetry" aria-expanded="false" aria-controls="ops-telemetry">Mission controls</button>
           <button class="ops-secondary" type="button" data-action="fullscreen" aria-label="Enter fullscreen" title="Enter fullscreen"><i class="ops-fullscreen-icon" aria-hidden="true"></i></button>
@@ -161,10 +167,6 @@ export function buildStore() {
           <canvas aria-hidden="true"></canvas>
           <strong>StockTrace</strong>
           <span data-field="assistant-state" role="status">Ready</span>
-        </div>
-        <div class="ops-heads-up">
-          <div class="ops-unit"><b data-field="clock">00:00</b><span data-field="phase">Awaiting dispatch</span></div>
-          <div class="ops-focus"><span>Destination</span><b data-field="focus">Dispatch</b></div>
         </div>
         <div class="ops-viewport-foot">
           <span data-field="camera-hint">Chase view · ST-01</span>
@@ -199,14 +201,16 @@ export function buildStore() {
         </table>
       </section>
 
-      <section class="ops-card ops-driving" aria-label="Driving stack">
-        <div class="ops-panel-title"><div><h3>Driving stack</h3><p>Virtual sensors and local route planning</p></div><span data-field="drive-status" class="ops-chip">Standing by</span></div>
+      <details class="ops-card ops-fold ops-driving">
+        <summary><span>Driving stack</span><span data-field="drive-status" class="ops-chip">Standing by</span></summary>
+        <p class="ops-fold-note">Virtual sensors and local route planning</p>
         <div class="ops-stages">
           ${checks.map(([id, label, detail]) => `<div data-drive-stage="${id}"><b>${label}</b><p>${detail}</p></div>`).join("")}
         </div>
-      </section>
-      <section class="ops-card ops-evidence">
-        <div class="ops-panel-title"><div><h3>Scan evidence</h3><p>Generated QR test frame with decoded labels</p></div><span class="ops-chip" data-field="vision-status">Standby</span></div>
+      </details>
+      <details class="ops-card ops-fold ops-evidence">
+        <summary><span>Scan evidence</span><span class="ops-chip" data-field="vision-status">Standby</span></summary>
+        <p class="ops-fold-note">Generated QR test frame with decoded labels</p>
         <div class="ops-evidence-frame">
           <canvas width="132" height="132" hidden aria-label="Latest camera frame and decoded label outlines"></canvas>
           <p data-field="observation">Waiting for the first scan.</p>
@@ -222,12 +226,13 @@ export function buildStore() {
           <b data-field="item"></b>
           <span data-field="inventory"></span>
         </div>
-      </section>
+      </details>
 
-      <section class="ops-card ops-notifications">
-        <div class="ops-panel-title"><div><h3>Associate inbox</h3><p>Simulated messages and acknowledgments</p></div><span class="ops-chip" data-field="notification-status">Quiet</span></div>
+      <details class="ops-card ops-fold ops-notifications">
+        <summary><span>Associate inbox</span><span class="ops-chip" data-field="notification-status">Quiet</span></summary>
+        <p class="ops-fold-note">Simulated messages and acknowledgments</p>
         <div class="ops-message" data-field="notification">No messages yet.</div>
-      </section>
+      </details>
       <section class="ops-card ops-activity" aria-label="Mission activity">
         <div class="ops-panel-title"><div><h3>Mission activity</h3><p data-field="outcome">Run a mission to see its evidence here.</p></div><button type="button" class="ops-secondary" data-action="report">Download log <span aria-hidden="true">↓</span></button></div>
         <dl class="ops-counts">
@@ -725,8 +730,7 @@ export function buildStore() {
         return "Paused. Say “resume” to continue.";
       case "resume":
         if (pitchIsLast && report && !report.done && controlPitchRun("resume")) {
-          location.hash = "autonomy";
-          window.scrollTo({ top: 0, behavior: "instant" });
+          openProof();
           return "Resuming the pitch proof.";
         }
         if (running || !started || mission.state.done || cancelled) return currentStatus();
@@ -762,8 +766,7 @@ export function buildStore() {
           pending = null;
           pitchIsLast = true;
           requestPitchRun();
-          location.hash = "autonomy";
-          window.scrollTo({ top: 0, behavior: "instant" });
+          openProof();
           return "Opening the pitch proof. Watch T02 and A2 get refused, then confirm the fresh shelf count at B3.";
         }
         try {
@@ -865,6 +868,17 @@ export function buildStore() {
     });
     row?.append(button);
     if (row?.parentElement) row.parentElement.scrollTop = row.parentElement.scrollHeight;
+  }
+
+  let proof;
+  async function openProof() {
+    try {
+      const { createProofSheet } = await import("./proof-sheet.js");
+      proof ??= createProofSheet(root, () => find(".ops-command-form input")?.focus({ preventScroll: true }));
+      proof.open();
+    } catch (error) {
+      console.warn("Restock proof unavailable:", error.message);
+    }
   }
 
   function tick(now) {

@@ -66,7 +66,7 @@ try {
     }
   }
 
-  await page.locator('#tabs a[href="#hardware"]').click();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Hardware", exact: true }).click();
   await page.getByRole("heading", { name: "Exploded assembly" }).waitFor();
   await page.waitForFunction(() => document.querySelector(".parts-scene")?.getAttribute("aria-busy") === "false");
   assert(await rendered(page.locator(".parts-scene canvas")), "Hardware model produced varied pixels");

@@ -23,17 +23,17 @@ WIRING = "firmware/WIRING.md"
 P = mini.p
 
 GROUPS = [
-    {"id": "chassis", "label": "Chassis & wheels", "color": "#8397a0",
+    {"id": "chassis", "label": "Chassis & wheels", "color": "#8b8e86",
      "description": "Tub, service lid, push handle and passive wheel hardware."},
-    {"id": "weigh", "label": "Totes & scales", "color": "#89d6a9",
+    {"id": "weigh", "label": "Totes & scales", "color": "#c9c6bb",
      "description": "Two independent cantilevers, with a fixed end and a free end in each slot."},
-    {"id": "compute", "label": "Compute & power", "color": "#83b7f1",
+    {"id": "compute", "label": "Compute & power", "color": "#a5a89f",
      "description": "Pi 5, cooling, ESP32, two HX711 amplifiers and their mounts."},
-    {"id": "wiring", "label": "Harness & indicators", "color": "#f3bf76",
+    {"id": "wiring", "label": "Harness & indicators", "color": "#6f726a",
      "description": "Load-cell routes, LED circuits, USB serial and external cables."},
-    {"id": "bench", "label": "Bench & label props", "color": "#cba9ed",
+    {"id": "bench", "label": "Bench & label props", "color": "#dedbcf",
      "description": "Detached tools and accessories used to prepare or demonstrate the rig."},
-    {"id": "roadmap", "label": "Autonomy additions", "color": "#f1a383",
+    {"id": "roadmap", "label": "Autonomy additions", "color": "#e9e6dc",
      "description": "Proposed parts staged beside the cart for camera, inference and actuation."},
 ]
 

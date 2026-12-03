@@ -5,13 +5,15 @@ const COOLDOWN_LIMIT = 64;
 export const MAX_PROVIDER_ATTEMPTS = 3;
 const cooldowns = new Map();
 
-export function providerCandidates(authorization, { serverXaiKey, serverGroqKey, serverFallbackKeys }) {
+export function providerCandidates(authorization, { serverOpenAIKey, serverXaiKey, serverGroqKey, serverFallbackKeys }, kind) {
   // An explicit authorization header is isolated even when it is empty or invalid.
   const xai = typeof serverXaiKey === "string" ? serverXaiKey.trim() : null;
   const groq = typeof serverGroqKey === "string" ? serverGroqKey.trim() : null;
+  const openai = typeof serverOpenAIKey === "string" ? serverOpenAIKey.trim() : null;
   const extras = typeof serverFallbackKeys === "string" ? serverFallbackKeys.slice(0, 4096).split(/[\s,]+/) : [];
   const secrets = authorization === null
     ? [
+        identifyAssistantProvider(openai) === "openai" ? openai : null,
         identifyAssistantProvider(xai) === "grok" ? xai : null,
         identifyAssistantProvider(groq) === "groq" ? groq : null,
         ...extras,
@@ -20,7 +22,7 @@ export function providerCandidates(authorization, { serverXaiKey, serverGroqKey,
   return [...new Set(secrets.map(key => typeof key === "string" ? key.trim() : key))]
     .flatMap(key => {
       const provider = identifyAssistantProvider(key);
-      return provider ? [{ key, provider }] : [];
+      return provider && (kind === "voice" ? provider !== "openai" : provider === "openai") ? [{ key, provider }] : [];
     }).slice(0, 8);
 }
 

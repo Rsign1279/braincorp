@@ -50,14 +50,21 @@ function masonryTexture() {
 }
 
 function ceilingTexture() {
-  return canvasTexture(256, 256, ctx => {
+  const deck = canvasTexture(256, 256, ctx => {
     ctx.fillStyle = "#c8d0d2"; ctx.fillRect(0, 0, 256, 256);
+    for (let x = 0; x < 256; x += 64) {
+      const rib = ctx.createLinearGradient(x, 0, x + 16, 0);
+      rib.addColorStop(0, "#9ea9ac"); rib.addColorStop(.36, "#bbc6c7"); rib.addColorStop(1, "#e1e5e4");
+      ctx.fillStyle = rib; ctx.fillRect(x, 0, 16, 256);
+    }
     for (let i = 0; i < 1800; i++) {
       const n = (i * 1103515245 + 12345) >>> 0;
       ctx.fillStyle = i % 4 ? "#ffffff1a" : "#5f6c7020";
       ctx.fillRect((n >>> 3) % 256, (n >>> 11) % 256, 1, 1);
     }
   });
+  deck.wrapS = deck.wrapT = T.RepeatWrapping;
+  return deck;
 }
 
 function spark(ctx, x, y, radius, color = sparkColor) {
@@ -172,15 +179,16 @@ function frontApproach(scene, constrained) {
 function roofPlane(points) {
   const shape = new T.Shape();
   points.forEach(([x, z], i) => i ? shape.lineTo(x, -z) : shape.moveTo(x, -z));
+  const deck = ceilingTexture();
   const mesh = new T.Mesh(new T.ShapeGeometry(shape).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({
-    color: 0xffffff, map: ceilingTexture(), roughness: .88, metalness: .02, side: T.DoubleSide,
+    color: 0xffffff, map: deck, bumpMap: deck, bumpScale: .025, roughness: .72, metalness: .10, side: T.DoubleSide,
   }));
   mesh.position.y = 6.04;
   return mesh;
 }
 
 export const retailWallDepth = .39;
-export const retailWallTop = 5;
+export const retailWallTop = 6.04;
 
 const departments = [
   ["milk", "Dairy & milk", "Refrigerated groceries"],
@@ -205,7 +213,13 @@ function storeInterior(scene, constrained) {
     const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2;
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const angle = -Math.atan2(b[1] - a[1], b[0] - a[0]);
-    structure.part(masonry, length + .07, 4.19, .24, x, 2.86, z, angle);
+    const sections = Math.max(1, Math.round(length / 3.6));
+    for (let j = 0; j < sections; j++) {
+      const t = (j + .5) / sections;
+      structure.part(masonry, length / sections, 4.19, .24, T.MathUtils.lerp(a[0], b[0], t), 2.86, T.MathUtils.lerp(a[1], b[1], t), angle);
+    }
+    structure.part(lowerWall, length + .06, 1.12, .24, x, 5.49, z, angle);
+    structure.part(white, length + .07, .08, .27, x, 4.97, z, angle);
     structure.part(fascia, length + .078, .63, .28, x, 2.64, z, angle);
     structure.part(white, length + .078, .076, .31, x, 2.30, z, angle);
     structure.part(metal, length + .05, .12, retailWallDepth, x, retailWallTop - .06, z, angle);
@@ -257,11 +271,19 @@ function storeInterior(scene, constrained) {
     panel(width, .89, image, interior, u, 4.063, v - .054, Math.PI);
   }
   for (const { rect: [x, z, w, d], number } of AISLES) {
-    const textures = signTexture(String(number).padStart(2, "0"), "GROCERY");
+    const textures = canvasTexture(256, 160, ctx => {
+      ctx.fillStyle = midnight; ctx.fillRect(0, 0, 256, 160);
+      ctx.fillStyle = sparkColor; ctx.fillRect(0, 0, 256, 8);
+      ctx.fillStyle = "#ffffff"; ctx.textAlign = "center";
+      ctx.font = "bold 22px Arial"; ctx.fillText("A I S L E", 128, 40);
+      ctx.font = "bold 106px Arial"; ctx.fillText(String(number).padStart(2, "0"), 128, 139);
+    });
     const u = x + w + .19, v = z + d / 2;
     structure.part(fascia, .115, .64, 1.02, u, 3.51, v);
-    structure.part(metal, .035, 1.58, .035, u, 4.61, v);
-    panel(1.02, .64, textures, interior, u + .059, 3.51, v, Math.PI / 2);
+    for (const end of [-1, 1]) {
+      structure.part(metal, .018, 2.20, .018, u, 4.93, v + end * .33);
+      panel(1.02, .64, textures, interior, u + end * .059, 3.51, v, end * Math.PI / 2);
+    }
   }
   structure.flush();
   return interior;
@@ -323,22 +345,37 @@ function addGardenArchitecture(group, structure) {
   structure.part(glassMetal, w - 1.7, .08, .08, x + w / 2, 4.55, z + d - 1.2);
   structure.part(glassMetal, .08, .08, d - 1.7, x + 1.2, 4.55, z + d / 2);
   structure.part(glassMetal, .08, .08, d - 1.7, x + w - 1.2, 4.55, z + d / 2);
+  for (let offset = 1.35; offset < d - 1; offset += .94) {
+    structure.part(galvanized, w - 2.25, .12, .23, x + w / 2, 4.62, z + offset);
+  }
   for (let pz = z + 8; pz < z + d - 2; pz += 8) structure.part(concrete, w - 2.4, .035, .13, x + w / 2, .018, pz);
 }
 
 function mountDepartmentPhotography(group, onReady) {
   const placements = [
-    { tile: [0, 1], zone: "produce", slot: .24, y: 3.43, sameWall: false },
-    { tile: [1, 1], zone: "milk", slot: .50, y: 4.30, sameWall: true },
-    { tile: [0, 0], zone: "garden", slot: .78, y: 3.78, sameWall: false },
-    { tile: [1, 0], zone: "electronics", slot: .24, y: 4.12, sameWall: false },
+    { tile: [0, 1], zone: "produce", slot: .24, y: 3.43 },
+    { tile: [0, 0], zone: "garden", slot: .78, y: 3.78 },
+    { tile: [1, 0], zone: "electronics", slot: .24, y: 4.12 },
   ];
   new T.TextureLoader().load("/web/store-media/retail-posters.webp", texture => {
     texture.colorSpace = T.SRGBColorSpace;
     texture.anisotropy = 4;
     const photo = new T.MeshBasicMaterial({ map: texture, color: 0xd5dde2 });
     const frame = new T.MeshBasicMaterial({ color: 0x183b55 });
-    for (const { tile: [tx, ty], zone, slot, y, sameWall } of placements) {
+    const banner = canvasTexture(2048, 272, ctx => {
+      const source = texture.image;
+      ctx.fillStyle = "#174a3f"; ctx.fillRect(0, 0, 2048, 272);
+      ctx.drawImage(source, source.width / 2, source.height * .095, source.width / 2, source.height * .22, 1010, 0, 1038, 272);
+      const fade = ctx.createLinearGradient(990, 0, 1340, 0);
+      fade.addColorStop(0, "#174a3f"); fade.addColorStop(1, "#174a3f00");
+      ctx.fillStyle = fade; ctx.fillRect(990, 0, 350, 272);
+      ctx.fillStyle = "#c7daca"; ctx.font = "bold 32px Arial"; ctx.fillText("F R E S H   M A R K E T", 63, 56);
+      ctx.fillStyle = "#fffef8"; ctx.font = "bold 130px Arial"; ctx.fillText("Dairy", 54, 182);
+      ctx.fillStyle = "#ffe9aa"; ctx.font = "bold 30px Arial"; ctx.fillText("Milk   /   Cream   /   Cultured dairy", 63, 233);
+    });
+    const { a } = FLOOR.openings.find(opening => opening.id === "stockroom-door");
+    panel(14.4, 1.91, banner, group, a[0] + .6, 4.93, a[1] + .25);
+    for (const { tile: [tx, ty], zone, slot, y } of placements) {
       const { rect: [x, z, w, d] } = DEPARTMENTS.find(entry => entry.id === zone);
       const width = Math.min(w * .79, 5.7), height = width * .385;
       const image = new T.Mesh(new T.PlaneGeometry(width, height), photo);
@@ -348,7 +385,7 @@ function mountDepartmentPhotography(group, onReady) {
         const v = .5 + (uv.getY(i) - .5) * verticalCrop;
         uv.setXY(i, (tx + uv.getX(i) * .992 + .004) / 2, (ty + v) / 2);
       }
-      const depth = sameWall ? -34.038 : z + d * slot;
+      const depth = z + d * slot;
       image.position.set(x + w / 2, y, depth);
       const mat = new T.Mesh(new T.PlaneGeometry(width + .15, height + .15), frame);
       mat.position.copy(image.position);

@@ -1,114 +1,124 @@
 import * as T from "three";
 import { floorContains } from "./layout.js";
 
-// Lighting is kept in its own small rig so the retail scene can switch between
-// the exterior overview and the two interior cameras without paying for a
-// large number of lights in the overview. The panels are emissive geometry;
-// the practicals provide the soft, believable pools of light on tile and trim.
-function mountCeilingPanels(parent, fixtures, width) {
-  const trim = new T.MeshStandardMaterial({ color: 0xb9c0bf, roughness: .37, metalness: .52 });
-  const diffuser = new T.MeshBasicMaterial({ color: 0xfff8e8, toneMapped: false });
-  const frame = new T.InstancedMesh(new T.BoxGeometry(width + .10, .055, .76), trim, fixtures.length);
-  const panel = new T.InstancedMesh(new T.BoxGeometry(width, .018, .66), diffuser, fixtures.length);
-  const matrix = new T.Matrix4();
-  fixtures.forEach(([x, z], index) => {
-    frame.setMatrixAt(index, matrix.makeTranslation(x, 5.985, z));
-    panel.setMatrixAt(index, matrix.makeTranslation(x, 5.948, z));
-  });
-  frame.receiveShadow = true;
-  parent.add(frame, panel);
+const lampY = 5.45;
+const lampLength = 5.24;
+
+function mountCeilingPanels(parent, fixtures) {
+  const enamel = new T.MeshStandardMaterial({ color: 0xc4cace, roughness: .44, metalness: .26 });
+  const steel = new T.MeshStandardMaterial({ color: 0x818d92, roughness: .54, metalness: .48 });
+  const luminous = new T.MeshBasicMaterial({ color: 0xfff9ec, toneMapped: false });
+  const transform = new T.Object3D();
+  for (const [name, surface, parts] of [
+    ["Suspension rods and crossbars", steel, [-1.84, 1.84].flatMap(dx => [
+      [dx, 5.80, 0, .045, .48, .045],
+      [dx, 5.56, 0, .085, .065, .56],
+    ])],
+    ["Painted luminaire channels", enamel, [
+      [0, 5.515, 0, lampLength + .12, .095, .52],
+      ...[-1, 1].map(end => [end * lampLength / 2, lampY, 0, .085, .105, .52]),
+    ]],
+    ["Twin opal LED lenses", luminous, [-.145, .145].map(dz =>
+      [0, lampY, dz, lampLength - .06, .058, .145])],
+  ]) {
+    const mesh = new T.InstancedMesh(new T.BoxGeometry(), surface, fixtures.length * parts.length);
+    mesh.name = name;
+    let index = 0;
+    for (const [x, z] of fixtures) {
+      for (const [dx, y, dz, w, h, d] of parts) {
+        transform.position.set(x + dx, y, z + dz);
+        transform.scale.set(w, h, d);
+        transform.updateMatrix();
+        mesh.setMatrixAt(index++, transform.matrix);
+      }
+    }
+    parent.add(mesh);
+  }
 }
 
-/** Install a bright big-box-store rig and return its camera visibility hook. */
 export function sceneLighting(scene, bounds, constrained = false) {
   const [left, top, width, depth] = bounds;
   const centerX = left + width / 2;
   const centerZ = top + depth / 2;
-
   const rig = new T.Group();
-  rig.name = "Retail fluorescent ceiling rig";
+  rig.name = "Suspended retail lighting";
   rig.visible = false;
   scene.add(rig);
 
-  // A deliberately sparse grid keeps the GPU cost stable on integrated GPUs.
-  const xStep = constrained ? 14.2 : 10.8;
-  const zStep = constrained ? 15.5 : 12.8;
-  const fixtures = [];
-  for (let z = top + 8.1; z < top + depth - 4; z += zStep) {
-    for (let x = left + 8.4; x < left + width - 4; x += xStep) {
-      if (!floorContains([x, z])) continue;
-      fixtures.push([x, z]);
+  const xStep = constrained ? 9.4 : 8.2;
+  const zStep = constrained ? 7.5 : 6.5;
+  const startX = left + 4.7, startZ = top + 2.75;
+  const fixtures = [], grid = [];
+  for (let z = startZ; z < top + depth - .5; z += zStep) {
+    const row = [];
+    for (let i = 0, x = startX; x < left + width - .5; i++, x += xStep) {
+      if (![x - lampLength / 2, x, x + lampLength / 2].every(u => floorContains([u, z]))) continue;
+      row[i] = [x, z];
+      fixtures.push(row[i]);
     }
+    grid.push(row);
   }
-  mountCeilingPanels(rig, fixtures, constrained ? 3.1 : 3.45);
+  mountCeilingPanels(rig, fixtures);
 
-  // A single instanced, blurred overlay approximates the broad reflection of
-  // each fluorescent panel on polished tile. It is deliberately very faint:
-  // the actual PBR floor still supplies the sharper specular response.
-  const reflectionTexture = (() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 96;
-    const ctx = canvas.getContext("2d");
-    const gradient = ctx.createRadialGradient(48, 48, 8, 48, 48, 47);
-    gradient.addColorStop(0, "#fff4dc28");
-    gradient.addColorStop(.52, "#fff4dc12");
-    gradient.addColorStop(1, "#fff4dc00");
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, 96, 96);
-    const texture = new T.CanvasTexture(canvas);
-    texture.colorSpace = T.SRGBColorSpace;
-    return texture;
-  })();
-  const reflectionMaterial = new T.MeshBasicMaterial({
-    map: reflectionTexture, transparent: true, opacity: constrained ? .42 : .54,
-    depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true,
-    polygonOffsetFactor: -2,
-  });
-  const reflectionMesh = new T.InstancedMesh(new T.PlaneGeometry(1, 1), reflectionMaterial, fixtures.length);
-  reflectionMesh.frustumCulled = false;
-  const reflectionTransform = new T.Object3D();
-  const reflectionCamera = new T.Vector3(centerX, 2.4, centerZ);
-  const updateReflections = camera => {
-    if (camera) reflectionCamera.copy(camera.position);
-    const factor = Math.max(0, reflectionCamera.y) / (Math.max(0, reflectionCamera.y) + 5.948);
-    // Perspective projection of each overhead source onto the floor plane.
-    // This keeps the soft highlight in the right place as the chase/onboard
-    // camera moves instead of leaving a static decal behind.
-    fixtures.forEach(([x, z], index) => {
-      const px = reflectionCamera.x + (x - reflectionCamera.x) * factor;
-      const pz = reflectionCamera.z + (z - reflectionCamera.z) * factor;
-      reflectionTransform.position.set(px, .012, pz);
-      reflectionTransform.rotation.x = -Math.PI / 2;
-      const visible = floorContains([px, pz]);
-      reflectionTransform.scale.set(visible ? 1.6 + factor * 3 : 0, visible ? .6 + factor : 0, 1);
-      reflectionTransform.updateMatrix();
-      reflectionMesh.setMatrixAt(index, reflectionTransform.matrix);
-    });
-    reflectionMesh.instanceMatrix.needsUpdate = true;
-  };
-  updateReflections();
-  reflectionMesh.renderOrder = 1;
-  reflectionMesh.name = "Soft fluorescent tile reflections";
-  rig.add(reflectionMesh);
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 32;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(4, 1);
+  const bloom = ctx.createRadialGradient(16, 16, 1, 16, 16, 16);
+  bloom.addColorStop(0, "#fff6e79a");
+  bloom.addColorStop(.44, "#fff6e754");
+  bloom.addColorStop(1, "#fff6e700");
+  ctx.fillStyle = bloom;
+  ctx.fillRect(0, 0, 32, 32);
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  const reflections = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({
+    map: texture, transparent: true, opacity: .12, depthWrite: false,
+    blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2,
+  }), fixtures.length);
+  reflections.name = "Soft strip-light reflections";
+  reflections.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  reflections.frustumCulled = false;
+  reflections.renderOrder = 1;
+  rig.add(reflections);
 
-  // Non-shadowing practicals produce gentle local gradients and specular
-  // highlights. One light per several panels avoids a many-light shader path.
-  // Keep the additive-light cost bounded (especially on mobile/SwiftShader).
-  // Each practical covers several neighboring fluorescent panels.
-  const stride = Math.max(1, Math.ceil(fixtures.length / (constrained ? 6 : 10)));
-  for (let i = 0; i < fixtures.length; i += stride) {
-    const [x, z] = fixtures[i];
-    const light = new T.PointLight(0xfff4dd, constrained ? 17 : 22, constrained ? 18 : 21, 1.85);
-    light.position.set(x, 5.22, z);
-    light.castShadow = false;
+  const practicals = Array.from({ length: 4 }, () => {
+    const light = new T.PointLight(0xfff5e7, 0, 16, 2);
     rig.add(light);
+    return light;
+  });
+  const transform = new T.Object3D();
+  transform.rotation.x = -Math.PI / 2;
+  const lastEye = new T.Vector3(Infinity, Infinity, Infinity);
+  function update(camera) {
+    if (!rig.visible || !camera || lastEye.distanceToSquared(camera.position) < .0004) return;
+    const { x, y, z } = lastEye.copy(camera.position);
+    const u = (x - startX) / xStep, v = (z - startZ) / zStep;
+    const col = Math.floor(u), row = Math.floor(v);
+    for (let n = 0; n < practicals.length; n++) {
+      const i = col + n % 2, j = row + Math.floor(n / 2);
+      const fixture = grid[j]?.[i];
+      const light = practicals[n];
+      light.intensity = fixture ? 34 * (1 - Math.abs(i - u)) * (1 - Math.abs(j - v)) : 0;
+      if (fixture) light.position.set(fixture[0], lampY - .12, fixture[1]);
+    }
+    const factor = Math.max(0, y) / (Math.max(0, y) + lampY);
+    transform.scale.set(lampLength * factor + .34, .21 + .70 * factor, 1);
+    reflections.count = 0;
+    for (const [fx, fz] of fixtures) {
+      if ((fx - x) ** 2 + (fz - z) ** 2 > 32 ** 2) continue;
+      const px = x + (fx - x) * factor, pz = z + (fz - z) * factor;
+      if (!floorContains([px, pz])) continue;
+      transform.position.set(px, .012, pz);
+      transform.updateMatrix();
+      reflections.setMatrixAt(reflections.count++, transform.matrix);
+    }
+    reflections.instanceMatrix.needsUpdate = true;
   }
 
-  // Store-wide daylight balance: cool overhead ambience, warm key, restrained
-  // enough to preserve the off-white / green tile value range.
-  const hemi = new T.HemisphereLight(0xf4f8ff, 0xc4b8a8, constrained ? 1.13 : 1.28);
-  scene.add(hemi);
-  const key = new T.DirectionalLight(0xfff0da, constrained ? 1.12 : 1.38);
+  const hemi = new T.HemisphereLight(0xf5f8ff, 0xb7ac9d, 1.12);
+  const key = new T.DirectionalLight(0xfff0da, constrained ? 1.35 : 1.56);
   key.position.set(centerX - 33, 68, centerZ + 24);
   key.target.position.set(centerX, 0, centerZ);
   key.castShadow = !constrained;
@@ -116,18 +126,20 @@ export function sceneLighting(scene, bounds, constrained = false) {
     key.shadow.mapSize.set(2048, 2048);
     Object.assign(key.shadow.camera, { near: 1, far: 171, left: -77, right: 77, top: 67, bottom: -67 });
     key.shadow.bias = -.00016;
-    key.shadow.normalBias = .085;
+    key.shadow.normalBias = .05;
     key.shadow.radius = 2.2;
   }
-  scene.add(key, key.target);
-  const fill = new T.DirectionalLight(0xe2edf5, constrained ? .52 : .72);
-  fill.position.set(centerX + 26, 18, centerZ - 39);
-  scene.add(fill);
+  const fill = new T.DirectionalLight(0xddebf6, .55);
+  fill.position.set(centerX + 26, 20, centerZ - 39);
+  fill.target = key.target;
+  scene.add(hemi, key, key.target, fill);
 
   return {
-    update(camera) { if (rig.visible) updateReflections(camera); },
+    update,
     setCamera(mode) {
       rig.visible = mode === "onboard" || mode === "follow";
+      hemi.intensity = rig.visible ? 1.04 : 1.22;
+      key.intensity = rig.visible ? 1.1 : (constrained ? 1.35 : 1.56);
     },
   };
 }

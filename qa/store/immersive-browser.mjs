@@ -7,8 +7,8 @@ const base = process.env.STOCKTRACE_URL || "http://127.0.0.1:4173/";
 const output = process.env.STOCKTRACE_BROWSER_OUTPUT;
 if (output) await mkdir(output, { recursive: true });
 
-const testKey = "xai-immersion-test-key-0000";
-const groqTestKey = "gsk_immersion-test-key-0000";
+const testKey = "sk-proj-immersion-test-key-0000";
+const secondKey = "sk-immersion-test-key-0000";
 const promptProposal = "A short guided relocation to the detergent fixture suits this rehearsal";
 const promptInvalid = "I wonder whether the western battery display would make a scenic waypoint";
 const promptAbort = "Please opine about the current situation";
@@ -149,10 +149,14 @@ async function orb(page, state) {
 }
 
 async function reply(page, pattern) {
-  await page.waitForFunction(source => {
-    const last = document.querySelector(".ops-chat")?.lastElementChild;
-    return last?.dataset.sender === "assistant" && new RegExp(source, "i").test(last.textContent);
-  }, pattern.source, { timeout: 25_000 });
+  try {
+    await page.waitForFunction(source => {
+      const last = document.querySelector(".ops-chat")?.lastElementChild;
+      return last?.dataset.sender === "assistant" && new RegExp(source, "i").test(last.textContent);
+    }, pattern.source, { timeout: 25_000 });
+  } catch (error) {
+    throw new Error(`Expected ${pattern}. Conversation: ${await controls(page).chat.innerText()}`, { cause: error });
+  }
 }
 
 function controls(page) {
@@ -188,13 +192,14 @@ try {
   await page.addInitScript(installBrowserDoubles);
 
   const requests = [];
+  let managedSpeech = false;
   let providerFailure;
   const delayedRequest = deferred();
   let pendingResponse;
   await page.route("**/api/store-agent", async route => {
     const request = route.request();
     if (request.method() === "GET") {
-      await route.fulfill({ json: { provider: null } });
+      await route.fulfill({ json: { provider: null, remoteVoice: managedSpeech } });
       return;
     }
     const body = request.postDataJSON();
@@ -203,19 +208,20 @@ try {
       text: body?.text,
       history: body?.history,
       authorized: request.headers().authorization === `Bearer ${testKey}`,
-      authorizedGroq: request.headers().authorization === `Bearer ${groqTestKey}`,
-      hasCredentialInBody: [testKey, groqTestKey].some(key => request.postData()?.includes(key)),
+      authorizedSecondKey: request.headers().authorization === `Bearer ${secondKey}`,
+      hasAuthorization: Boolean(request.headers().authorization),
+      hasCredentialInBody: [testKey, secondKey].some(key => request.postData()?.includes(key)),
     });
     if (providerFailure) {
       await route.fulfill(providerFailure);
       return;
     }
     if (body?.kind === "voice") {
-      const groq = request.headers().authorization === `Bearer ${groqTestKey}`;
       await route.fulfill({
         status: 200,
-        contentType: groq ? "audio/wav" : "audio/mpeg",
-        body: Buffer.from(groq ? "RIFF fixture" : "ID3 fixture"),
+        headers: { "X-StockTrace-Provider": "groq" },
+        contentType: "audio/wav",
+        body: Buffer.from("RIFF fixture"),
       });
       return;
     }
@@ -284,9 +290,9 @@ try {
 
   await page.getByRole("button", { name: "Start dictation", exact: true }).click();
   await orb(page, "listening");
-  await page.locator('#tabs a[href="#lab"]').click();
-  await page.waitForURL(/#lab$/);
-  await page.locator('#tabs a[href="#store"]').click();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Hardware" }).click();
+  await page.waitForURL(/#hardware$/);
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Store operations" }).click();
   await page.waitForURL(/#store$/);
   await orb(page, "idle");
   assert.equal(await page.evaluate(() => window.__immersiveActivity.aborts), previousAborts + 2, "leaving the store stops capture");
@@ -308,17 +314,27 @@ try {
   await spokenToggle(page).click();
   results.push("the spoken replies toggle controls typed responses and the speaking orb");
 
+  managedSpeech = true;
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await orb(page, "idle");
+  await page.getByRole("button", { name: "Mission controls", exact: true }).click();
+  await page.locator('[data-option="speed"]').selectOption("1");
+  await page.locator('[data-action="close-telemetry"]').click();
+  await send("Scan aisle eight");
+  await reply(page, /scan.*aisle 8/i);
+  await send("Cancel");
+  await reply(page, /mission cancelled/i);
   const settings = page.getByRole("button", { name: "Provider settings", exact: true });
   const dialog = page.locator(".ops-settings");
   const key = dialog.getByLabel("API key");
-  async function connect(credential = testKey, label = /Grok enabled/) {
+  async function connect(credential = testKey) {
     await settings.click();
     assert.equal(await key.getAttribute("type"), "password", "credential entry is a password field");
     await key.fill(credential);
     await dialog.getByRole("button", { name: "Use key", exact: true }).click();
     await dialog.waitFor({ state: "hidden" });
     assert.equal(await key.inputValue(), "", "using the key clears the form field");
-    assert.match(await page.locator("[data-connection]").textContent(), label);
+    assert.match(await page.locator("[data-connection]").textContent(), /OpenAI enabled/);
   }
   await connect();
   const spokenBeforeProvider = await page.evaluate(() => window.__immersiveActivity.spoken.length);
@@ -327,7 +343,7 @@ try {
   const remoteVoice = await page.evaluate(() => window.__immersiveActivity.providerAudio.at(-1));
   assert.match(remoteVoice, /^blob:/);
   assert.equal(await page.evaluate(() => window.__immersiveActivity.spoken.length), spokenBeforeProvider);
-  assert(requests.some(request => request.kind === "voice" && request.authorized));
+  assert(requests.some(request => request.kind === "voice" && !request.hasAuthorization && !request.hasCredentialInBody));
   await spokenToggle(page).click();
   await orb(page, "idle");
   assert(await page.evaluate(url => window.__immersiveActivity.releasedAudio.includes(url), remoteVoice));
@@ -355,24 +371,25 @@ try {
   await orb(page, "thinking");
   await delayedRequest.promise;
   assert(pendingResponse, "the delayed provider fixture should receive the command");
-  await page.locator('#tabs a[href="#lab"]').click();
-  await page.waitForURL(/#lab$/);
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Hardware" }).click();
+  await page.waitForURL(/#hardware$/);
   await page.waitForFunction(prompt => window.__immersiveActivity.abortedFetches.includes(prompt), promptAbort);
   pendingResponse.resolve();
-  await page.locator('#tabs a[href="#store"]').click();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Store operations" }).click();
   await page.waitForURL(/#store$/);
   await orb(page, "idle");
   assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "cancelled", "an aborted reply cannot start a late task");
   assert.match(await page.locator("[data-connection]").textContent(), /Local assistant/,
     "leaving Store Operations clears the provider credential");
   assert(requests.length >= 3);
-  assert(requests.every(request => request.authorized && !request.hasCredentialInBody),
-    "credential appears only in the same-origin request Authorization header");
+  assert(requests.every(request => !request.hasCredentialInBody &&
+    (request.kind === "voice" ? !request.hasAuthorization : request.authorized)),
+    "credential appears only in the same-origin chat Authorization header");
   assert.equal(await page.evaluate(keyValue => {
     const values = [localStorage, sessionStorage].flatMap(storage => Object.values(storage));
     return [...values, document.cookie, document.body.innerText].some(value => value.includes(keyValue));
   }, testKey), false, "key stays out of persisted storage and visible text");
-  results.push("Grok waits for confirmation of inferred tasks and rejects invalid, negated, and stale responses without exposing credentials");
+  results.push("OpenAI waits for confirmation of inferred tasks and rejects invalid, negated, and stale responses without exposing credentials");
 
   await connect();
   await settings.click();
@@ -394,8 +411,8 @@ try {
   assert.match(await page.locator(".ops-dialogue").textContent(), /Jordan.+cereal label|cereal label.+Jordan/i);
   assert.equal(requests.length, requestCount, "associate exchange is local to the simulation");
   results.push("disconnect stops remote requests and simulated Jordan acknowledgement remains local");
-  await connect(groqTestKey, /Groq enabled/);
-  const groqFirstRequest = requests.length;
+  await connect(secondKey);
+  const voiceFirstRequest = requests.length;
   const browserSpeechCount = await page.evaluate(() => window.__immersiveActivity.spoken.length);
   await spokenToggle(page).click();
   await orb(page, "speaking");
@@ -412,15 +429,16 @@ try {
   await page.evaluate(() => window.__immersiveActivity.finishProviderAudio());
   await orb(page, "idle");
   await page.evaluate(text => { window.__immersiveActivity.nextUtterance = text; }, promptMilk);
+  const countAudio = page.waitForRequest(request =>
+    request.url().endsWith("/api/store-agent") && request.method() === "POST" &&
+    request.postDataJSON()?.kind === "voice" && /found 2 cartons of milk/i.test(request.postDataJSON().text));
   await page.getByRole("button", { name: "Start dictation", exact: true }).click();
   await orb(page, "listening");
   await page.getByRole("button", { name: "Stop dictation", exact: true }).click();
   await reply(page, /(?:go to|heading to) the milk cooler/i);
   await orb(page, "speaking");
-  assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "pending");
-  const countAudio = page.waitForRequest(request =>
-    request.url().endsWith("/api/store-agent") && request.method() === "POST" &&
-    request.postDataJSON()?.kind === "voice" && /found 2 cartons of milk/i.test(request.postDataJSON().text));
+  assert(!requests.slice(voiceFirstRequest).some(request => /found 2 cartons of milk/i.test(request.text)),
+    "verified count narration queues behind the guidance");
   await page.evaluate(() => window.__immersiveActivity.finishProviderAudio());
   await reply(page, /found 2 cartons of milk in the cooler/i);
   await countAudio;
@@ -428,20 +446,23 @@ try {
   assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "complete");
   assert.match(await page.locator("[data-field=inventory]").textContent(), /Shelf 2 of 2 expected/);
   assert.equal(await page.evaluate(() => window.__immersiveActivity.spoken.length), browserSpeechCount);
-  const voiceRequests = requests.slice(groqFirstRequest);
-  assert(voiceRequests.every(request => request.kind === "voice" && request.authorizedGroq && !request.hasCredentialInBody),
+  const voiceRequests = requests.slice(voiceFirstRequest);
+  assert(voiceRequests.every(request => request.kind === "voice" && !request.hasAuthorization && !request.hasCredentialInBody),
     "Groq supplies audio while the stock check runs locally");
   await spokenToggle(page).click();
+  await page.getByRole("button", { name: "Mission controls", exact: true }).click();
+  await page.locator('[data-option="speed"]').selectOption("6");
+  await page.locator('[data-action="close-telemetry"]').click();
   const callsBeforeFollowup = requests.length;
   await send(promptMilkFollowup);
   await reply(page, /confirmed two cartons/i);
-  const groqRequests = requests.slice(callsBeforeFollowup);
-  assert.equal(groqRequests.length, 1, "the conversational follow-up uses Groq chat with spoken replies off");
-  assert(groqRequests.every(request => request.kind === "chat" && request.authorizedGroq && !request.hasCredentialInBody));
-  assert(groqRequests[0].history.some(entry => entry.role === "assistant" && /found 2 cartons of milk/.test(entry.text)));
-  await send(groqTestKey);
+  const followupRequests = requests.slice(callsBeforeFollowup);
+  assert.equal(followupRequests.length, 1, "the conversational follow-up uses OpenAI chat with spoken replies off");
+  assert(followupRequests.every(request => request.kind === "chat" && request.authorizedSecondKey && !request.hasCredentialInBody));
+  assert(followupRequests[0].history.some(entry => entry.role === "assistant" && /found 2 cartons of milk/.test(entry.text)));
+  await send(secondKey);
   await dialog.waitFor();
-  assert(!await controls(page).chat.textContent().then(content => content.includes(groqTestKey)));
+  assert(!await controls(page).chat.textContent().then(content => content.includes(secondKey)));
   assert.equal(requests.length, callsBeforeFollowup + 1, "a key pasted into chat should never be sent");
   results.push("Groq speaks concise guidance and the verified count while the dictated stock check dispatches locally");
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
@@ -456,11 +477,11 @@ try {
 
   providerFailure = { status: 429, json: { code: "rate_limited" } };
   await send(promptUnavailable);
-  await reply(page, /groq is rate limited/i);
+  await reply(page, /OpenAI is rate limited/i);
   assert.equal(requests.length, callsBeforeNavigation + 1, "the conversational fixture actually entered the rate-limited provider");
   providerFailure = { status: 502, json: { code: "provider_error" } };
   await send(promptUnavailable);
-  await reply(page, /groq is currently unavailable/i);
+  await reply(page, /OpenAI is currently unavailable/i);
   assert.equal(requests.length, callsBeforeNavigation + 2, "conversational requests report an unavailable provider");
   const callsBeforePlacement = requests.length;
   await send("go get some and put it on the floor");
@@ -471,11 +492,11 @@ try {
   await reply(page, /I’ll get a carton of milk and set it on the floor/i);
   await reply(page, /I put one carton of milk on the floor beside the spot where I started/i);
   assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "complete");
-  assert.equal(requests.length, callsBeforePlacement, "floor-placement clarification can finish without Groq");
-  await send("Check for milk");
+  assert.equal(requests.length, callsBeforePlacement, "floor-placement clarification can finish without OpenAI");
+  await send(promptMilk);
   await reply(page, /found 1 carton of milk in the cooler/i);
   assert.equal(requests.length, callsBeforePlacement, "verification of the remaining carton also runs locally during the outage");
-  results.push("Groq rate limits and unavailable responses leave local placement and stock verification available");
+  results.push("OpenAI rate limits and unavailable responses leave local placement and stock verification available");
 
   assert.deepEqual(errors, []);
   await page.close();
@@ -487,7 +508,7 @@ try {
     Object.defineProperty(window, "webkitSpeechRecognition", { value: undefined });
     HTMLElement.prototype.requestFullscreen = () => Promise.reject(new Error("Fullscreen unavailable in this test browser"));
   });
-  await phone.route("**/api/store-agent", route => route.fulfill({ json: { provider: null } }));
+  await phone.route("**/api/store-agent", route => route.fulfill({ json: { provider: null, remoteVoice: false } }));
   await openStore(phone, { settings: true });
   const phoneDialog = phone.getByRole("dialog", { name: "Connect an AI provider" });
   await phoneDialog.getByLabel("API key").waitFor();
@@ -495,12 +516,15 @@ try {
   await phoneDialog.getByRole("button", { name: "Close", exact: true }).click();
   await geometry(phone);
   assert.equal(await phone.getByRole("button", { name: "Start dictation", exact: true }).isDisabled(), true);
+  assert.equal(await phone.locator('[data-action="fullscreen"]').isVisible(), false);
+  await phone.setViewportSize({ width: 600, height: 844 });
   await phone.getByRole("button", { name: "Enter fullscreen", exact: true }).click();
   await phone.getByRole("button", { name: "Exit fullscreen", exact: true }).waitFor();
   assert.equal(await phone.locator(".store-ops").evaluate(element => element.classList.contains("ops-expanded")), true);
   await geometry(phone, true);
   await phone.getByRole("button", { name: "Exit fullscreen", exact: true }).click();
   assert.equal(await phone.locator(".store-ops").evaluate(element => element.classList.contains("ops-expanded")), false);
+  await phone.setViewportSize({ width: 390, height: 844 });
   await controls(phone).send("Help");
   await reply(phone, /mapped store tasks/i);
   if (output) await phone.screenshot({ path: join(output, "stocktrace-immersive-mobile.png") });

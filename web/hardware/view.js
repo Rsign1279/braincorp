@@ -37,7 +37,8 @@ export function buildHardwareView() {
   root.innerHTML = `
     <header class="parts-intro">
       <div>
-        <h2 id="parts-title">Exploded assembly</h2>
+        <p class="parts-eyebrow">The cart</p>
+        <h2 id="parts-title">Exploded <em>assembly</em></h2>
         <p>Inspect the mini cart, follow each part’s mounting point, and see where proposed modules fit into the system.</p>
       </div>
       <a class="parts-button parts-store" href="#store">Open store simulation <span class="parts-link-icon" aria-hidden="true"></span></a>
@@ -229,7 +230,7 @@ export function buildHardwareView() {
       button.setAttribute("aria-pressed", String(part.id === selected.id));
       const groupInfo = groupById.get(part.group);
       const swatch = node("i");
-      swatch.style.backgroundColor = groupInfo?.color ?? "#9eb6aa";
+      swatch.style.backgroundColor = groupInfo?.color ?? "#8b8e86";
       swatch.setAttribute("aria-hidden", "true");
       const text = node("span", "", "parts-row-copy");
       text.append(node("strong", part.name), node("small", statuses[part.status] ?? part.status));

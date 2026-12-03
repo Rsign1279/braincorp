@@ -1,5 +1,4 @@
 import * as T from "three";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { FIXTURES, floorContains, WALLS, WAYPOINTS } from "./layout.js";
 import { planStoreRoute } from "./mission.js";
 
@@ -73,24 +72,37 @@ const shoulderCuts = [.96, 1.07, .91, 1.02];
 const separation = .76;
 const flatDistanceSquared = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
 
-function taperedBall(widthSegments, heightSegments, bottom) {
-  const geometry = new T.SphereGeometry(.5, widthSegments, heightSegments);
-  const positions = geometry.attributes.position;
-  for (let i = 0; i < positions.count; i++) {
-    const y = positions.getY(i), taper = T.MathUtils.lerp(bottom, 1.09, Math.min(1, y + .55));
-    positions.setXYZ(i, positions.getX(i) * taper, y, positions.getZ(i) * Math.sqrt(taper));
+function contour(rings, sides, neckline = false) {
+  const vertices = [], indices = [];
+  for (const [height, width, depth, forward = 0] of rings) {
+    const start = vertices.length / 3;
+    for (let i = 0; i < sides; i++) {
+      const angle = i * Math.PI * 2 / sides;
+      const dip = neckline && height > .3 ? .15 * Math.max(0, Math.cos(angle)) ** 8 * (height - .3) / .2 : 0;
+      vertices.push(Math.sin(angle) * width / 2, height - dip, forward + Math.cos(angle) * depth / 2);
+      if (!start) continue;
+      const a = start + i, b = start + (i + 1) % sides;
+      indices.push(a - sides, b - sides, a, b - sides, b, a);
+    }
   }
+  const top = vertices.length / 3 - sides;
+  for (let i = 1; i < sides - 1; i++) {
+    indices.push(0, i + 1, i, top, top + i, top + i + 1);
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+  geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return geometry;
 }
 
 const geometry = {
   seam: new T.BoxGeometry(),
-  shoe: new RoundedBoxGeometry(1, 1, 1, 1, .16),
-  face: taperedBall(16, 12, .72),
+  shoe: contour([[-.49,.90,.97],[-.32,1,1],[-.06,.98,.95],[.17,.87,.77,-.08],[.43,.70,.48,-.22],[.48,.62,.40,-.22]], 14),
+  face: contour([[-.49,.28,.34,.16],[-.40,.64,.58,.12],[-.25,.83,.78,.06],[-.06,.97,.94,.02],[.16,1,1],[.34,.90,.90,-.02],[.46,.62,.60,-.02],[.50,.28,.26]], 16),
   round: new T.SphereGeometry(.5, 10, 7),
-  body: taperedBall(14, 10, .76),
-  limb: new T.CapsuleGeometry(.5, .85, 4, 8),
+  body: contour([[-.50,.80,.82],[-.46,.88,.90],[-.20,.85,.92,.015],[.06,.92,.99,.02],[.28,1,.98],[.40,.94,.83,-.01],[.48,.58,.61],[.50,.36,.48]], 16, true),
+  limb: contour([[-.50,.43,.46],[-.45,.67,.70],[-.22,.77,.79],[.12,.98,.99],[.32,1,1],[.44,.82,.85],[.50,.48,.48]], 10),
 };
 
 function personProfile(index, customer = false) {
@@ -110,29 +122,27 @@ function posePerson(profile, part, { cadence = 0, gait = 0, gesture = 0 } = {}) 
   const { shoulder, complexion, hair, hairStyle, trousers, outer, shirt, customer } = profile;
   const bodyRock = Math.sin(cadence) * gait * .032;
   const hip = .92;
-  const neckline = 1.429;
   const head = 1.625;
-  const detail = id => T.MathUtils.lerp(complexion >> id & 255, hair >> id & 255, .56) << id;
+  const detail = id => T.MathUtils.lerp(complexion >> id & 255, hair >> id & 255, .43) << id;
   const crease = detail(16) | detail(8) | detail(0);
-  const seam = customer ? 0xb3957f : 0x61a9d5;
-  const neckOpening = customer ? 0x645247 : 0x193c66;
+  const seam = customer ? 0x79614f : 0x285a84;
 
-  function limb(color, x, y, z, endY, endZ, width, depth = width) {
+  function limb(color, x, y, z, endY, endZ, width, depth = width, endX = x) {
     const spanY = y - endY, spanZ = z - endZ;
-    part("limb", color, x, (y + endY) / 2, (z + endZ) / 2, width,
-      (Math.hypot(spanY, spanZ) + .057) / 1.85, depth, Math.atan2(spanZ, spanY));
+    const span = Math.hypot(spanY, spanZ);
+    part("limb", color, (x + endX) / 2, (y + endY) / 2, (z + endZ) / 2, width,
+      Math.hypot(span, endX - x) + .036, depth, Math.atan2(spanZ, spanY), Math.atan2(endX - x, span));
   }
 
-  part("body", trousers, 0, .947, 0, .367 * shoulder, .256, .238);
-  part("body", shirt, 0, 1.268, 0, .424 * shoulder, .499, .254, 0, 0, bodyRock);
-  part("body", outer, 0, 1.204, .008, .437 * shoulder, .492, .271, 0, 0, bodyRock);
-  part("round", neckOpening, 0, neckline, .025, .146, .071, .145);
-  part("limb", complexion, 0, 1.477, .019, .094, .085, .086);
-  part("seam", seam, 0, 1.208, .139, .011, .327, .007, 0, 0, bodyRock);
+  part("round", trousers, 0, .946, 0, .381 * shoulder, .232, .248);
+  part("body", shirt, 0, 1.234, -.002, .391 * shoulder, .452, .243, 0, bodyRock);
+  part("body", outer, 0, 1.214, .002, .412 * shoulder, .469, .263, 0, bodyRock);
+  part("limb", complexion, 0, 1.47, .012, .113, .172, .107);
+  part("seam", seam, 0, 1.197, .134, .005, .160, .005, -.027, bodyRock);
   if (!customer) {
-    part("seam", 0x305d84, -.09 * shoulder, 1.141, .134, .108, .032, .012, 0, 0, bodyRock);
-    part("seam", 0xf9cd5a, .107 * shoulder, 1.327, .127, .076, .033, .01, 0, 0, bodyRock);
-    part("seam", 0xf0eee2, .122 * shoulder, 1.327, .133, .035, .010, .003, 0, 0, bodyRock);
+    part("seam", seam, -.101 * shoulder, 1.13, .105, .095, .010, .009, 0, -.06 + bodyRock, -.45);
+    part("seam", 0xdac477, .094 * shoulder, 1.323, .120, .069, .030, .008, 0, bodyRock, .34);
+    part("seam", 0xf0eee2, .099 * shoulder, 1.323, .124, .032, .006, .004, 0, bodyRock, .34);
   }
 
   part("face", complexion, 0, head, .026, .207, .237, .205);
@@ -146,7 +156,7 @@ function posePerson(profile, part, { cadence = 0, gait = 0, gesture = 0 } = {}) 
     part("round", hair, side * .04, head + .041, .110, .030, .004, .010, 0, side * -.13, side * .20);
   }
   part("round", complexion, 0, head - .009, .126, .023, .038, .032, -.38);
-  part("round", crease, 0, head - .049, .115, .034, .006, .008);
+  part("round", crease, 0, head - .049, .125, .038, .005, .010);
 
   for (const side of [-1, 1]) {
     const x = side * .098 * shoulder;
@@ -154,24 +164,29 @@ function posePerson(profile, part, { cadence = 0, gait = 0, gesture = 0 } = {}) 
     const stride = Math.sin(wave) * gait;
     const swing = Math.max(0, Math.cos(wave)) * gait;
     const footY = .067 + .12 * swing;
-    const footZ = .045 + .20 * stride;
+    const footZ = .045 + .20 * stride + side * .023 * (1 - gait);
     const kneeY = .498 + .046 * swing;
     const kneeZ = .076 + .50 * (footZ - .045) + .16 * swing;
     limb(trousers, x, hip, 0, kneeY, kneeZ, .164, .175);
     limb(trousers, x, kneeY, kneeZ, footY + .044, footZ - .037, .124, .133);
     part("shoe", 0x202832, x, footY, footZ, .147, .109, .249, stride * .086);
 
-    const armX = side * .220 * shoulder;
+    const armX = side * .192 * shoulder, elbowX = side * .236 * shoulder;
+    const wristX = side * .219 * shoulder;
     const lifted = side === 1 ? gesture : 0;
     const elbowY = 1.119 + .029 * lifted;
-    const elbowZ = -.107 * stride + .05 * lifted;
+    const elbowZ = -.034 - .107 * stride + .05 * lifted;
     const wristY = .904 + .146 * lifted;
-    const wristZ = -.177 * stride + .203 * lifted;
-    limb(shirt, armX, 1.384, .002, elbowY, elbowZ, .135);
-    limb(complexion, armX, elbowY, elbowZ, wristY, wristZ, .087);
-    part("round", complexion, armX, wristY - .026, wristZ, .074, .091, .057);
+    const wristZ = .049 - .177 * stride + .203 * lifted;
+    limb(shirt, armX, 1.378, -.004, elbowY, elbowZ, .119, .129, elbowX);
+    limb(complexion, elbowX, elbowY, elbowZ, wristY, wristZ, .084, .093, wristX);
+    const palmPitch = Math.atan2(elbowZ - wristZ, elbowY - wristY);
+    part("round", complexion, wristX, wristY - .055 * Math.cos(palmPitch), wristZ - .055 * Math.sin(palmPitch),
+      .050, .149, .079, palmPitch, side * -.07);
+    part("round", complexion, wristX - side * .014, wristY - .045 * Math.cos(palmPitch),
+      wristZ - .045 * Math.sin(palmPitch) + .026, .031, .077, .032, palmPitch - .19);
     if (side === 1 && !customer && lifted > 0) {
-      part("shoe", 0x293847, armX, wristY + .029, wristZ + .035, .062, .121, .015, -.42);
+      part("seam", 0x293847, wristX, wristY + .014, wristZ + .042, .059, .115, .012, -.42);
     }
   }
 }
@@ -251,7 +266,7 @@ export function createRetailStaff(scene, shadowMaterial, constrained) {
   shadow.instanceMatrix.setUsage(T.DynamicDrawUsage);
   shadow.frustumCulled = false;
   stage.add(shadow);
-  const parts = { seam: 4, shoe: 2, face: 1, round: 16, body: 3, limb: 9 };
+  const parts = { seam: 4, shoe: 2, face: 1, round: 17, body: 2, limb: 9 };
   const meshes = Object.fromEntries(Object.entries(parts).map(([shape, capacity]) => {
     const mesh = new T.InstancedMesh(geometry[shape], fabric, persons.length * capacity);
     mesh.count = 0;

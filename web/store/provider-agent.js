@@ -2,7 +2,7 @@ import { assistantProviderNames, identifyAssistantProvider } from "./assistant-p
 
 const ROUTE = "/api/store-agent";
 const FAILURE_TEXT = {
-  key_required: "Enter a valid Groq or xAI API key to connect.",
+  key_required: "Enter a valid OpenAI API key to connect.",
   key_rejected: "rejected this key or its permissions.",
   credits_required: "Check the API balance for this key.",
   providers_busy: "The configured assistant providers are cooling down. Try again shortly.",
@@ -36,6 +36,7 @@ export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } 
   let provider = null;
   let managed = false;
   let defaultProvider = null;
+  let remoteVoice = false;
   let checkedManaged = false;
   let checkingManaged;
   let connection = new AbortController();
@@ -51,15 +52,16 @@ export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } 
   }
 
   async function post(payload, signal) {
-    if (!provider) throw new AssistantProviderError("key_required");
+    const voice = payload.kind === "voice";
+    if (voice ? !remoteVoice : !provider) throw new AssistantProviderError("key_required");
     const active = connection.signal;
-    const connectedProvider = provider;
+    const connectedProvider = voice ? null : provider;
     if (signal?.aborted) throw signal.reason;
     const browserSignal = signal && typeof AbortSignal.any === "function" ? AbortSignal.any([signal, active]) : active;
     let response;
     const headers = { "Content-Type": "application/json" };
-    if (key) headers.Authorization = `Bearer ${key}`;
-    else if (managed && session) headers["X-StockTrace-Session"] = session;
+    if (key && !voice) headers.Authorization = `Bearer ${key}`;
+    else if (session) headers["X-StockTrace-Session"] = session;
     try {
       response = await fetchImpl(ROUTE, {
         method: "POST",
@@ -77,7 +79,8 @@ export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } 
     if (active.aborted) throw new AssistantProviderError("disconnected");
     if (signal?.aborted) throw signal.reason;
     const attributed = response.headers.get("X-StockTrace-Provider");
-    const actualProvider = Object.hasOwn(assistantProviderNames, attributed) && (!key || attributed === connectedProvider)
+    const actualProvider = Object.hasOwn(assistantProviderNames, attributed) &&
+      (voice ? attributed !== "openai" : attributed === connectedProvider)
       ? attributed : connectedProvider;
     if (!response.ok) {
       const body = await response.json().catch(() => null);
@@ -87,7 +90,7 @@ export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } 
   }
 
   function connectManaged() {
-    if (provider || checkedManaged) return Promise.resolve();
+    if (checkedManaged) return Promise.resolve();
     if (checkingManaged) return checkingManaged;
     const active = connection.signal;
     checkingManaged = (async () => {
@@ -96,11 +99,12 @@ export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } 
           cache: "no-store", redirect: "error", signal: AbortSignal.timeout(7000),
         });
         if (!response.ok) return;
-        const { provider: serverProvider } = await response.json();
-        checkedManaged = serverProvider === null || Object.hasOwn(assistantProviderNames, serverProvider);
+        const { provider: serverProvider, remoteVoice: serverVoice } = await response.json();
+        checkedManaged = serverProvider === null || serverProvider === "openai";
+        if (checkedManaged) remoteVoice = serverVoice === true;
         if (checkedManaged && serverProvider) {
           defaultProvider = serverProvider;
-          if (!active.aborted) updateKey("", serverProvider, true);
+          if (!key && !active.aborted) updateKey("", serverProvider, true);
         }
       } catch {
         // A later request can retry when the connection has recovered.
@@ -114,12 +118,12 @@ export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } 
     get provider() { return provider; },
     get managed() { return managed; },
     get defaultProvider() { return defaultProvider; },
-    get remoteVoice() { return provider !== null; },
+    get remoteVoice() { return remoteVoice; },
     connectManaged,
     setKey(value) {
       const candidate = typeof value === "string" ? value.trim() : "";
       const match = identifyAssistantProvider(candidate);
-      if (!match) throw new AssistantProviderError("key_required");
+      if (match !== "openai") throw new AssistantProviderError("key_required");
       updateKey(candidate, match);
     },
     clearKey() { updateKey("", defaultProvider, Boolean(defaultProvider)); },

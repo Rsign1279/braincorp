@@ -1,6 +1,8 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { buildSite } from "./scene-site.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { PMREMGenerator } from "three";
 import { OBB } from "three/addons/math/OBB.js";
@@ -50,26 +52,7 @@ function piece(parent, geometry, finish, size, at) {
   return mesh;
 }
 
-function groundAssets(scene, cx, cz) {
-  const groundMap = canvasTexture(512, 512, ctx => {
-    const sky = ctx.createRadialGradient(256, 256, 42, 256, 256, 361);
-    sky.addColorStop(0, "#435765");
-    sky.addColorStop(.44, "#263955");
-    sky.addColorStop(1, "#101c2c");
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, 512, 512);
-    let number = 417;
-    for (let i = 0; i < 12100; i++) {
-      number = (Math.imul(number, 1664525) + 1013904223) >>> 0;
-      ctx.fillStyle = i % 3 ? "#cddfea0e" : "#1a273332";
-      ctx.fillRect((number >>> 11) % 512, (number >>> 20) % 512, 1, 1);
-    }
-  });
-  const ground = new T.Mesh(new T.PlaneGeometry(247, 202).rotateX(-Math.PI / 2),
-    new T.MeshStandardMaterial({ map: groundMap, emissive: 0xffffff, emissiveMap: groundMap, emissiveIntensity: .13, roughness: .96 }));
-  ground.position.set(cx, -.39, cz);
-  ground.receiveShadow = true;
-  scene.add(ground);
+function contactShadow() {
   const shadowMap = canvasTexture(128, 128, ctx => {
     const gradient = ctx.createRadialGradient(64, 64, 6, 64, 64, 64);
     gradient.addColorStop(0, "#0b1520");
@@ -137,7 +120,7 @@ function fallbackCart(parent) {
 async function cartVisual(parent, shadeMaterial) {
   const group = new T.Group();
   parent.add(group);
-  shadow(group, shadeMaterial, 2.4, 2.45);
+  shadow(group, shadeMaterial, .81, 1.06);
   const anchor = new T.Group();
   group.add(anchor);
   const placeholder = fallbackCart(anchor);
@@ -157,6 +140,9 @@ async function cartVisual(parent, shadeMaterial) {
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       for (const finish of materials) {
         if (!finish) continue;
+        if (/^wheel_/i.test(object.name)) finish.color.setHex(0x262a2c);
+        if (object.name === "tub") finish.color.setHex(0x394852);
+        if (/^tote_/i.test(object.name)) finish.color.setHex(0x7e978f);
         // Preserve the CAD mesh while giving the close-up hardware a readable
         // industrial finish under the store rig.
         if (/^(deck|tub|handle|platform|spacer)/i.test(object.name)) {
@@ -181,7 +167,30 @@ async function cartVisual(parent, shadeMaterial) {
     // A locally cached or remounted scene can still render a route with the fallback mesh.
   }
 
-  const mast = material(0x425e58, { roughness: .39, metalness: .46 });
+  const mast = material(0x405158, { roughness: .39, metalness: .46 });
+  const rubber = material(0x242d31, { roughness: .83 });
+  const rounded = new RoundedBoxGeometry(1, 1, 1, 2, .10);
+  for (const side of [-1,1]) {
+    piece(anchor, rounded, rubber, [.355,.037,.033], [0,.082,side*.271]);
+  }
+  const rail = material(0xffffff,{roughness:.53,map:canvasTexture(640,96,ctx => {
+    ctx.fillStyle = "#26333b"; ctx.fillRect(0,0,640,96);
+    ctx.fillStyle = "#edb74d";
+    for (let i=-1;i<4;i++) {
+      ctx.beginPath(); ctx.moveTo(20+i*23,82); ctx.lineTo(49+i*23,14);
+      ctx.lineTo(60+i*23,14); ctx.lineTo(31+i*23,82); ctx.fill();
+    }
+    ctx.fillStyle = "#e8eee9"; ctx.font = "bold 41px Arial"; ctx.fillText("STOCKTRACE",136,62);
+    ctx.fillStyle = "#7fd2b3"; ctx.fillRect(466,17,2,60); ctx.font = "bold 23px monospace";
+    ctx.fillText("ST / 01",494,57);
+  })});
+  const railFace = new T.PlaneGeometry(.47,.066);
+  for (const side of [-1,1]) {
+    piece(anchor, box, mast, [.018,.069,.48], [side*.181,.115,0]);
+    const face = new T.Mesh(railFace, rail);
+    face.rotation.y = side*Math.PI/2; face.position.set(side*.1905,.115,0);
+    anchor.add(face);
+  }
   piece(anchor, box, mast, [.068, .54, .055], [.04, .51, .28]);
   const cablePath = new T.CatmullRomCurve3([
     new T.Vector3(.09, .75, .251), new T.Vector3(.089, .68, .246),
@@ -192,7 +201,19 @@ async function cartVisual(parent, shadeMaterial) {
   const scannerHead = new T.Group();
   scannerHead.position.set(.04, .797, .29);
   anchor.add(scannerHead);
-  piece(scannerHead, box, material(0x202b2b), [.18, .106, .11], [0, 0, 0]);
+  piece(scannerHead, rounded, rubber, [.18, .106, .11], [0, 0, 0]);
+  const shellMap = canvasTexture(384, 192, ctx => {
+    ctx.fillStyle = "#24343c"; ctx.fillRect(0,0,384,192);
+    ctx.fillStyle = "#63d7b2"; ctx.fillRect(21,21,8,150);
+    ctx.fillStyle = "#f2f3e8"; ctx.font = "bold 71px Arial"; ctx.fillText("ST–01",47,104);
+    ctx.fillStyle = "#adc6c6"; ctx.font = "bold 22px Arial"; ctx.fillText("OPTICAL SCANNER",49,148);
+    ctx.fillStyle = "#0e1b23";
+    for (let i=0;i<4;i++) ctx.fillRect(302,43+i*25,56,9);
+  });
+  const badge = new T.Mesh(new T.PlaneGeometry(.169,.092), material(0xffffff,{map:shellMap, roughness:.52}));
+  badge.position.z = -.0555;
+  badge.rotation.y = Math.PI;
+  scannerHead.add(badge);
   const lens = material(0x334b48, { emissive: 0x72e2be, emissiveIntensity: .48, roughness: .17, metalness: .27 });
   const glass = piece(scannerHead, sphere, lens, [.07, .066, .026], [0, -.001, .066]);
   const lensMount = new T.Object3D();
@@ -520,7 +541,7 @@ export async function createStoreScene(canvas) {
   const centerX = fx + fw / 2;
   const centerZ = fz + fd / 2;
   const scene = new T.Scene();
-  scene.background = new T.Color(0x182838);
+  scene.background = new T.Color(0xaebec5);
   // A compact neutral retail environment gives the metal rails and cart a
   // stable softbox reflection, without adding runtime lights or draw calls.
   let environmentTexture = null;
@@ -534,7 +555,8 @@ export async function createStoreScene(canvas) {
     pmrem.dispose();
   }
   const lighting = installSceneLighting(scene, FLOOR.bounds, constrained);
-  const shadeMaterial = groundAssets(scene, centerX, centerZ);
+  buildSite(scene, centerX, centerZ, constrained);
+  const shadeMaterial = contactShadow();
   const furniture = buildFixtures(scene, constrained);
   const architecture = addRetailArchitecture(scene, constrained);
   const staff = createRetailStaff(scene, shadeMaterial, constrained);
@@ -624,6 +646,7 @@ export async function createStoreScene(canvas) {
     if (!["overview", "map", "follow", "onboard"].includes(next) || mode === next) return;
     mode = next;
     architecture.setCamera(mode);
+    furniture.setCamera(mode);
     lighting.setCamera(mode);
     needsRedraw = true;
     controls.enabled = mode === "overview";
@@ -774,15 +797,18 @@ export async function createStoreScene(canvas) {
       camera = chase;
       facing.set(Math.sin(angle), 0, Math.cos(angle));
       side.set(facing.z, 0, -facing.x);
-      preferredEye.copy(group.position).addScaledVector(facing, -4.04).addScaledVector(side, .94);
-      preferredEye.y = 1.94;
+      const briefing = phase === "briefing";
+      const behind = briefing ? -1.82 : -3.45;
+      const shoulder = briefing ? 2.46 : 1.15;
+      preferredEye.copy(group.position).addScaledVector(facing, behind).addScaledVector(side, shoulder);
+      preferredEye.y = briefing ? 1.08 : 1.65;
       chaseSubject.set(group.position.x, .55, group.position.z);
       clearFollowBoom(preferredEye, chaseSubject);
       let distanceToCart = preferredEye.distanceTo(chaseSubject);
       if (distanceToCart < 2.65) {
         // An aisle obstruction can shorten the chase boom. Prefer the raised
         // angle when it gives the cart and its wheels more room in the frame.
-        preferredLook.copy(group.position).addScaledVector(facing, -4.04).addScaledVector(side, .94);
+        preferredLook.copy(group.position).addScaledVector(facing, behind).addScaledVector(side, shoulder);
         preferredLook.y = 2.83;
         clearFollowBoom(preferredLook, chaseSubject);
         const raisedDistance = preferredLook.distanceTo(chaseSubject);

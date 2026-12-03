@@ -245,7 +245,7 @@ export function createAssistantVoice(agent, onSpeaking, browser = globalThis, on
     const session = { controller: new AbortController() };
     active = session;
     if ((agent.remoteVoice || browser.Worker) && browser.Audio && browser.URL?.createObjectURL) {
-      const parts = speechParts(text, agent.provider === "groq" ? GROQ_VOICE_LIMIT : 360);
+      const parts = speechParts(text, agent.remoteVoice ? GROQ_VOICE_LIMIT : 360);
       if (parts.length) playSegment(parts, 0, session);
       else finish(session);
       return;

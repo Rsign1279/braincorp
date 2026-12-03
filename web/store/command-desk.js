@@ -12,7 +12,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     <div class="ops-chat" role="log" aria-label="Command conversation" aria-relevant="additions" tabindex="0"></div>
     <form class="ops-command-form">
       <label class="ops-sr" for="ops-command-input">Your message to StockTrace</label>
-      <input id="ops-command-input" name="request" type="text" maxlength="480" autocomplete="off" placeholder="Give StockTrace a task…">
+      <input id="ops-command-input" name="request" type="text" maxlength="480" autocomplete="off" placeholder="Ask StockTrace…">
       <button type="button" class="ops-secondary ops-mic" aria-pressed="false"><i aria-hidden="true"></i><span>Mic</span></button>
       <button type="submit" class="ops-primary" data-send>Send</button>
     </form>
@@ -27,14 +27,13 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
       <span data-connection>Local assistant</span>
     </div>
     <p class="ops-speech-status" role="status"></p>
-    <p class="ops-scope">Ask in plain English. StockTrace can drive, check shelves and reserve, and return tracked items in this simulation.</p>
     </div>
     <dialog class="ops-settings" aria-labelledby="ops-settings-title">
       <form class="ops-key-form" autocomplete="off">
         <h3 id="ops-settings-title">Connect an AI provider</h3>
-        <p>A Groq key (gsk_…) or xAI key (xai-…) sets the provider for this session. The provider receives your question and recent messages. Leaving Store Operations clears the key.</p>
+        <p>Use an OpenAI API key for GPT-6 Luna in this session. OpenAI receives your question and recent messages. Leaving Store Operations clears the key.</p>
         <label for="ops-provider-key">API key</label>
-        <input id="ops-provider-key" type="password" name="key" autocomplete="off" spellcheck="false" maxlength="512" placeholder="gsk_… or xai-…" autofocus>
+        <input id="ops-provider-key" type="password" name="key" autocomplete="off" spellcheck="false" maxlength="515" placeholder="sk-…" autofocus>
         <p class="ops-key-status" role="status"></p>
         <div>
           <button class="ops-primary" type="submit">Use key</button>
@@ -66,6 +65,11 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     panel.classList.toggle("ops-command-collapsed", content.hidden);
     toggle.setAttribute("aria-expanded", String(!content.hidden));
   });
+  if (matchMedia("(max-width: 560px)").matches) {
+    content.hidden = true;
+    panel.classList.add("ops-command-collapsed");
+    toggle.setAttribute("aria-expanded", "false");
+  }
   const keyForm = find(".ops-key-form");
   const key = keyForm.elements.key;
   const keyStatus = find(".ops-key-status");
@@ -78,7 +82,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
   let hearingActivity = 0;
   let active;
   const history = [];
-  const ready = "Use Mic to speak a request. StockTrace sends it when you finish.";
+  const ready = "";
   const unavailable = "Browser dictation is unavailable. You can type a request.";
 
   function activity() {
@@ -233,7 +237,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     if (settings.disabled || dialog.open) return;
     speech.cancel();
     stopVoice();
-    keyStatus.textContent = agent.managed ? `The server is using ${assistantProviderNames[agent.provider]}. A session key lets you choose a different provider.`
+    keyStatus.textContent = agent.managed ? `The server is using ${assistantProviderNames[agent.provider]}. A session key lets you use your own OpenAI account.`
       : agent.configured ? `${assistantProviderNames[agent.provider]} is enabled for this session.` : "";
     dialog.showModal();
   }
@@ -245,15 +249,15 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     const value = key.value.trim();
     key.value = "";
     if (settings.disabled) return;
-    if (!value) { keyStatus.textContent = "Enter a Groq or xAI API key."; return; }
+    if (!value) { keyStatus.textContent = "Enter an OpenAI API key."; return; }
     const previousProvider = agent.provider;
     try {
       agent.setKey(value);
     } catch {
-      keyStatus.textContent = "Enter a valid Groq key (gsk_…) or xAI key (xai-…).";
+      keyStatus.textContent = "Enter a valid OpenAI API key (sk-…).";
       return;
     }
-    if (previousProvider && previousProvider !== agent.provider) history.length = 0;
+    if (previousProvider) history.length = 0;
     stopRequest();
     stopVoice();
     syncConnection();

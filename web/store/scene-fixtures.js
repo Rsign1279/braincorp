@@ -4,6 +4,9 @@ import { fixtureAxes as localRect, getFixtureLocations, getWorldProduct, worldSl
 import { createProductSample, createShelfSampleBatch, MILK_PACKS } from "./scene-products.js";
 
 const cube = new T.BoxGeometry();
+const pane = new T.PlaneGeometry();
+const contactPlane = new T.PlaneGeometry().rotateX(-Math.PI / 2);
+const pole = new T.CylinderGeometry(.5, .5, 1, 10);
 const axis = new T.Vector3(0, 1, 0);
 const palette = {
   grocery: 0x0c73c8, fresh: 0x31884f, frozen: 0x096ba9, beverage: 0x2874af,
@@ -19,7 +22,7 @@ const wire = material(0x8193a0, .46, .37);
 const trim = material(0xf0f2ef, .51, .13);
 const tag = material(0xfff1b4, .83);
 const ambientRackShadow = new T.MeshBasicMaterial({
-  color: 0x132021, transparent: true, opacity: .16, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
+  color: 0x293030, transparent: true, opacity: .27, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
 });
 const rubber = material(0x242a2c, .98);
 const wood = material(0xaa7b50, .78);
@@ -27,6 +30,9 @@ const glass = material(0x89b0c3, .30, .23);
 const coldCaseBack = material(0xa1a4a5, .45, .46);
 const coldCaseFascia = material(0x12613d, .29, .29);
 const coldCaseLight = new T.MeshBasicMaterial({ color: 0xfff9ea });
+const glazing = new T.MeshStandardMaterial({
+  color: 0xc0dbe1, transparent: true, opacity: .10, roughness: .16, metalness: .25, depthWrite: false,
+});
 const goalLum = new T.MeshBasicMaterial({ color: 0xe9f9ed });
 
 const colorMaterials = new Map();
@@ -65,6 +71,12 @@ let brushedSteel;
 let coolerFrame;
 function ensureFixtureMaterials() {
   if (steelBack) return;
+  ambientRackShadow.map = canvasTexture(128, 128, ctx => {
+    for (let i = 0; i < 16; i++) {
+      ctx.fillStyle = `rgba(255,255,255,${.012 + .014 * i})`;
+      ctx.beginPath(); ctx.roundRect(i, i, 128 - i * 2, 128 - i * 2, 15 - i); ctx.fill();
+    }
+  });
   steelBackTexture = canvasTexture(192, 192, ctx => {
   ctx.fillStyle = "#53616a";
   ctx.fillRect(0, 0, 192, 192);
@@ -102,6 +114,7 @@ export function staticBatches(scene, constrained = false) {
       for (const [surface, shapes] of batches) {
         const finish = constrained && surface.isMeshStandardMaterial ? new T.MeshLambertMaterial({
           color: surface.color, map: surface.map, transparent: surface.transparent, opacity: surface.opacity,
+          depthWrite: surface.depthWrite, polygonOffset: surface.polygonOffset, polygonOffsetFactor: surface.polygonOffsetFactor,
         }) : surface;
         for (const [shape, poses] of shapes) {
           const mesh = new T.InstancedMesh(shape, finish, poses.length);
@@ -134,7 +147,7 @@ function addFloor(scene, points, map, color) {
   const uv = floor.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 1.82, uv.getY(i) / 1.82);
   floor.rotateX(-Math.PI / 2);
-  const surface = new T.Mesh(floor, new T.MeshStandardMaterial({ map, color, roughness: .58, metalness: .075 }));
+  const surface = new T.Mesh(floor, new T.MeshStandardMaterial({ map, color, roughness: .47, metalness: .045, bumpMap: map, bumpScale: .007 }));
   surface.receiveShadow = true;
   scene.add(surface);
   const slabShape = new T.ExtrudeGeometry(shape, { depth: .316, bevelEnabled: false });
@@ -164,11 +177,16 @@ function floors(scene, batch) {
       ctx.fillStyle = i % 3 ? "#594e4327" : "#ffffff3b";
       ctx.fillRect((seed >>> 6) % 512, (seed >>> 18) % 512, (seed % 3) + 1, 1);
     }
-    ctx.strokeStyle = "#655f5529";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(.75, .75, 510.5, 510.5);
-    ctx.strokeStyle = "#fbf9f56b";
-    ctx.strokeRect(2.5, 2.5, 507, 507);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+      const x = c * 128, y = r * 128;
+      ctx.fillStyle = ["#eee9dc1c", "#b4afa80f", "#a9998717", "#ffffff1a"][(r * r + c * 3 + r * c) % 4];
+      ctx.fillRect(x, y, 128, 128);
+      ctx.strokeStyle = "#645f5639";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + .5, y + .5, 127, 127);
+      ctx.fillStyle = "#fffcf53c";
+      ctx.fillRect(x + 1.5, y + 1.5, 125, .8);
+    }
   });
   map.wrapS = map.wrapT = T.RepeatWrapping;
   addFloor(scene, FLOOR.outline, map, 0xffffff);
@@ -212,21 +230,30 @@ function signage(scene) {
         for (const [i, sign] of signs.entries()) {
           const x = i % capacity * tw;
           const y = Math.floor(i / capacity) * th;
+          if (sign.h < .12 && !sign.flat) {
+            ctx.fillStyle = "#f6f1e4"; ctx.fillRect(x, y, tw, th);
+            ctx.fillStyle = "#efb854"; ctx.fillRect(x, y, 13, th);
+            ctx.fillStyle = "#25313a"; ctx.font = "bold 36px Arial";
+            ctx.fillText(sign.title, x + 23, y + 59, tw - 38);
+            continue;
+          }
           const bg = new T.Color(sign.color);
           ctx.fillStyle = bg.getStyle();
           ctx.fillRect(x, y, tw, th);
-          ctx.fillStyle = "#15222160";
-          ctx.fillRect(x + 2, y + 2, tw - 4, th - 4);
-          ctx.fillStyle = "#f0fbef";
-          ctx.font = (sign.title.length > 17 ? "bold 26px" : "900 35px") + " sans-serif";
-          ctx.fillText(sign.title, x + 12, y + (sign.detail ? 49 : 60), tw - 24);
+          ctx.fillStyle = "#0e223749";
+          ctx.fillRect(x, y, tw, th);
+          ctx.fillStyle = "#ffcb43";
+          ctx.fillRect(x, y, 6, th);
+          ctx.fillStyle = "#ffffff";
+          ctx.font = (sign.title.length > 17 ? "bold 30px" : "bold 42px") + " Arial";
+          ctx.fillText(sign.title, x + 14, y + (sign.detail ? 48 : 64), tw - 26);
           if (sign.detail) {
-            ctx.font = "600 16px monospace";
-            ctx.fillStyle = "#eff8da";
-            ctx.fillText(sign.detail.toUpperCase(), x + 12, y + 74, tw - 24);
+            ctx.fillStyle = "#00000028";
+            ctx.fillRect(x + 6, y + 59, tw - 6, 37);
+            ctx.font = "bold 19px Arial";
+            ctx.fillStyle = "#ffffff";
+            ctx.fillText(sign.detail.toUpperCase(), x + 14, y + 84, tw - 26);
           }
-          ctx.fillStyle = "#d0f5cc9c";
-          ctx.fillRect(x + 9, y + 9, tw - 18, 2);
         }
       });
       const pos = [], uv = [];
@@ -250,10 +277,11 @@ function signage(scene) {
   };
 }
 
-function stockedRack(batch, fixture) {
+function stockedRack(batch, fixture, signs) {
   const { width: w, depth: d, turn, position } = localRect(fixture.rect);
   const bays = Math.max(1, Math.floor(w / 1.55));
   const cooler = fixture.kind === "cooler";
+  const warehouse = !cooler && fixture.category === "stockroom";
   const tower = cooler ? 2.28 : 1.97;
   const part = (mat, a, b, c, x, y, z, shape) => {
     const p = position(x, z);
@@ -261,9 +289,7 @@ function stockedRack(batch, fixture) {
   };
   part(dark, w, .12, d * .96, 0, .06, 0);
   part(cooler ? coldCaseBack : steelBack, w, tower - .17, .06, 0, tower / 2, 0);
-  // Heavy top fascia, toe-kick and bay uprights are characteristic of a
-  // polished big-box gondola and also give the rack a convincing silhouette.
-  part(cooler ? coolerFrame : brushedSteel, w, .13, d * .98, 0, tower - .08, 0);
+  part(cooler ? coolerFrame : brushedSteel, w, cooler ? .13 : .055, cooler ? d * .98 : .11, 0, tower - .08, 0);
   if (cooler) for (const side of [-1, 1]) {
     part(coldCaseFascia, w, .14, .067, 0, tower - .042, side * d * .48);
     part(coldCaseLight, w - .16, .021, .028, 0, tower - .143, side * d * .438);
@@ -272,7 +298,8 @@ function stockedRack(batch, fixture) {
   for (let j = 0; j <= bays; j++) {
     const u = (j / bays - .5) * (w - .12);
     for (const side of [-1, 1]) {
-      part(cooler ? wire : dark, .06, tower, .064, u, tower / 2, side * d * .43);
+      part(cooler ? wire : warehouse ? colorMaterial(0x245775) : dark, .06, tower, .064, u, tower / 2,
+        side * (cooler || warehouse ? d * .43 : .044));
     }
     if (j === bays) break;
     const space = w / bays;
@@ -280,7 +307,7 @@ function stockedRack(batch, fixture) {
       const y = .19 + h * ((tower - .46) / 4);
       part(body, space - .035, .043, d * .88, u + space / 2, y, 0);
       for (const side of [-1, 1]) {
-        part(cooler ? glass : trim, space - .026, .043, .061, u + space / 2, y - .013, side * d * .46);
+        part(cooler ? glass : warehouse ? colorMaterial(0xcd692a) : trim, space - .026, warehouse ? .09 : .043, .061, u + space / 2, y - .013, side * d * .46);
         part(cooler ? coolerFrame : brushedSteel, space - .045, .035, .035, u + space / 2, y + .016, side * (d * .465));
         part(tag, .122, .026, .011, u + space * .72, y - .014, side * (d * .46 + .041));
       }
@@ -288,15 +315,24 @@ function stockedRack(batch, fixture) {
   }
   if (cooler) {
     for (const side of [-1, 1]) {
+      const front = position(0, side * d * .48);
+      batch.part(glazing, w - .12, tower - .32, 1, front[0], tower / 2, front[1], turn + (side < 0 ? Math.PI : 0), pane);
       part(goalLum, w - .1, .037, .034, 0, tower - .18, side * d * .46);
       part(wire, w, .12, .081, 0, .085, side * d * .47);
       part(wire, w, .035, .07, 0, tower - .044, side * d * .48);
-      // Slim mullions and door handles make refrigerated cases read as cases,
-      // while keeping the product faces and their coordinates untouched.
-      for (let j = 1; j < bays; j++) {
-        const u = (j / bays - .5) * (w - .12);
-        part(coolerFrame, .027, tower - .28, .035, u, tower / 2, side * d * .486);
-        part(dark, .018, .41, .024, u + .055, 1.23, side * d * .498);
+      for (const y of [.061, .094, .127]) part(rubber, w - .16, .014, .011, 0, y, side * (d * .47 + .044));
+      for (let j = 0; j <= bays; j++) {
+        const u = (j / bays - .5) * (w - .09);
+        part(rubber, .061, tower - .24, .032, u, tower / 2, side * d * .485);
+        part(coolerFrame, .031, tower - .24, .03, u, tower / 2, side * (d * .485 + .013));
+        if (j === bays) break;
+        const grip = u + .09;
+        for (const y of [.92, 1.42]) part(dark, .03, .046, .087, grip, y, side * (d * .485 + .049));
+        part(brushedSteel, .034, .54, .034, grip, 1.17, side * (d * .485 + .089), pole);
+        if (fixture.id === "cooler-milk" && side === 1) {
+          const [px, pz] = position(u + w / bays / 2, d * .48 + .036);
+          signs.add(["Whole milk", "2% milk", "Skim milk"][j], "", .90, .132, px, tower - .042, pz, 0x19573f, turn);
+        }
       }
     }
   }
@@ -307,11 +343,34 @@ function marketTable(batch, fixture) {
   const tint = colorMaterial(palette[fixture.category] ?? palette.fresh);
   const [x, z] = position(0, 0);
   const garden = fixture.category === "garden" || fixture.id === "aisle-02";
+  const fish = fixture.id === "aisle-01";
   const height = .79;
-  batch.part(dark, width * .95, .12, depth * .88, x, .07, z, turn);
-  batch.part(wood, width * .94, height, depth * .79, x, height / 2 + .08, z, turn);
-  batch.part(tint, width, .11, depth * .94, x, height, z, turn);
-  batch.part(brushedSteel, width * .94, .035, depth * .82, x, .16, z, turn);
+  const part = (mat, w, h, d, u, y, v) => {
+    const [px, pz] = position(u, v);
+    batch.part(mat, w, h, d, px, y, pz, turn);
+  };
+  if (fish) {
+    part(dark, width * .97, .13, depth * .8, 0, .065, 0);
+    part(coldCaseBack, width * .97, .66, depth * .86, 0, .45, 0);
+  } else {
+    const stands = Math.max(2, Math.ceil(width / 2.3));
+    for (let n = 0; n < stands; n++) for (const side of [-1, 1]) {
+      part(garden ? wire : wood, .075, .78, .075, width * .94 * (n / (stands - 1) - .5), .39, side * depth * .36);
+    }
+    part(garden ? wire : wood, width * .96, .073, depth * .79, 0, .25, 0);
+    if (!garden) for (const side of [-1, 1]) for (let row = 0; row < 3; row++) {
+      part(wood, width * .97, .091, .043, 0, .39 + row * .123, side * depth * .38);
+    }
+  }
+  batch.part(fish ? coolerFrame : garden ? wire : wood, width, .11, depth * .94, x, height, z, turn);
+  for (const side of [-1, 1]) {
+    part(fish ? coolerFrame : garden ? tint : wood, width, garden ? .05 : .14, .044, 0, .875, side * depth * .445);
+    if (fish) {
+      const p = position(0, side * depth * .445);
+      batch.part(glazing, width, .35, 1, p[0], 1.12, p[1], turn + (side < 0 ? Math.PI : 0), pane);
+      part(brushedSteel, width, .027, .034, 0, 1.30, side * depth * .445);
+    }
+  }
   const compartments = Math.min(11, Math.max(2, Math.round(width / .95)));
   const w = width / compartments;
   for (let i = 0; i < compartments; i++) {
@@ -319,15 +378,15 @@ function marketTable(batch, fixture) {
     const p = position(center, 0);
     if (i) {
       const divider = position(center - w / 2, 0);
-      batch.part(wood, .035, .22, depth * .72, divider[0], .98, divider[1], turn);
+      batch.part(fish || garden ? wire : wood, .035, garden ? .043 : .14, depth * .85, divider[0], .905, divider[1], turn);
     }
     if (!garden) {
-      batch.part(fixture.id === "aisle-01" ? glass : wood, w * .9, .085, depth * .79, p[0], height + .075, p[1], turn);
+      batch.part(fish ? trim : wood, w * .94, .085, depth * .83, p[0], height + .075, p[1], turn);
     }
   }
 }
 
-function counters(batch, fixture, index) {
+function counters(batch, fixture, index, signs) {
   const { width, depth, position, turn } = localRect(fixture.rect);
   const c = fixture.category ?? "service";
   const tint = colorMaterial(palette[c] ?? palette.service);
@@ -335,8 +394,8 @@ function counters(batch, fixture, index) {
   batch.part(dark, width * .91, .119, depth * .91, x, .061, z, turn);
   batch.part(tint, width * .93, .82, depth * .88, x, .50, z, turn);
   batch.part(trim, width, .09, depth, x, .955, z, turn);
-  batch.part(brushedSteel, width * .91, .028, .045, x, .27, z - depth * .445, turn);
-  batch.part(brushedSteel, width * .91, .028, .045, x, .78, z - depth * .445, turn);
+  const apron = position(0, -depth * .445);
+  for (const y of [.27, .78]) batch.part(brushedSteel, width * .91, .028, .045, apron[0], y, apron[1], turn);
   if (c === "checkout") {
     const feed = position(0, -depth * .18);
     const scanner = position(-width * .26, -depth * .18);
@@ -344,6 +403,11 @@ function counters(batch, fixture, index) {
     batch.part(colorMaterial(0x406477), .30, .034, depth * .27, scanner[0], 1.023, scanner[1], turn);
     batch.part(goalLum, .18, .011, .14, scanner[0], 1.045, scanner[1], turn);
     batch.part(brushedSteel, .055, .16, .055, scanner[0], 1.12, scanner[1], turn);
+    const [px, pz] = position(-width * .39, depth * .23);
+    batch.part(brushedSteel, .055, 1.62, .055, px, 1.81, pz, 0, pole);
+    batch.part(dark, .40, .51, .14, px, 2.68, pz);
+    batch.part(goalLum, .37, .065, .13, px, 2.97, pz);
+    for (const side of [-1, 1]) signs.add(fixture.id.slice(9), "", .38, .49, px, 2.68, pz + side * .072, palette.checkout, side < 0 ? Math.PI : 0);
   }
   for (let i = 0; i < Math.min(10, Math.max(1, Math.round(width / 2.1))); i++) {
     const p = position(-width / 2 + (i + .55) * Math.min(2.1, width), 0);
@@ -397,15 +461,17 @@ function electronicsIsland(batch, fixture) {
 
 function pallets(batch, fixture) {
   const { width, depth, position, turn } = localRect(fixture.rect);
-  const [x, z] = position(0, 0);
   const count = Math.max(1, Math.round(width / 1.21));
   for (let i = 0; i < count; i++) {
     const center = (i - (count - 1) / 2) * (width / count);
-    const p = position(center, 0);
     const w = width / count;
-    batch.part(wood, w * .92, .13, depth * .94, p[0], .08, p[1], turn);
+    for (let plank = 0; plank < 5; plank++) {
+      const deck = position(center, (plank - 2) * depth * .188);
+      batch.part(wood, w * .92, .051, depth * .152, deck[0], .134, deck[1], turn);
+    }
     for (let k = 0; k < 3; k++) {
-      batch.part(dark, w * .16, .073, depth * .9, p[0] + (turn ? 0 : w * (k - 1) / 3), .038, p[1] + (turn ? w * (k - 1) / 3 : 0), turn);
+      const foot = position(center + w * (k - 1) * .37, 0);
+      batch.part(wood, w * .12, .11, depth * .91, foot[0], .055, foot[1], turn);
     }
   }
 }
@@ -415,17 +481,22 @@ export function buildFixtures(scene, constrained) {
   const batch = staticBatches(scene, constrained);
   floors(scene, batch);
   const signs = signage(scene);
+  const plan = new T.Group();
+  plan.name = "Floor-plan labels and department boundaries";
+  scene.add(plan);
+  const planSigns = signage(plan);
+  const planBatch = staticBatches(plan, constrained);
   const facings = new Map();
   const entries = [];
   for (const [index, fixture] of FIXTURES.entries()) {
     const [x, z, w, d] = fixture.rect;
-    batch.part(ambientRackShadow, w + .12, .008, d + .13, x + w / 2 + .04, .017, z + d / 2 + .08);
+    batch.part(ambientRackShadow, w * 1.06 + .28, 1, d * 1.06 + .28, x + w / 2, .017, z + d / 2, 0, contactPlane);
     if (fixture.id === "aisle-01" || fixture.kind === "produce") marketTable(batch, fixture);
     else if (fixture.kind === "apparel") apparel(batch, fixture);
-    else if (fixture.kind === "counter") counters(batch, fixture, index);
+    else if (fixture.kind === "counter") counters(batch, fixture, index, signs);
     else if (fixture.kind === "pallet") pallets(batch, fixture);
     else if (fixture.kind === "island" && fixture.category === "electronics") electronicsIsland(batch, fixture);
-    else stockedRack(batch, fixture);
+    else stockedRack(batch, fixture, signs);
     for (const location of getFixtureLocations(fixture.id)) {
       const [ax, az] = location.scanPoint;
       if (fixture.category === "stockroom") {
@@ -470,7 +541,7 @@ export function buildFixtures(scene, constrained) {
       batch.part(dark, .07, .64, d + .21, end, 2.35, v);
       signs.add(title, label, d + .22, .63, end + (turn > 0 ? .037 : -.037), 2.35, v, accent, turn);
     }
-    signs.add(String(aisle.number).padStart(2, "0"), "", .78, .34, x + w + .51, .012, v, accent, 0, true);
+    planSigns.add(String(aisle.number).padStart(2, "0"), "", .78, .34, x + w + .51, .012, v, accent, 0, true);
   }
 
   for (const { id, a, b } of FLOOR.openings) {
@@ -482,9 +553,12 @@ export function buildFixtures(scene, constrained) {
     batch.part(wire, width, .15, .2, x, 2.43, z, turn);
     batch.part(dark, width, .015, .7, x, .008, z, turn);
     for (const [ax, az] of [a, b]) batch.part(wire, .12, 2.51, .16, ax, 1.25, az, turn);
+    const doorSignWidth = stockroom ? 1.3 : Math.min(4.2, width - .5);
+    const doorSignX = stockroom ? x - width / 2 + .77 : x;
+    batch.part(dark, doorSignWidth + .05, stockroom ? .40 : .67, .08, doorSignX, 2.75, z + .09, turn);
     signs.add(stockroom ? "Stockroom" : id === "entrance-east" ? "East entrance" : "West entrance",
-      stockroom ? "Simulated staff area" : "Store entrance", Math.min(4.2, width - .5), .66,
-      x, 2.75, z + .12, stockroom ? palette.stockroom : palette.checkout);
+      stockroom ? "Associates only" : "Store entrance", doorSignWidth, stockroom ? .37 : .66,
+      doorSignX, 2.75, z + .135, stockroom ? 0x394959 : palette.checkout);
   }
 
   for (const zone of DEPARTMENTS) {
@@ -495,24 +569,27 @@ export function buildFixtures(scene, constrained) {
     const tint = colorMaterial(accent);
     const center = x + w / 2;
     if (zone.reference !== "walkway" && zone.reference !== "sign") {
-      batch.part(paintedFloor(accent), w - .11, .006, d - .11, center, .005, z + d / 2);
+      planBatch.part(paintedFloor(accent), w - .11, .006, d - .11, center, .005, z + d / 2);
     }
-    batch.part(tint, w * .95, .012, depth, center, .009, z + d - .19);
+    planBatch.part(tint, w * .95, .012, depth, center, .009, z + d - .19);
     if (w < 2.3 || d < 1.52) continue;
     const signZ = z + d * .62;
     if (w > 4.4 && d > 4.4) {
-      batch.part(dark, width + .16, .49, .076, center, 3.08, signZ);
-      signs.add(zone.name, zone.subareas?.join(" · ") ?? "", width, .44, center, 3.08, signZ + .04, accent);
+      planBatch.part(dark, width + .16, .49, .076, center, 3.08, signZ);
+      planSigns.add(zone.name, zone.subareas?.join(" · ") ?? "", width, .44, center, 3.08, signZ + .04, accent);
     }
-    signs.add(zone.name, "", Math.min(width, 5.6), .55, center, .021, z + d - Math.min(.47, d / 5), accent, 0, true);
+    planSigns.add(zone.name, "", Math.min(width, 5.6), .55, center, .021, z + d - Math.min(.47, d / 5), accent, 0, true);
   }
 
   signs.flush();
+  planSigns.flush();
+  planBatch.flush();
   batch.flush();
   const samples = createShelfSampleBatch(entries.filter(entry => !entry.visual), constrained);
   scene.add(samples.mesh);
   let previousVacancies, previousScenario, previousTransfer, previousWorldSlots, previousCounts;
   return {
+    setCamera(mode) { plan.visible = mode === "map" || mode === "overview"; },
     setInventory(scenario, vacancies, transfer, phase, worldInventory) {
       const picking = phase === "pickup" && !transfer?.fromFloor ? transfer : null;
       const counts = [

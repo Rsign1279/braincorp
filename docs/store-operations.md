@@ -30,19 +30,23 @@ Type a request and select **Send**. Select **Mic** and speak a request. The brow
 - **Ask Jordan to check the reserve shelf** starts an in-store voice exchange. **Message Jordan that the sample is ready** sends a simulated phone message. Jordan’s acknowledgment appears in the mission log.
 - **Run the pitch restock demo** opens the mini-cart proof sequence. Watch T02 and A2 get refused, then confirm the visible count at B3. The fresh-evidence window is two minutes on the simulation clock. **What happened?** summarizes the run when you return to Store Operations.
 
-Mapped commands run locally. With a managed Groq key, visitors can also ask the AI assistant to interpret unfamiliar wording. **Provider settings** accepts a personal Groq key (`gsk_…`) or xAI key (`xai-…`) when the deployment offers that option. StockTrace sends the question, up to six recent messages, and a bounded snapshot of the simulated mission. A personal key lives in memory until disconnect, navigation away from Store Operations, or reload. A provider interpretation produces a validated task proposal. Say “yes” to dispatch it. StockTrace asks a focused question when the item or location is unclear. Recognized requests continue locally during a provider outage. [Pilot workflows and provider capacity](STOCKTRACE_PILOT.md)
+Mapped commands run locally. With an OpenAI API key, GPT-6 Luna can interpret unfamiliar wording and answer questions. **Provider settings** accepts a personal OpenAI key (`sk-…`) when the deployment offers that option. StockTrace sends the question, up to six recent messages, and a bounded snapshot of the simulated mission. A personal key lives in memory until disconnect, navigation away from Store Operations, or reload. The allowlisted action and its arguments come from a strict Responses API schema and are validated by the simulator. Say “yes” to dispatch an inferred task. StockTrace asks a focused question when the item or location is unclear. Recognized requests continue locally during a provider outage. [Pilot workflows and provider capacity](STOCKTRACE_PILOT.md)
 
 The simulation runs one mission at a time. It can navigate, scan, check seeded stock, deliver samples, and contact virtual associates. All actions stay in the simulation. Pitch answers use the supplied presentation. Its Nov 30 QA figures describe that checkpoint.
 
-## Shared Groq key on Vercel
+Luna uses low reasoning effort for conversational replies, medium for single-action proposals, and high for world plans that may include multiple steps or conditions. Locally recognized commands don’t call Luna.
 
-In StockTrace’s project settings, add `GROQ_API_KEY` as a **Sensitive** environment variable for the environment you want to test and redeploy it. Existing production installations can use `AgentKey`. Visitors can then use the Groq assistant without entering a key. The key stays on the server. Replacing the variable requires access to the Vercel project settings. [Vercel environment variables](https://vercel.com/rsign1279/stocktrace/settings/environment-variables)
+## Shared OpenAI key on Vercel
 
-## Private Groq key for local preview
+In StockTrace’s project settings, add `OPENAI_API_KEY` as a **Sensitive** environment variable for the environment you want to test and redeploy it. Visitors can then use GPT-6 Luna without entering a key. The key stays on the server. [Vercel environment variables](https://vercel.com/rsign1279/stocktrace/settings/environment-variables)
 
-Create `.env.local` in the repo root and set `GROQ_API_KEY` to your Groq key. Git ignores the file. On macOS or Linux, run `chmod 600 .env.local` so your user owns read and write access. Start or restart `npm run preview` with Node 20.12 or later, and open `http://127.0.0.1:4173/#store` after building. The preview reads the key server-side and hides Provider settings once it detects the private key. Edit `.env.local` and restart the preview to replace it.
+## Private OpenAI key for local preview
+
+Create `.env.local` in the repo root and set `OPENAI_API_KEY` to your OpenAI API key. Git ignores the file. On macOS or Linux, run `chmod 600 .env.local` so only your user has read and write access. Start or restart `npm run preview` with Node 20.12 or later, and open `http://127.0.0.1:4173/#store` after building. The preview reads the key server-side. Edit `.env.local` and restart the preview to replace it.
 
 The file-backed key is available through the same machine’s loopback preview. The Vercel deployment reads its own project secret.
+
+Spoken replies are separate from GPT-6 Luna. A server may still provide speech through a Groq or xAI audio key. Without one, StockTrace uses its local speech engine or the browser’s built-in voice.
 
 ## Evidence and integrations
 

@@ -1,3 +1,5 @@
+> **Superseded for the public site.** The Twin view and its 3D card are no longer built or linked from the public site, which now has only the hero, Store operations and Hardware (see `PUBLIC_DEMO.md`). This note is kept for the local app and for history.
+
 # Handoff: the 3D twin
 
 For the next coding agent. Scope: rework ONLY the 3D twin (the canvas in the Twin view). Everything else (engine, rules, tabs, theme) should not change as part of this job. Facts below were read from the code at commit `145d696` unless marked "not tested".

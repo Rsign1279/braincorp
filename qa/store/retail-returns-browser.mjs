@@ -17,7 +17,7 @@ try {
     window.fetch = (input, init) => {
       const url = new URL(typeof input === "string" ? input : input.url, location.href);
       if (url.pathname === "/api/store-agent" && (init?.method ?? "GET") === "GET") {
-        return Promise.resolve(Response.json({ provider: "grok" }));
+        return Promise.resolve(Response.json({ provider: "openai", remoteVoice: false }));
       }
       return fetch(input, init);
     };
@@ -41,12 +41,12 @@ try {
     body: "self.onmessage = ({data}) => self.postMessage({id: data.id, failed: true});",
   }));
   await page.route("**/api/store-agent", async route => {
-    if (route.request().method() === "GET") return route.fulfill({ json: { provider: "grok" } });
+    if (route.request().method() === "GET") return route.fulfill({ json: { provider: "openai", remoteVoice: false } });
     const body = route.request().postDataJSON();
     if (body.kind === "voice") return route.fulfill({ status: 502 });
     posts.push(body);
     const placed = body.context.floorItems.find(item => item.itemId === "2-percent-milk");
-    assert(placed, "Grok needs the actual placement in its context");
+    assert(placed, "OpenAI needs the actual placement in its context");
     const intent = {
       action: "return", itemId: placed.itemId, placementId: placed.placementId,
       mission: null, zoneId: null, channel: null, text: null,
@@ -56,7 +56,7 @@ try {
   });
   await page.goto(new URL("#store", base).href);
   await page.getByRole("heading", { name: "Store operations" }).waitFor();
-  await page.getByText("Grok · server key", { exact: true }).waitFor();
+  await page.getByText("OpenAI · server key", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Mission controls" }).click();
   await page.getByLabel("Speed").selectOption("12");
   await page.locator('[data-action="close-telemetry"]').click();
@@ -145,7 +145,7 @@ try {
   assert.equal(await page.locator('[data-count="floorReturned"]').textContent(), "2");
   assert.equal(posts.length, 1, "the floor-recovery sweep runs without a provider");
   assert.deepEqual(errors, []);
-  console.log("Verified directed returns, inventory, confirmed Grok proposal, and mapped floor patrol with two original-slot returns.");
+  console.log("Verified directed returns, inventory, confirmed OpenAI proposal, and mapped floor patrol with two original-slot returns.");
 } finally {
   await browser.close();
 }

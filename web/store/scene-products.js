@@ -4,10 +4,30 @@ const cube = new T.BoxGeometry();
 const cap = new T.CylinderGeometry(.5, .5, 1, 10);
 const handle = new T.TorusGeometry(.5, .11, 8, 16);
 const producePiece = new T.IcosahedronGeometry(.5, 1);
-const gable = new T.CylinderGeometry(.71, .71, .96, 4)
-  .rotateY(Math.PI / 4)
-  .rotateZ(Math.PI / 2);
+const gable = new T.BoxGeometry();
+for (let i = 0; i < gable.attributes.position.count; i++) {
+  if (gable.attributes.position.getY(i) > 0) gable.attributes.position.setZ(i, 0);
+}
+gable.computeVertexNormals();
 const card = new T.PlaneGeometry();
+const pouch = new T.BoxGeometry(1, 1, 1, 1, 2, 1);
+for (let i = 0; i < pouch.attributes.position.count; i++) {
+  const p = pouch.attributes.position;
+  const y = p.getY(i);
+  p.setXYZ(i, p.getX(i) * (y === 0 ? 1 : .91), y, p.getZ(i) * (y > 0 ? .13 : y < 0 ? .74 : 1));
+}
+pouch.computeVertexNormals();
+
+function printedCylinder(top, bottom, height, depth) {
+  const shape = new T.CylinderGeometry(top, bottom, height, 12);
+  const { position, uv, normal } = shape.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const radius = position.getY(i) > 0 ? top : bottom;
+    const rear = normal.getZ(i) < -.0001 || (Math.abs(normal.getZ(i)) < .0001 && uv.getX(i) < .5);
+    uv.setX(i, .5 + (rear ? -1 : 1) * position.getX(i) / (2 * radius));
+  }
+  return shape.scale(1, 1, depth).translate(0, height / 2, 0);
+}
 
 export const MILK_PACKS = {
   milk: { title: "Whole milk", label: "Whole milk", color: "#bd2239", light: "#ffebe0" },
@@ -18,18 +38,19 @@ export const MILK_PACKS = {
 const finishes = new Map();
 const packageColors = ["#1b62a3", "#797043", "#a0632d", "#123d54", "#922d32", "#287a69", "#6a465f"];
 const panel = new T.MeshStandardMaterial({ color: 0xf4f0e3, roughness: .76 });
-const clearPlastic = new T.MeshPhysicalMaterial({ color: 0xd8e9e9, roughness: .22, transmission: .12, transparent: true, opacity: .78 });
+const clearPlastic = new T.MeshStandardMaterial({ color: 0xe7f4ed, roughness: .22, transparent: true, opacity: .27, depthWrite: false });
+const tinplate = new T.MeshStandardMaterial({ color: 0xb6c4c3, roughness: .32, metalness: .47 });
 
 // A small, deliberately opinionated package dictionary keeps the shelf readable at
 // a glance.  Unknown SKUs fall back to a paper carton, so new tracked products still
 // get a finished prop without another scene change.
 function packageProfile(id, label = "") {
   const text = `${id} ${label}`.toLowerCase();
-  if (/ice[ -]cream/.test(text)) return { type: "tub" };
-  if (/milk|juice|water|oil|washer|fluid/.test(text)) return { type: "jug" };
-  if (/beans|sauce|peas|chocolate|pasta|rice|oats|granola|crackers|mix|food|potting|soil/.test(text)) return { type: "bag" };
-  if (/battery|pads|cream|cotton|hardware|roller|balls|puzzle|storage|bin/.test(text)) return { type: "box" };
-  if (/bouquet|fresh|fillets|produce/.test(text)) return { type: "tray" };
+  if (/ice[ -]cream|yogurt|sour cream|cottage cheese/.test(text)) return { type: "tub" };
+  if (/milk|juice|water|\boil\b|washer|fluid|detergent|vinegar|soap|\bcola\b|soda/.test(text)) return { type: "jug" };
+  if (/tomato sauce|marinara|crushed tomatoes|black beans|pinto beans|chickpeas/.test(text)) return { type: "tin" };
+  if (/peas|granola|rice|mix|pet food|cat food|soil|lentils|almonds|cashews|flour|sugar|pretzels/.test(text)) return { type: "bag" };
+  if (/bouquet|fresh|fillets|chops|breast|ground beef/.test(text)) return { type: "tray" };
   return { type: "box" };
 }
 
@@ -39,106 +60,106 @@ function codeFor(text) {
   return value;
 }
 
-function packagePrint(id, label, cache = true) {
-  if (finishes.has(id)) return finishes.get(id);
+const ranges = [
+  [/milk|buttermilk/, "CLOVER DAIRY", "#285188", "#afcbd9", "pasture"],
+  [/ice[ -]cream|sour[ -]cream|yogurt|cottage[ -]cheese|salted[ -]butter/, "MEADOW & CO.", "#79405c", "#efbf9e", "pasture"],
+  [/sauce|tomato|pesto|beans|chickpeas|lentils/, "CASA ORTO", "#923528", "#e4b573", "harvest"],
+  [/juice|water|\bcola\b|soda|vinegar|olive oil|canola oil|avocado oil/, "GROVE PRESS", "#176655", "#e9b955", "citrus"],
+  [/pasta|spaghetti|penne|macaroni|noodles|wheat|oats?|rice|cereal|bran|flakes|bread|flour|granola|quinoa|couscous/, "FIELD MILL", "#604325", "#dfae58", "wheat"],
+  [/chocolate|candy|gummy|fruit chews|crackers|pretzels|mix|almonds|cashews/, "GOOD COMPANY", "#723751", "#e79878", "burst"],
+];
+const fallbackRange = [null, "COMMON GOODS", "#2a4b63", "#87b4ac", "grid"];
+
+function packageArt(id, label) {
   const milk = MILK_PACKS[id];
-  const profile = packageProfile(id, label);
+  const [, brand, rangeInk, accent, motif] = ranges.find(([pattern]) => pattern.test(`${id} ${label}`.toLowerCase())) ?? fallbackRange;
   const code = codeFor(id);
-  const color = milk?.color ?? (profile.type === "tub"
-    ? /chocolate/.test(id) ? "#693a30" : /strawberry/.test(id) ? "#bd5877" : "#af863e"
-    : packageColors[code % packageColors.length]);
-  const light = milk?.light ?? "#f6efdc";
+  const ink = milk?.color ?? (motif === "grid" ? packageColors[code % packageColors.length] : rangeInk);
+  const paper = milk?.light ?? "#fff3d8";
   const canvas = document.createElement("canvas");
   canvas.width = 256;
   canvas.height = 320;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = light;
-  ctx.fillRect(0, 0, 256, 320);
-  ctx.fillStyle = color;
-  ctx.fillRect(0, 139, 256, 181);
-  // Narrow side rails and a printed seal make the front read as packaging rather
-  // than a floating colored rectangle when seen from the cart camera.
-  ctx.fillStyle = "#ffffff22";
-  ctx.fillRect(11, 145, 7, 164);
-  ctx.fillRect(238, 145, 7, 164);
-  ctx.fillRect(0, 0, 256, 14);
-  ctx.fillStyle = milk ? "#092d62" : "#193448";
-  ctx.font = "bold 20px Arial";
-  ctx.fillText(milk ? "Great Value" : profile.type === "jug" ? "MARKET SELECT" : "HARVEST MARKET", 17, 45, 220);
-  ctx.fillStyle = color;
-  ctx.font = "800 42px Arial";
-  ctx.fillText(milk?.title ?? label, 17, 104, 221);
-  ctx.fillStyle = "#142835";
-  ctx.font = "bold 15px Arial";
-  ctx.fillText(milk ? milk.label === milk.title ? "Vitamin D · Grade A" : milk.label : "SUPER CENTER", 18, 125, 218);
-  const gloss = ctx.createLinearGradient(0, 139, 256, 320);
-  gloss.addColorStop(0, "#ffffff00");
-  gloss.addColorStop(.54, "#ffffff29");
-  gloss.addColorStop(1, "#0e17222c");
-  ctx.fillStyle = gloss;
-  ctx.fillRect(0, 139, 256, 181);
-  if (milk) {
-    ctx.fillStyle = "#ffffffdb";
-    ctx.beginPath();
-    ctx.moveTo(0, 201);
-    ctx.bezierCurveTo(57, 202, 91, 257, 154, 217);
-    ctx.bezierCurveTo(176, 193, 211, 190, 256, 198);
-    ctx.lineTo(256, 240);
-    ctx.bezierCurveTo(211, 234, 191, 239, 150, 266);
-    ctx.bezierCurveTo(91, 300, 50, 233, 0, 254);
-    ctx.fill();
-  } else if (profile.type === "jug") {
-    ctx.fillStyle = "#ffffffb8";
-    ctx.beginPath();
-    ctx.ellipse(125, 216, 72, 48, -.16, 0, Math.PI * 2);
-    ctx.fill();
+  const rect = (color, x, y, w, h) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
+  const ellipse = (color, x, y, w, h, angle = 0) => {
     ctx.fillStyle = color;
-    ctx.font = "900 17px Arial";
-    ctx.textAlign = "center";
-    ctx.fillText(label.toUpperCase(), 125, 221, 124);
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#f8f7e9";
-    ctx.fillRect(31, 155, 194, 6);
-  } else if (profile.type === "bag") {
-    ctx.fillStyle = "#fffdf0c9";
-    ctx.beginPath();
-    ctx.moveTo(30, 165); ctx.lineTo(225, 165); ctx.lineTo(213, 273); ctx.lineTo(43, 273); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = color;
-    ctx.font = "900 18px Arial";
-    ctx.textAlign = "center";
-    ctx.fillText(label.toUpperCase(), 127, 220, 155);
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#fffdf0";
-    ctx.fillRect(40, 166, 174, 5);
+    ctx.beginPath(); ctx.ellipse(x, y, w, h, angle, 0, Math.PI * 2); ctx.fill();
+  };
+  rect(paper, 0, 0, 256, 320);
+  rect(ink, 0, 0, 256, 44);
+  ctx.fillStyle = paper;
+  ctx.font = "bold 18px Arial";
+  ctx.textAlign = "center";
+  ctx.fillText(milk ? "Great Value" : brand, 128, 29);
+  const title = (milk?.title ?? label ?? id).toUpperCase();
+  const words = title.split(/\s+/);
+  const split = words.reduce((best, _, i) => i && Math.abs(words.slice(0, i).join(" ").length - title.length / 2) <
+    Math.abs(words.slice(0, best).join(" ").length - title.length / 2) ? i : best, 0);
+  const lines = split && title.length > 9 ? [words.slice(0, split).join(" "), words.slice(split).join(" ")] : [title];
+  ctx.fillStyle = ink;
+  ctx.font = `900 ${lines.length === 1 ? 58 : 44}px Arial`;
+  lines.forEach((line, i) => ctx.fillText(line, 128, lines.length === 1 ? 115 : 91 + i * 41, 231));
+  rect(accent, 0, 148, 256, 142);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 148, 256, 142); ctx.clip();
+  if (motif === "pasture") {
+    ellipse(paper, 188, 175, 22, 22);
+    ellipse(ink, 20, 295, 186, 94, .12);
+    ellipse(paper, 210, 305, 170, 88, -.25);
+    for (let i = 0; i < 4; i++) ellipse(accent, 224 + i * 16, 313, 5, 107, .99);
+  } else if (motif === "wheat") {
+    for (let j = 0; j < 3; j++) {
+      ctx.save(); ctx.translate(40 + j * 83, 299 - j % 2 * 15); ctx.rotate((j - 1) * .19);
+      rect(ink, -2, -126, 4, 126);
+      for (let k = 0; k < 4; k++) for (const side of [-1, 1]) ellipse(k % 2 ? ink : paper, side * 12, -39 - k * 23, 8, 21, side * .62);
+      ctx.restore();
+    }
+  } else if (motif === "citrus" || motif === "harvest") {
+    for (const [x,y,r] of [[42,232,48],[136,206,51],[224,252,48]]) {
+      ellipse(ink, x, y, r, r);
+      if (motif === "citrus") {
+        for (let k = 0; k < 8; k++) {
+          ctx.fillStyle = paper; ctx.beginPath(); ctx.moveTo(x,y);
+          ctx.arc(x,y,r-6,k * Math.PI / 4 + .056,(k+1) * Math.PI / 4 - .056); ctx.fill();
+        }
+      } else {
+        ellipse("#355e3b",x+10,y-r,17,6,-.43);
+        ellipse(paper,x-r*.52,y-r*.32,4,10,.51);
+      }
+    }
+  } else if (motif === "burst") {
+    for (let k = 0; k < 16; k++) {
+      ctx.save(); ctx.translate(128, 280); ctx.rotate(k * Math.PI / 8);
+      ctx.fillStyle = ink; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-15,-190); ctx.lineTo(16,-190); ctx.fill(); ctx.restore();
+    }
+    ellipse(paper, 128, 280, 41, 41);
   } else {
-    ctx.beginPath();
-    ctx.ellipse(128, 206, 72, 39, -.4, 0, Math.PI * 2);
-    ctx.fillStyle = "#fffdf0bf";
-    ctx.fill();
-    ctx.fillStyle = color;
-    ctx.font = "bold 16px Arial";
-    ctx.textAlign = "center";
-    ctx.fillText(label.toUpperCase(), 128, 211, 120);
-    ctx.textAlign = "left";
+    for (let i = -1; i < 4; i++) {
+      ctx.strokeStyle = i % 2 ? ink : paper; ctx.lineWidth = 17;
+      ctx.beginPath(); ctx.arc(128, 291, 45 + (i + 1) * 30, Math.PI, 2 * Math.PI); ctx.stroke();
+    }
   }
-  ctx.fillStyle = "#fffdf1";
-  ctx.font = "bold 12px Arial";
-  ctx.fillText(milk ? "1 QT  /  946 mL" : profile.type === "jug" ? "FAMILY SIZE  ·  KEEP REFRIGERATED" : "ITEM LABEL  ·  QUALITY CHECKED", 17, 291, 216);
-  ctx.fillStyle = "#f6f6ee";
-  ctx.fillRect(173, 262, 65, 35);
-  ctx.fillStyle = "#253444";
-  for (let i = 0; i < 19; i++) ctx.fillRect(179 + i * 2.8, 267, i % 4 ? 1 : 2, 23);
-  ctx.strokeStyle = "#13263343";
-  ctx.strokeRect(3, 3, 250, 314);
+  ctx.restore();
+  rect(ink, 0, 283, 256, 37);
+  ctx.textAlign = "left"; ctx.fillStyle = paper; ctx.font = "bold 12px Arial";
+  ctx.fillText(milk ? "GRADE A   /   1 L" : brand, 12, 306, 154);
+  rect(paper, 177, 290, 66, 21);
+  for (let i = 0; i < 18; i++) rect(ink, 181 + i * 3.2, 292, 1 + ((code >>> i) & 1), 17);
+  return { canvas, ink, paper };
+}
+
+function packagePrint(id, label) {
+  if (finishes.has(id)) return finishes.get(id);
+  const { canvas, ink: color, paper: light } = packageArt(id, label);
+  const profile = packageProfile(id, label);
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
   texture.anisotropy = 4;
   const materials = {
     panels: new T.MeshStandardMaterial({ color: light, roughness: profile.type === "jug" ? .44 : .68 }),
     trim: new T.MeshStandardMaterial({ color, roughness: .54 }),
-    print: new T.MeshStandardMaterial({ map: texture, roughness: .67, polygonOffset: true, polygonOffsetFactor: -1 }),
+    print: new T.MeshStandardMaterial({ map: texture, roughness: profile.type === "bag" ? .42 : profile.type === "tin" ? .36 : .71, polygonOffset: true, polygonOffsetFactor: -1 }),
   };
-  if (cache) finishes.set(id, materials);
+  finishes.set(id, materials);
   return materials;
 }
 
@@ -156,12 +177,13 @@ export function createProductSample(id, label = "Sample") {
   const milk = Boolean(MILK_PACKS[id]);
   const profile = packageProfile(id, label);
   const group = new T.Group();
-  if (profile.type === "tub") {
-    box(group, cap, color.print, [.28, .2, .227], [0, .1, 0]);
-    box(group, cap, color.trim, [.294, .032, .239], [0, .212, 0]);
+  if (profile.type === "tin" || profile.type === "bag" || profile.type === "tub") {
+    for (const [geometry, ink] of modelParts[profile.type]) {
+      group.add(new T.Mesh(geometry, ink === "label" ? color.print : ink === "metal" ? tinplate : color.trim));
+    }
     return group;
   }
-  const [w, h, d] = milk ? [.233, .318, .176] : profile.type === "jug" ? [.255, .315, .19] : profile.type === "bag" ? [.255, .28, .16] : profile.type === "tray" ? [.28, .19, .21] : [.26, .292, .143];
+  const [w, h, d] = milk ? [.233, .318, .176] : profile.type === "jug" ? [.255, .315, .19] : profile.type === "tray" ? [.28, .19, .21] : [.26, .292, .143];
   box(group, cube, color.panels, [w, h, d], [0, h / 2, 0]);
   for (const sign of [-1, 1]) {
     box(group, card, color.print, [w, h, 1], [0, h / 2, sign * (d / 2 + .001)], sign < 0 ? Math.PI : 0);
@@ -176,9 +198,6 @@ export function createProductSample(id, label = "Sample") {
     box(group, cube, color.trim, [w * .78, .045, d * .82], [0, h + .014, 0]);
     box(group, cap, color.trim, [.058, .05, .058], [.045, h + .045, 0]);
     box(group, handle, color.trim, [.12, .16, .12], [.112, h * .62, 0], Math.PI / 2);
-  } else if (profile.type === "bag") {
-    box(group, cube, color.trim, [w * .87, .018, d * .9], [0, h + .008, 0]);
-    box(group, cube, color.trim, [w * .76, .018, .018], [0, .018, d / 2 + .004]);
   } else if (profile.type === "tray") {
     box(group, cube, clearPlastic, [w * .92, .025, d * .88], [0, h + .015, 0]);
     for (let i = -1; i <= 1; i++) box(group, producePiece, color.trim, [.075, .075, .075], [i * .082, h + .054, 0]);
@@ -218,9 +237,22 @@ const modelParts = {
     [new T.BoxGeometry(.167, .045, .14).translate(0, .2875, 0), "white"],
     [new T.CylinderGeometry(.034, .032, .035, 6).translate(.043, .327, 0), "default"],
   ],
+  carton: [
+    [new T.BoxGeometry(.218, .27, .167).translate(0, .135, 0), "label"],
+    [gable.clone().scale(.218, .066, .167).translate(0, .279, 0), "white"],
+    [new T.BoxGeometry(.213, .023, .017).translate(0, .318, 0), "default"],
+  ],
+  tin: [
+    [printedCylinder(.102, .102, .237, 1), "label"],
+    [new T.CylinderGeometry(.106, .106, .012, 12).translate(0, .237, 0), "metal"],
+  ],
+  bag: [
+    [pouch.clone().scale(.254, .277, .154).translate(0, .1385, 0), "label"],
+    [new T.BoxGeometry(.236, .013, .023).translate(0, .281, 0), "default"],
+  ],
   tub: [
-    [new T.CylinderGeometry(.13, .104, .18, 8).scale(1, 1, .84).translate(0, .09, 0), "label"],
-    [new T.CylinderGeometry(.137, .137, .027, 8).scale(1, 1, .84).translate(0, .19, 0), "default"],
+    [printedCylinder(.134, .108, .18, .84), "label"],
+    [new T.CylinderGeometry(.141, .141, .027, 12).scale(1, 1, .84).translate(0, .19, 0), "default"],
   ],
   produce: [
     [new T.IcosahedronGeometry(.089, 0).scale(1.03, 1, .91).translate(0, .084, 0), "produce"],
@@ -275,8 +307,9 @@ export function createShelfSampleBatch(entries, constrained) {
   let tile = 0;
   for (const [itemId, label] of items) {
     const col = tile % columns, row = Math.floor(tile / columns);
-    ctx.drawImage(packagePrint(itemId, label, false).print.map.image, col * tileWidth, row * tileHeight, tileWidth, tileHeight);
-    const colors = ["#e9e4d8", packageColors[codeFor(itemId) % packageColors.length], produceInk(itemId), "#a57554", "#638352", "#303536"];
+    const { canvas, ink, paper } = packageArt(itemId, label);
+    ctx.drawImage(canvas, col * tileWidth, row * tileHeight, tileWidth, tileHeight - 10);
+    const colors = [paper, ink, produceInk(itemId), "#a57554", "#638352", "#303536", "#abb8b3"];
     for (const [i, ink] of colors.entries()) {
       ctx.fillStyle = ink;
       ctx.fillRect(col * tileWidth + i * 12, (row + 1) * tileHeight - 10, 12, 10);
@@ -285,9 +318,9 @@ export function createShelfSampleBatch(entries, constrained) {
     tile++;
   }
 
-  const swatch = { white: 0, default: 1, produce: 2, pot: 3, leaf: 4, rubber: 5 };
+  const swatch = { white: 0, default: 1, produce: 2, pot: 3, leaf: 4, rubber: 5, metal: 6 };
   for (const entry of entries) {
-    const profile = packageProfile(entry.itemId, entry.label).type;
+    const profile = MILK_PACKS[entry.itemId] ? "carton" : packageProfile(entry.itemId, entry.label).type;
     entry.model = modelParts[entry.appearance === "package" ? profile : entry.appearance] ?? modelParts.package;
   }
   const vertexCount = entries.reduce((sum, entry) => sum + entry.model.reduce((n, [shape]) => n + shape.attributes.position.count, 0), 0);
@@ -316,8 +349,9 @@ export function createShelfSampleBatch(entries, constrained) {
       for (let i = 0; i < vertex.count; i++) {
         point.fromBufferAttribute(vertex, i).applyMatrix4(transform).toArray(points, (vertexOffset + i) * 3);
         point.fromBufferAttribute(normal, i).applyNormalMatrix(normalTransform).toArray(normals, (vertexOffset + i) * 3);
-        const flat = ink !== "label";
-        const x = flat ? (swatch[ink] * 12 + 6) / tileWidth : uv.getX(i) * .96 + .02;
+        const faceInk = ink !== "label" ? ink : Math.abs(normal.getY(i)) > .8 ? "default" : null;
+        const flat = faceInk !== null;
+        const x = flat ? (swatch[faceInk] * 12 + 6) / tileWidth : uv.getX(i) * .96 + .02;
         const y = flat ? 5 / tileHeight : uv.getY(i) * .9 + .086;
         coordinates[(vertexOffset + i) * 2] = (col + x) / columns;
         coordinates[(vertexOffset + i) * 2 + 1] = (row + y) / rows;

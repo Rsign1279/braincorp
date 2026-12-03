@@ -1,0 +1,151 @@
+/* Restock proof: the sheet that opens over Store operations when the assistant runs the pitch restock.
+   Bone sheet with ink stages, in the same system as the rest of the site. Tokens come from site.css. */
+
+.proof-sheet {
+  --bg: var(--bone); --bg-1: var(--bone-1); --bg-2: var(--bone-2); --fg: var(--ink); --fg-2: #3f423c; --fg-3: #5c5f57;
+  --line: rgb(12 14 13 / .16); --ok: var(--verified); --bad: var(--refused);
+  position: absolute; inset: 0; z-index: 6; overflow: auto; overscroll-behavior: contain;
+  background: var(--bone); color: var(--ink); padding: var(--s6) var(--gutter) var(--s7);
+}
+.auto {
+  --auton-panel: var(--bone-1);
+  --auton-ink: var(--ink);
+  --auton-muted: var(--fg-3);
+  --auton-good: var(--ok);
+  --auton-warn: var(--bad);
+  --auton-mono: var(--mono);
+  max-width: 1500px; margin: 0 auto; color: var(--ink); font-family: var(--sans);
+}
+.auto [hidden] { display: none !important; }
+.auto button, .auto select { font: inherit; -webkit-tap-highlight-color: transparent; }
+.auto :is(button, select, a, input):focus-visible { outline: 3px solid var(--ok); outline-offset: 2px; }
+.auton-scene :focus-visible, .auton-scenefoot :focus-visible { outline-color: var(--verified-d); }
+
+.auton-intro { display: flex; align-items: end; justify-content: space-between; gap: var(--s5); margin: 0 0 var(--s5); padding-bottom: var(--s4); border-bottom: 1px solid var(--ink); }
+.auton-intro h2 { margin: 0; font: 300 clamp(2.4rem, 5.6vw, 5.4rem)/.92 var(--serif); letter-spacing: -.04em; font-variation-settings: "opsz" 72; }
+.auton-intro p { margin: var(--s3) 0 0; color: var(--fg-2); font-size: clamp(16px, 1.3vw, 18px); }
+.auton-intro-tools { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+.auton-sim, .auton-mono, .auton-badge, .auton-phase b, .auton-scenefoot, .auton-map-footer b, .auton-events time {
+  font: 600 11px/1.35 var(--auton-mono); letter-spacing: .06em;
+}
+.auton-sim { display: inline-flex; gap: 9px; align-items: center; color: var(--ok); border: 1px solid var(--ok); padding: 7px 10px; white-space: nowrap; text-transform: uppercase; }
+.auton-sim i, .auton-map-footer i, .auton-window i { width: 7px; height: 7px; background: var(--ok); display: inline-block; }
+
+.auton-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, .36fr); gap: var(--s5); align-items: start; }
+.auton-main, .auton-side { min-width: 0; display: grid; gap: var(--s5); }
+.auton-panel { background: var(--auton-panel); border: 1px solid var(--ink); min-width: 0; }
+.auton-stage { overflow: hidden; }
+.auton-stagebar, .auton-panel-title { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: var(--s3) var(--s4); }
+.auton-stagebar { min-height: 56px; border-bottom: 1px solid var(--ink); }
+.auton-panel-title { border-bottom: 1px solid var(--ink); min-height: 52px; }
+.auton-window { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.auton-cameras { display: flex; border: 1px solid var(--ink); }
+.auton-cameras button { border: 0; color: var(--ink); background: transparent; padding: 6px 14px; min-height: 44px; cursor: pointer; white-space: nowrap; font-size: 13px; font-weight: 700; }
+.auton-cameras button + button { border-left: 1px solid var(--ink); }
+.auton-cameras button:hover { background: var(--bg-2); }
+.auton-cameras button[aria-pressed="true"] { color: var(--bone); background: var(--ink); }
+.auton-scene { position: relative; min-height: 285px; height: clamp(320px, 50vh, 580px); isolation: isolate; background: var(--ink); }
+.auton-world { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.auton-world:active { cursor: grabbing; }
+.auton-phase { pointer-events: none; display: inline-flex; position: absolute; top: 14px; left: 14px; align-items: center; gap: 10px; padding: 7px 10px; border: 1px solid var(--ink); background: var(--bg); font-size: 13px; }
+.auton-phase b { color: var(--bad); }
+.auton-phase span { width: 2px; height: 14px; background: var(--ink); }
+.auton-scenefoot { pointer-events: none; position: absolute; inset: auto 0 0; display: flex; align-items: start; justify-content: space-between; gap: 8px; background: var(--ink); padding: 8px 14px; color: var(--bone); text-transform: uppercase; }
+.auton-crosshair { display: none; pointer-events: none; position: absolute; inset: 42% 40%; border: 1px dashed var(--bone); }
+.auto[data-camera="camera"] .auton-crosshair { display: block; }
+.auton-error { text-align: center; padding: 86px 20px; color: var(--bone); }
+.auton-controls { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s2); padding: var(--s3) var(--s4); border-top: 1px solid var(--ink); }
+.auton-start, .auto .auton-secondary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 0; cursor: pointer; min-height: 44px; padding: 7px 16px;
+  white-space: nowrap; font-size: 14px; font-weight: 700; border: 1px solid var(--ink); transition: background .15s, color .15s;
+}
+.auto .auton-start { background: var(--ok); color: var(--bone); border-color: var(--ok); }
+.auton-start:hover { background: var(--ink); border-color: var(--ink); }
+.auton-play-icon { width: 10px; height: 11px; flex-shrink: 0; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.auton-start[data-running="true"] .auton-play-icon { clip-path: polygon(0 0, 32% 0, 32% 100%, 0 100%, 0 0, 68% 0, 100% 0, 100% 100%, 68% 100%, 68% 0); }
+.auto .auton-secondary { background: transparent; color: var(--ink); text-decoration: none; }
+.auto .auton-secondary:hover { color: var(--bone); background: var(--ink); }
+.auton-config { display: grid; gap: 4px; font: 600 11px/1.15 var(--auton-mono); text-transform: uppercase; letter-spacing: .05em; color: var(--fg-3); margin-left: 4px; }
+.auton-config select { background: var(--bone-1); color: var(--ink); padding: 8px; min-height: 44px; border: 1px solid var(--ink); border-radius: 0; font: 600 14px/1.2 var(--font-text); text-transform: none; letter-spacing: 0; }
+.auton-repeat { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; color: var(--fg-2); font-size: 14px; }
+.auton-repeat input { accent-color: var(--ok); width: 18px; height: 18px; }
+.auton-panel-title h3 { margin: 0; font: 400 16px/1.25 var(--font-display); }
+.auton-mono { color: var(--fg-3); text-align: right; text-transform: uppercase; }
+.auton-map canvas { width: calc(100% - 28px); height: auto; max-height: 220px; display: block; margin: var(--s3) 14px 0; border: 1px solid var(--ink); }
+.auton-map-footer, .auton-telemetry-footer { padding: var(--s3) var(--s4); display: flex; align-items: center; gap: 12px; color: var(--fg-2); font-size: 13px; }
+.auton-map-footer span { white-space: nowrap; }
+.auton-map-footer i { width: 8px; height: 8px; }
+.auton-map-footer span:nth-child(2) i { width: 12px; height: 3px; background: var(--ink); vertical-align: middle; }
+.auton-map-footer span:nth-child(3) i { background: var(--bad); }
+.auton-map-footer b, .auton-telemetry-footer span:last-child { margin-left: auto; }
+.auton-map-footer[data-running="true"] b { color: var(--ok); }
+.auton-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; margin: 0; }
+.auton-slots div { padding: var(--s3) var(--s4); }
+.auton-slots div + div { border-left: 1px solid var(--ink); }
+.auton-slots dt { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.auton-slots dt i { display: inline-block; width: 9px; height: 9px; border: 1px solid var(--ink); border-radius: 50%; vertical-align: 0; }
+.auton-slots dt i[data-on="true"] { background: var(--ok); border-color: var(--ok); }
+.auton-slots dd { margin: 6px 0 0; font-variant-numeric: tabular-nums; line-height: 1; }
+.auton-slots dd strong { font: 300 clamp(28px, 2.6vw, 40px)/1 var(--font-display); color: var(--ok); }
+.auton-slots dd span { font-size: 13px; color: var(--fg-3); }
+.auton-evidence-area { margin: var(--s3) 14px 14px; background: var(--bg-2); border: 1px solid var(--ink); padding: var(--s3); }
+.auton-evidence-area canvas { display: block; max-width: 100%; max-height: 108px; width: auto; height: auto; margin: 0 auto 8px; image-rendering: pixelated; }
+.auton-evidence-area p { margin: 0; color: var(--fg-2); overflow-wrap: anywhere; font: 500 12px/1.5 var(--auton-mono); }
+.auton-badge { padding: 4px 8px; color: var(--ink); border: 1px solid var(--ink); text-transform: uppercase; }
+.auton-badge[data-tone="good"] { color: var(--bone); background: var(--ok); border-color: var(--ok); }
+.auton-badge[data-tone="warn"] { color: var(--bad); border-color: var(--bad); }
+.auton-pipeline ol { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; padding: 0; }
+.auton-pipeline li { display: flex; align-items: start; gap: 10px; padding: var(--s3) var(--s4); font-size: 14px; font-weight: 700; line-height: 1.25; }
+.auton-pipeline li + li { border-left: 1px solid var(--ink); }
+.auton-pipeline small { color: var(--fg-3); display: block; padding-top: 3px; font: 600 11px/1.3 var(--auton-mono); text-transform: uppercase; letter-spacing: .05em; }
+.auton-pipeline i { flex: 0 0 11px; width: 11px; height: 11px; border: 1px solid var(--ink); margin-top: 3px; }
+.auton-pipeline [data-result="pass"] { background: var(--ok); color: var(--bone); }
+.auton-pipeline [data-result="pass"] small { color: rgb(233 230 220 / .86); }
+.auton-pipeline [data-result="pass"] i { background: var(--bg); border-color: var(--bone); }
+.auton-pipeline [data-result="held"] i { background: var(--bad); border-color: var(--bad); }
+.auton-pipeline [data-result="held"] small { color: var(--bad); }
+.auton-events { grid-column: 1 / -1; }
+.auton-events ol { display: grid; list-style: none; margin: 0; padding: 0; }
+.auton-events li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--s3); padding: 9px var(--s4); font-size: 14px; }
+.auton-events li:nth-child(even) { background: var(--bg-2); }
+.auton-events li[data-tone="good"] span { color: var(--ok); font-weight: 700; }
+.auton-events li[data-tone="warn"] span { color: var(--bad); font-weight: 700; }
+.auton-events time { padding-top: 2px; color: var(--fg-3); }
+.auton-events .auton-secondary { min-height: 34px; }
+.auton-foot { display: flex; justify-content: space-between; gap: var(--s3); margin: var(--s4) 1px 0; font: 500 12px/1.5 var(--auton-mono); color: var(--fg-3); }
+.auto button.auton-frame-save { background: transparent; color: var(--ok); border: 0; padding: 2px 0; cursor: pointer; font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.auto button.auton-frame-save:disabled { color: var(--fg-3); opacity: .6; cursor: default; text-decoration: none; }
+.auton-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: var(--s3) var(--s4); padding: var(--s3) var(--s4); background: var(--bg-2); border: 1px solid var(--bad); }
+.auton-confirm div { flex: 1 1 220px; }
+.auton-confirm b { font-weight: 800; }
+.auton-confirm p { margin: 3px 0 0; color: var(--fg-2); font-size: 13px; }
+.auton-confirm label { display: grid; gap: 3px; font-size: 13px; font-weight: 600; }
+.auton-confirm select { padding: 8px; min-height: 42px; color: var(--ink); background: var(--bone-1); border: 1px solid var(--ink); border-radius: 0; }
+.auton-confirm [data-field="deadline"], .auton-confirm [role="alert"] { color: var(--bad); font: 600 12px var(--auton-mono); }
+.auton-confirm [role="alert"]:empty { display: none; }
+.auton-sr { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+
+@media (max-width: 960px) {
+  .auton-grid { grid-template-columns: minmax(0, 1fr); }
+  .auton-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .auton-evidence { grid-column: 1 / -1; }
+  .auton-map-footer { gap: 6px; flex-wrap: wrap; }
+}
+@media (max-width: 620px) {
+  .proof-sheet { padding: var(--s4) var(--s4) var(--s6); }
+  .auton-intro { flex-wrap: wrap; align-items: start; gap: var(--s3); }
+  .auton-stagebar { padding-left: 10px; }
+  .auton-cameras button { font-size: 12px; padding: 5px 9px; }
+  .auton-scene { min-height: 250px; height: 42vh; }
+  .auton-controls { padding: var(--s3); gap: 6px; }
+  .auton-config { margin: 0; }
+  .auton-side { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+  .auton-pipeline ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .auton-pipeline li:nth-child(3) { border-left: 0; }
+  .auton-pipeline li:nth-child(n+3) { border-top: 1px solid var(--ink); }
+  .auton-foot { flex-wrap: wrap; }
+  .auton-events li { grid-template-columns: 52px minmax(0, 1fr); padding-inline: var(--s3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auton-start, .auto .auton-secondary { transition: none; }
+}

@@ -94,15 +94,26 @@ test("the public build does not ship pitch/ or qa/", () => {
   assert.equal(existsSync(join(outDir, "qa")), false);
 });
 
-test("index.html is at the root of the build and loads the app and our extras", () => {
+test("index.html is at the root of the build and loads the site, linking only the hero, Store operations and Hardware", () => {
   const html = readFileSync(join(outDir, "index.html"), "utf8");
-  for (const part of ["/app/ui.js", "/web/extras.css", 'href="#shelf"', 'href="#lab"', 'href="#fool"']) {
+  for (const part of ["/web/site.css", "/web/store.css", "/web/proof.css", "/web/hardware.css", 'href="#store"', 'href="#hardware"']) {
     assert.ok(html.includes(part), `index.html is missing ${part}`);
   }
-  const entry = /src="(\/web\/extras-[a-f0-9]{12}\.js)"/.exec(html)?.[1];
+  const links = [...html.matchAll(/href="(#[^"]*)"/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(links)].sort(), ["#", "#hardware", "#store"]);
+  for (const gone of ["/app/", "/web/extras", "/web/theme.css", "/web/autonomy.css"]) {
+    assert.equal(html.includes(gone), false, `index.html still references ${gone}`);
+  }
+  const entry = /src="(\/web\/main-[a-f0-9]{12}\.js)"/.exec(html)?.[1];
   assert.ok(entry, "index.html must use a content-versioned app entry");
   assert.ok(existsSync(join(outDir, entry)));
-  assert.ok(readFileSync(join(outDir, "web/extras.js"), "utf8").includes(entry.split("/").at(-1)));
+  assert.ok(readFileSync(join(outDir, "web/main.js"), "utf8").includes(entry.split("/").at(-1)));
+});
+
+test("the build ships nothing for the pages that were removed", () => {
+  for (const gone of ["app", "firmware", "web/samples", "web/shelf-eval.json", "web/model-eval.json", "web/test-run.json", "cad/web/concept_rig.glb", "cad/web/concept_rig_points.bin"]) {
+    assert.equal(existsSync(join(outDir, gone)), false, `${gone} should not be in the build`);
+  }
 });
 
 test("the worker loads the current shell online and keeps the offline shell available", async () => {
@@ -134,11 +145,11 @@ test("the worker loads the current shell online and keeps the offline shell avai
   }
 
   assert.equal(await handle("/?build=new", "navigate", "document"), live);
-  assert.equal(await handle("/app/ui.js", "cors", "script"), live);
+  assert.equal(await handle("/web/site.css", "cors", "style"), live);
   assert.equal(network.length, 2);
   assert.deepEqual(network.map(call => call[1]), [undefined, "no-cache"]);
   assert.equal(cached.length, 0);
-  const entry = /src="(\/web\/extras-[a-f0-9]{12}\.js)"/.exec(readFileSync(join(outDir, "index.html"), "utf8"))[1];
+  const entry = /src="(\/web\/main-[a-f0-9]{12}\.js)"/.exec(readFileSync(join(outDir, "index.html"), "utf8"))[1];
   assert.equal(await handle(entry, "cors", "script"), saved);
   assert.equal(network.length, 2);
   offline = true;
@@ -147,10 +158,11 @@ test("the worker loads the current shell online and keeps the offline shell avai
   assert.equal(handle("/api/store-agent", "cors", ""), undefined);
 });
 
-test("the 3D twin ships his CAD files", () => {
-  for (const f of ["concept_rig.glb", "concept_rig_points.bin", "morph_tote.bin", "morph_cereal_box.bin", "morph_rig.bin", "morph_targets.json"]) {
+test("Store operations and Hardware ship their CAD models and print files", () => {
+  for (const f of ["mini_cart.glb", "store_hardware.glb"]) {
     assert.ok(existsSync(join(outDir, "cad/web", f)), `cad/web/${f} missing from the build`);
   }
+  assert.ok(existsSync(join(outDir, "cad/stl/mini/mini_tub.stl")), "the STL downloads the Hardware view links to are missing");
 });
 
 test("cleanup", () => rmSync(outDir, { recursive: true, force: true }));

@@ -20,11 +20,12 @@ if (loopback) {
   }
 }
 const localGroqKey = loopback ? process.env.GROQ_API_KEY : undefined;
+const localOpenAIKey = loopback ? process.env.OPENAI_API_KEY : undefined;
 const localXaiKey = loopback ? process.env.XAI_API_KEY : undefined;
 
 createServer(async (req, res) => {
   const pathname = new URL(req.url, "http://x").pathname;
-  if (pathname === "/api/store-agent") return handleNodeRequest(req, res, { localGroqKey, localXaiKey });
+  if (pathname === "/api/store-agent") return handleNodeRequest(req, res, { localOpenAIKey, localGroqKey, localXaiKey });
   const path = normalize(decodeURIComponent(pathname)).replace(/^(\.\.[/\\])+/, "");
   const file = join(root, path === "/" ? "index.html" : path);
   if (!file.startsWith(root)) { res.writeHead(403).end(); return; }

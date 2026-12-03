@@ -1,8 +1,8 @@
-// Public static build: Rahul's app (app/) plus our modules (web/) into dist/.
-// - app/ is copied as it is. Only app/index.html is transformed, to add our tabs, styles and script.
-// - web/extras.js (our tabs, the in-browser /api/* server, the 3D twin) is bundled with esbuild.
+// Public static build: the hero, Store operations and Hardware, from web/ into dist/.
+// - web/site/index.html is the page. web/site/main.js is bundled with esbuild and loads each view on first visit.
+// - app/ is not shipped. Only app/fx/shapes.js (the hero's point cloud) and the engine modules the store imports are bundled.
 // - Brand names are removed here, in the output only. The repo source keeps Rahul's text.
-// - pitch/, qa/, the rest of firmware/ and cad/ (only firmware/host and cad/web) and the tests are not shipped.
+// - pitch/, qa/, firmware/ and the tests are not shipped. cad/ ships only the two models the views load, and the STL downloads.
 import { createHash } from "node:crypto";
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join, extname, relative, resolve } from "node:path";
@@ -43,71 +43,6 @@ async function bannedWords() {
   return raw.split(/\r?\n/).map((l) => l.replace(/#.*/, "").trim().toLowerCase()).filter(Boolean);
 }
 
-const ADD_TABS = `
-        <a href="#store" data-view="store">Store operations</a>
-        <a href="#hardware" data-view="hardware">Hardware</a>
-        <a href="#autonomy" data-view="autonomy">3D Simulator</a>
-        <a href="#shelf" data-view="shelf">Shelf check</a>
-        <a href="#lab" data-view="lab">Simulation lab</a>
-        <a href="#fool" data-view="fool">Try to fool it</a>`;
-
-const LIVE_QR = `<section id="live-qr" class="live-qr" aria-label="Scanner input">
-      <div class="live-qr-copy">
-        <h2>Scanner input</h2>
-        <p class="muted">A USB scanner types its code and presses Enter, so click away from any field before you scan. The webcam reads QR codes with the browser's BarcodeDetector where it exists. No QR library is bundled.</p>
-      </div>
-      <div class="live-qr-actions">
-        <div class="row">
-          <button type="button" class="btn" id="cart-connect">Connect cart (USB)</button>
-          <button type="button" class="btn ghost hidden" id="cart-disconnect">Disconnect cart</button>
-          <span class="muted" id="cart-status" role="status">Cart hardware is simulated until a cart is connected in Chrome or Edge.</span>
-        </div>
-        <div class="row">
-          <button type="button" class="btn" id="webcam-start">Start webcam</button>
-          <button type="button" class="btn ghost hidden" id="webcam-stop">Stop webcam</button>
-          <span class="muted" id="webcam-status" role="status"></span>
-        </div>
-      </div>
-      <video id="webcam-video" class="webcam hidden" autoplay muted playsinline></video>
-    </section>`;
-
-// Each entry is [from, to]. A missing "from" fails the build, so a change to app/ is noticed.
-const INDEX_COPY = [
-  ["<title>StockTrace — laptop-only demo (simulated)</title>", "<title>StockTrace</title>\n  <meta name=\"description\" content=\"StockTrace closes a restock only when the QR code, the scale, and a fresh look at the shelf agree. Simulated, live, recorded and proposed parts are labeled.\">\n  <meta name=\"theme-color\" content=\"#11151a\">"],
-  ['<link rel="stylesheet" href="/app/styles.css">', '<link rel="preload" href="/web/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>\n  <link rel="preload" href="/web/fonts/atkinson.woff2" as="font" type="font/woff2" crossorigin>\n  <link rel="stylesheet" href="/app/styles.css">\n  <link rel="stylesheet" href="/web/theme.css">\n  <link rel="stylesheet" href="/web/extras.css">\n  <link rel="stylesheet" href="/web/autonomy.css">\n  <link rel="stylesheet" href="/web/store.css">\n  <link rel="stylesheet" href="/web/hardware.css">'],
-  ['<a href="#runner" data-view="runner">Scenario runner</a>', (m) => m + ADD_TABS],
-  ['<script src="/app/ui.js" type="module"></script>', (m) => `<script src="/web/extras.js" type="module"></script>\n  ${m}`],
-  ['data-go="twin">See how it works</button>', 'data-go="twin">Open the aisle</button>'],
-  ['data-go="twin">Open the aisle</button>', (m) => m + '\n            <a class="cta ghost" href="#store">Open store simulation</a>'],
-  ["<dt>160</dt><dd>automated tests</dd>", "<dt>__TESTS__</dt><dd>automated tests in the recorded run</dd>"],
-  [`<div class="console-head">
-        <h2 class="display">The restock,<br>step by step</h2>
-      </div>`,
-   `<div class="console-head">
-        <h2 class="view-title" id="view-title">Twin view</h2>
-        <p class="view-lede" id="view-lede"></p>
-      </div>`],
-];
-
-function applyCopy(text, pairs, label) {
-  let out = text;
-  for (const [from, to] of pairs) {
-    if (!out.includes(from)) throw new Error(`${label} changed: cannot find ${from.slice(0, 70)}`);
-    out = out.replace(from, typeof to === "function" ? to : () => to);
-  }
-  return out;
-}
-
-async function transformIndex(html) {
-  const run = JSON.parse(await readFile(join(root, "web/public/test-run.json"), "utf8"));
-  let out = applyCopy(html, INDEX_COPY, "app/index.html");
-  out = out.replace("__TESTS__", String(run.passed));
-  const start = out.indexOf('<section id="live-qr"');
-  const end = out.indexOf("</section>", start) + "</section>".length;
-  if (start < 0 || end < start) throw new Error("app/index.html changed: cannot find the live-qr section");
-  return out.slice(0, start) + LIVE_QR + out.slice(end);
-}
-
 const nodeStubs = {
   name: "node-stubs",
   setup(b) {
@@ -119,43 +54,40 @@ export async function buildPublic({ outDir = join(root, "dist"), quiet = false }
   await rm(outDir, { recursive: true, force: true });
   await mkdir(outDir, { recursive: true });
 
-  // Rahul's app, unchanged (his index.html is transformed below).
-  await cp(join(root, "app"), join(outDir, "app"), {
-    recursive: true,
-    filter: (src) => !src.endsWith("README.md"),
-  });
-  await rm(join(outDir, "app/index.html"));
-  const index = await transformIndex(await readFile(join(root, "app/index.html"), "utf8"));
-
-  // The serial protocol module that app/lib imports as ../../firmware/host/.
-  await cp(join(root, "firmware/host"), join(outDir, "firmware/host"), { recursive: true });
-
-  // His CAD web exports: the glb, the point exports and the morph targets.
-  await cp(join(root, "cad/web"), join(outDir, "cad/web"), { recursive: true });
+  // His CAD exports that the views load, and the STL files the Hardware view offers as downloads.
+  for (const file of ["mini_cart.glb", "store_hardware.glb"]) {
+    await mkdir(join(outDir, "cad/web"), { recursive: true });
+    await cp(join(root, "cad/web", file), join(outDir, "cad/web", file));
+  }
   await cp(join(root, "cad/stl/mini"), join(outDir, "cad/stl/mini"), { recursive: true });
 
-  // Our additions.
   await mkdir(join(outDir, "web/licenses"), { recursive: true });
   await cp(join(root, "node_modules/jsqr/LICENSE"), join(outDir, "web/licenses/jsqr.txt"));
   await cp(join(root, "web/autonomy/QR-CODE-LICENSE.txt"), join(outDir, "web/licenses/qrcode-generator.txt"));
-  await cp(join(root, "web/public"), join(outDir, "web"), { recursive: true });
-  await cp(join(root, "web/extras.css"), join(outDir, "web/extras.css"));
-  await cp(join(root, "web/theme.css"), join(outDir, "web/theme.css"));
-  await cp(join(root, "web/autonomy/style.css"), join(outDir, "web/autonomy.css"));
-  await cp(join(root, "web/store/style.css"), join(outDir, "web/store.css"));
-  await cp(join(root, "web/hardware/style.css"), join(outDir, "web/hardware.css"));
-  await mkdir(join(outDir, "web/fonts"), { recursive: true });
+  for (const dir of ["store-media", "voice", "editorial"]) await cp(join(root, "web/public", dir), join(outDir, "web", dir), { recursive: true });
   for (const [from, to] of [
-    ["node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2", "archivo.woff2"],
-    ["node_modules/@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2", "atkinson.woff2"],
+    ["web/site/site.css", "site.css"],
+    ["web/store/style.css", "store.css"],
+    ["web/store/proof.css", "proof.css"],
+    ["web/hardware/style.css", "hardware.css"],
+  ]) await cp(join(root, from), join(outDir, "web", to));
+  await mkdir(join(outDir, "web/fonts"), { recursive: true });
+  const fonts = "node_modules/@fontsource-variable";
+  for (const [from, to] of [
+    [`${fonts}/newsreader/files/newsreader-latin-opsz-normal.woff2`, "newsreader.woff2"],
+    [`${fonts}/newsreader/files/newsreader-latin-wght-italic.woff2`, "newsreader-italic.woff2"],
+    [`${fonts}/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2`, "plex-sans.woff2"],
+    ["node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2", "plex-mono-400.woff2"],
+    ["node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2", "plex-mono-500.woff2"],
   ]) await cp(join(root, from), join(outDir, "web/fonts", to));
   for (const [from, to] of [
-    ["node_modules/@fontsource-variable/archivo/LICENSE", "LICENSE-archivo.txt"],
-    ["node_modules/@fontsource-variable/atkinson-hyperlegible-next/LICENSE", "LICENSE-atkinson.txt"],
+    [`${fonts}/newsreader/LICENSE`, "LICENSE-newsreader.txt"],
+    [`${fonts}/ibm-plex-sans/LICENSE`, "LICENSE-ibm-plex-sans.txt"],
+    ["node_modules/@fontsource/ibm-plex-mono/LICENSE", "LICENSE-ibm-plex-mono.txt"],
   ]) await cp(join(root, from), join(outDir, "web/fonts", to));
   await build({
     entryPoints: {
-      extras: join(root, "web/extras.js"),
+      main: join(root, "web/site/main.js"),
       "voice-worker": join(root, "web/store/voice-worker.js"),
     },
     outdir: join(outDir, "web"),
@@ -171,13 +103,15 @@ export async function buildPublic({ outDir = join(root, "dist"), quiet = false }
     logLevel: quiet ? "silent" : "warning",
   });
 
-  // A legacy service worker may still have the unversioned entry cached.
-  const extrasPath = join(outDir, "web/extras.js");
-  const extras = scrubText(await readFile(extrasPath, "utf8"));
-  const entryName = `extras-${createHash("sha256").update(extras).digest("hex").slice(0, 12)}.js`;
-  await writeFile(join(outDir, "web", entryName), extras);
-  await writeFile(extrasPath, `import "./${entryName}";\n`);
-  await writeFile(join(outDir, "index.html"), index.replace('src="/web/extras.js"', `src="/web/${entryName}"`));
+  // The entry is content-versioned, so a cached shell never pairs with a newer script. web/main.js points at it.
+  const mainPath = join(outDir, "web/main.js");
+  const entry = scrubText(await readFile(mainPath, "utf8"));
+  const entryName = `main-${createHash("sha256").update(entry).digest("hex").slice(0, 12)}.js`;
+  await writeFile(join(outDir, "web", entryName), entry);
+  await writeFile(mainPath, `import "./${entryName}";\n`);
+  const page = await readFile(join(root, "web/site/index.html"), "utf8");
+  if (!page.includes('src="/web/main.js"')) throw new Error("web/site/index.html changed: cannot find the entry script");
+  await writeFile(join(outDir, "index.html"), page.replace('src="/web/main.js"', `src="/web/${entryName}"`));
 
   // Brand scrub on the output only.
   for (const file of await walk(outDir)) {

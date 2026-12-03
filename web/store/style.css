@@ -202,6 +202,7 @@ body.fx[data-current-view="store"] .console #main {
 .ops-stage[data-camera-view="onboard"] .ops-target { display: block; }
 .ops-graphics-unavailable {
   position: absolute; z-index: 1; top: 37%; inset-inline: 12%; text-align: center;
+  pointer-events: none;
   padding: 8px; border: 1px solid var(--ops-line); background: #0d1e2f; color: var(--ops-white);
 }
 

@@ -27,7 +27,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
       <span data-connection>Local assistant</span>
     </div>
     <p class="ops-speech-status" role="status"></p>
-    <p class="ops-scope">Drive mapped routes, scan shelves, check inventory, return floor items, or contact virtual associates.</p>
+    <p class="ops-scope">Ask in plain English. StockTrace can drive, check shelves and reserve, and return tracked items in this simulation.</p>
     </div>
     <dialog class="ops-settings" aria-labelledby="ops-settings-title">
       <form class="ops-key-form" autocomplete="off">

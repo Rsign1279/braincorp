@@ -10,8 +10,11 @@ import { createAssistantVoice } from "./assistant-voice.js";
 import { interpretStoreCommand, isReadOnlyStoreRequest, STORE_COMMAND_ITEMS, storeCommandHelp } from "./commands.js";
 import { matchPitchQuestion } from "./pitch-guide.js";
 import { controlPitchRun, getPitchRun, requestPitchRun } from "./pitch-run.js";
+import { summarizeWorldPlan, validateWorldPlan } from "./world-executor.js";
+import { interpretWorldRequest, isWorldLocationQuestion, respectsWorldRequest } from "./world-language.js";
 
 const cameras = { overview: "Overview", follow: "Follow", onboard: "Onboard", map: "Map" };
+const worldZones = new Map(STORE_COMMAND_ZONES.map(zone => [zone.id, zone]));
 const hardwareStages = {
   ready: "Virtual standby",
   inference: "Running virtual inference",
@@ -244,6 +247,12 @@ export function buildStore() {
       </section>
       <section class="ops-card ops-pilot-evidence" id="ops-pilot-evidence" aria-labelledby="ops-pilot-result-title" hidden>
         <div class="ops-panel-title"><div><h3 id="ops-pilot-result-title" tabindex="-1">Workflow evidence</h3><p data-field="pilot-summary"></p></div></div>
+        <div class="ops-world-evidence" hidden>
+          <table aria-label="Stock observations by fixture">
+            <thead><tr><th scope="col">Product</th><th scope="col">Fixture</th><th scope="col">Observed</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
         <pre data-field="pilot-evidence"></pre>
       </section>
       <details class="ops-card ops-pilot-catalog">
@@ -292,6 +301,7 @@ export function buildStore() {
   let storeInventory = createStoreInventory();
   let mission = createStoreMission({ scenario: opt("mission").value, storeInventory });
   let lastItemId = null;
+  let lastWorldItemId = null;
   let lastScannedZoneId = null;
   let lastVerifiedTote = null;
   let lastVerifiedShipment = null;
@@ -395,6 +405,8 @@ export function buildStore() {
     const confirmation = completedTransfer && {
       placed: "Floor drop recorded",
       restored: inventory ? "Original shelf slot verified" : "",
+      shelved: "Placed · verification pending",
+      transferred: "Destination slot verified",
       delivered: state.payload?.status === "acknowledged" ? "Associate handoff acknowledged" : "Destination verified",
     }[state.cargo.status];
     const floorProgress = !cancelled && started && state.floorAudit
@@ -404,7 +416,7 @@ export function buildStore() {
     find(".ops-inventory").hidden = !inventory && !state.cargo;
     if (state.cargo) {
       put("item", state.cargo.label);
-      put("inventory", { staged: "Awaiting pickup at the service dock", carrying: "On the simulated cart", delivered: state.payload?.status === "acknowledged" ? "Simulated delivery acknowledged" : "Verified at the destination", placed: "Placed on the floor", restored: inventory ? "Verified on its original shelf" : "On its original shelf · verification incomplete" }[state.cargo.status]);
+      put("inventory", { staged: "Awaiting pickup at the service dock", carrying: "On the simulated cart", delivered: state.payload?.status === "acknowledged" ? "Simulated delivery acknowledged" : "Verified at the destination", placed: "Placed on the floor", restored: inventory ? "Verified on its original shelf" : "On its original shelf · verification incomplete", shelved: "Placed on shelf · verification pending", transferred: "Destination slot verified" }[state.cargo.status]);
     } else if (inventory) {
       put("item", inventory.item);
       const counts = [];
@@ -488,6 +500,7 @@ export function buildStore() {
     pending = null;
     proposedCommand = null;
     lastItemId = null;
+    lastWorldItemId = null;
     lastScannedZoneId = null;
     lastVerifiedTote = null;
     lastVerifiedShipment = null;
@@ -511,6 +524,61 @@ export function buildStore() {
       ? report.status === "VERIFIED" ? "The pitch run verified the restock at B3 after the associate confirmed the count." : `The pitch run ended at ${report.status}.`
       : `The pitch run is at ${report.status}. ${report.phase}.`;
     return ending + refused;
+  }
+
+  function assistantContext(lastItem, world = false) {
+    const { state } = mission;
+    const worldSlotReads = state.pilotEvidence?.kind === "world-plan"
+      ? state.pilotEvidence.rows.flatMap(row => row.slots ?? []).filter(slot => typeof slot.occupied === "boolean").slice(-24)
+        .map(({ id, occupied }) => ({ id, occupied })) : [];
+    return {
+      mission: state.scenario, phase: state.phase, zoneId: state.focus?.id, lastItemId: lastItem,
+      floorItems: storeInventory.floorItems.slice(world ? -10 : -16), carrying: storeInventory.carrying, lastPlacedId: storeInventory.lastPlacedId,
+      status: currentStatus(), result: state.resultSummary || state.result, ...state.counters,
+      ...(world && { worldSlotReads, worldTransfer: storeInventory.worldTransfer }),
+    };
+  }
+
+  async function planWorldRequest(text, local, { signal, history, referencedItem, readOnly }) {
+    if (local?.outcome === "clarify") return local.message;
+    const fallback = local?.outcome === "plan" ? validateWorldPlan(local.plan, { zones: worldZones }) : null;
+    const run = (plan, message, provider) => {
+      if ((readOnly || isWorldLocationQuestion(text)) && plan.steps.some(step => !["lookup", "report"].includes(step.action))) return null;
+      const result = { action: "world", plan, message };
+      const needsApproval = plan.steps.filter(step => ["return", "associate", "transfer"].includes(step.action));
+      if (needsApproval.length) {
+        proposedCommand = result;
+        const changes = needsApproval.map(step => step.action === "associate" ? `Tell a virtual associate “${step.message}”` :
+          step.action === "return" ? `Return tracked item ${step.placementId} to its recorded shelf` : summarizeWorldPlan({ steps: [step] }));
+        const question = `${changes.join(". ")}. Say “yes” to run the simulated plan.`;
+        return provider ? { text: question, provider } : question;
+      }
+      const resultText = dispatch(result);
+      return provider ? { text: resultText, provider } : resultText;
+    };
+    if (!agent.configured) await providerStatus;
+    if (signal?.aborted) return;
+    if (agent.configured) {
+      try {
+        const proposal = await agent.planWorld(text, { signal, history, context: assistantContext(referencedItem, true) });
+        if (signal?.aborted) return;
+        if (proposal.outcome === "plan") {
+          const plan = validateWorldPlan(proposal.plan, { zones: worldZones });
+          if (plan && respectsWorldRequest(plan, local)) return run(plan, `${summarizeWorldPlan(plan)}.`, proposal.provider);
+        }
+        if (proposal.outcome === "clarify" && !fallback) return { text: proposal.message, provider: proposal.provider };
+        if (proposal.outcome === "answer" && !fallback && local?.outcome === "complex") {
+          return "I couldn’t build a supported plan for that sequence. Tell me its first product or destination.";
+        }
+        if (proposal.outcome === "legacy" && !fallback) return null;
+      } catch (error) {
+        if (signal?.aborted) return;
+        if (!fallback && local?.outcome === "complex") return error instanceof AssistantProviderError ? error.message : "The assistant couldn’t plan that sequence right now.";
+      }
+    }
+    if (fallback) return run(fallback, local.label);
+    if (local?.outcome === "complex") return "I need the AI connection to plan that sequence. You can also give me the first part as a separate request.";
+    return null;
   }
 
   async function command(text, { signal, history } = {}) {
@@ -550,6 +618,25 @@ export function buildStore() {
         speech: "I can check a shelf, return an item, or ask Jordan for help. What should I do first?",
       };
     }
+    const canPlan = !associate && (!readOnly || isWorldLocationQuestion(text));
+    const statusOrControl = ["status", "explain", "pause", "resume", "cancel", "reroute", "takeover"].includes(result.action);
+    if (canPlan && !statusOrControl) {
+      const worldItem = storeInventory.carrying?.itemId ?? lastWorldItemId ?? lastItemId;
+      const local = interpretWorldRequest(scopedText, { lastItemId: worldItem });
+      const dedicated = ["place", "return", "handoff", "associate", "mission"].includes(result.action) && !local?.stockTransfer ||
+        result.action === "pilot" && !["find-stock", "catalog-product"].includes(result.operation);
+      const conjunction = /\b(?:and then|then|after that|before you|after you|and (?:check|scan|count|visit|go to|tell|ask))\b/i.test(text);
+      const sequence = local?.outcome === "complex" || conjunction && ["unsupported", "clarify"].includes(result.action);
+      const openRequest = result.action === "unsupported" && !result.handled &&
+        /\b(?:check|look|locate|find|show|scan|inspect|count|move|bring|put|return|store|aisle|visit|drive|escort)\b/i.test(text);
+      const wantsWorld = !dedicated && (local?.outcome === "plan" || local?.outcome === "clarify" ||
+        local?.outcome === "unknown" && ["clarify", "unsupported"].includes(result.action) && !result.handled || sequence || openRequest);
+      if (wantsWorld) {
+        const outcome = await planWorldRequest(text, sequence ? { outcome: "complex" } : local, { signal, history, referencedItem: worldItem, readOnly });
+        if (signal?.aborted || outcome) return outcome;
+        if (local?.outcome === "unknown" && !sequence) return "I couldn’t match that to a product in this store. What label or variant should I look for?";
+      }
+    }
     if (associate?.action === "clarify" || result.action === "explain" || (!readOnly && (result.action !== "unsupported" || result.handled))) return dispatch(result);
 
     const idleReply = "No new task started. Tell me when you want me to run it.";
@@ -559,15 +646,10 @@ export function buildStore() {
     if (signal?.aborted) return;
     if (!agent.configured) return readOnly ? idleReply : localReply;
 
-    const { state } = mission;
     try {
       const reply = await agent.ask(text, {
         signal, history, pending: taskContext,
-        context: {
-          mission: state.scenario, phase: state.phase, zoneId: state.focus?.id, lastItemId: referredItem,
-          floorItems: storeInventory.floorItems, carrying: storeInventory.carrying, lastPlacedId: storeInventory.lastPlacedId,
-          status: currentStatus(), result: state.resultSummary || state.result, ...state.counters,
-        },
+        context: assistantContext(referredItem),
       });
       if (signal?.aborted) return;
       const intent = validateAssistantIntent(reply.intent, taskContext, storeInventory);
@@ -587,7 +669,7 @@ export function buildStore() {
     }
   }
 
-  const dispatchable = ["scan", "navigate", "handoff", "place", "return", "inventory", "mission", "associate", "pilot"];
+  const dispatchable = ["scan", "navigate", "handoff", "place", "return", "inventory", "mission", "associate", "pilot", "world"];
   function dispatch(result) {
     const report = getPitchRun();
     if (!dispatchable.includes(result.action)) pending = result.pending ?? null;
@@ -614,7 +696,7 @@ export function buildStore() {
         return "I’m holding position. Say “resume” to continue the current task.";
       case "reroute": {
         if (pitchIsLast && report && !report.done) return "Pause or cancel the pitch proof first.";
-        if (storeInventory.carrying || storeInventory.pilot?.pendingRestockVerification) return "I’m holding a load or an unverified placement. Complete the existing handoff or verification before rerouting.";
+        if (storeInventory.carrying || storeInventory.worldTransfer || storeInventory.pilot?.pendingRestockVerification) return "I’m holding a load or an unverified placement. Complete the existing handoff or verification before rerouting.";
         const pose = safePose();
         if (started && !cancelled) mission.stop("Operator changed the destination.");
         prepare({ task: { type: "navigate", zoneId: result.zoneId }, ...pose }, true, true);
@@ -659,6 +741,7 @@ export function buildStore() {
       case "mission":
       case "associate":
       case "pilot":
+      case "world":
         if (pitchIsLast && report && !report.done) return "The pitch proof is paused. Say “resume” to reopen it or “cancel” to start another task.";
         if (started && !mission.state.done && !cancelled) return `I’m already on a task. ${currentStatus()} Cancel it before starting another.`;
         if (result.mission === "restock") {
@@ -676,6 +759,7 @@ export function buildStore() {
                 type: result.action, zoneId: result.zoneId, itemId: result.itemId, placementId: result.placementId,
                 channel: result.channel, text: result.text,
                 operation: result.operation, ref: result.ref, qty: result.qty,
+                plan: result.plan,
               }, ...safePose() };
           prepare(options, true, true);
           pending = null;
@@ -722,7 +806,29 @@ export function buildStore() {
       evidenceButton.setAttribute("aria-controls", panel.id);
       evidenceButton.addEventListener("click", () => {
         put("pilot-summary", state.resultSummary);
-        put("pilot-evidence", JSON.stringify(state.pilotEvidence, null, 2));
+        const overview = panel.querySelector(".ops-world-evidence");
+        const observations = state.pilotEvidence.kind === "world-plan" ? state.pilotEvidence.rows : [];
+        overview.hidden = !observations.length;
+        const raw = panel.querySelector("pre");
+        raw.hidden = observations.length > 0;
+        if (observations.length) {
+          const table = overview.querySelector("tbody");
+          table.replaceChildren();
+          for (const observation of observations) {
+            const row = table.insertRow();
+            const product = document.createElement("th");
+            product.scope = "row";
+            product.textContent = observation.label ?? "Mapped fixture";
+            row.append(product);
+            row.insertCell().textContent = observation.name;
+            const status = row.insertCell();
+            status.dataset.observation = observation.status;
+            status.textContent = observation.status === "verified" ? `${observation.quantity} ${observation.quantity === 1 ? "unit" : "units"}` :
+              observation.status === "mapped" ? "Mapped" : observation.status === "blocked" ? "Route blocked" : "Unverified";
+          }
+        } else {
+          put("pilot-evidence", JSON.stringify(state.pilotEvidence, null, 2));
+        }
         panel.hidden = false;
         showTelemetry(true);
         panel.scrollIntoView({ block: "start" });
@@ -764,15 +870,23 @@ export function buildStore() {
         const { task, evidence, result } = state;
         const lastFrame = evidence.findLast(frame => frame.identified && STORE_COMMAND_ZONES.some(zone => zone.id === frame.targetId));
         if (lastFrame) lastScannedZoneId = lastFrame.targetId;
+        if (task?.type === "world") {
+          const requested = new Set(task.plan.steps.map(step => step.itemId).filter(Boolean));
+          lastWorldItemId = requested.size === 1 && (result === "complete" || evidence.some(frame => frame.identified)) ? [...requested][0] : null;
+        }
         if (result === "complete" && state.pilotEvidence?.lastScan?.identified) {
           if (/^TOTE-/.test(task?.ref ?? "")) lastVerifiedTote = task.ref;
           if (/^SHIP-/.test(task?.ref ?? "")) lastVerifiedShipment = task.ref;
         }
         if (result === "complete" && ["place", "handoff", "return", "inventory", "pilot"].includes(task?.type) && task.itemId) {
           lastItemId = task.itemId;
+          lastWorldItemId = null;
         } else if (result === "complete" && task?.type === "scan") {
           const verified = evidence.findLast(frame => frame.identified && frame.sku)?.sku.toLowerCase();
-          if (STORE_COMMAND_ITEMS[verified]?.zoneId && (!task.itemId || task.itemId === verified)) lastItemId = verified;
+          if (STORE_COMMAND_ITEMS[verified]?.zoneId && (!task.itemId || task.itemId === verified)) {
+            lastItemId = verified;
+            lastWorldItemId = null;
+          }
         }
         if (state.inventoryReport) renderInventoryReport(state.inventoryReport);
         refresh();

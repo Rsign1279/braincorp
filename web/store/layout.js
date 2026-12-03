@@ -240,7 +240,7 @@ const fixtureRows = [
   ["tire-c", "pallet", "automotive", [1162, 222, 16, 24]],
   ["tire-d", "pallet", "automotive", [1207, 222, 16, 24]],
   ["stock-rack-a", "rack", "stockroom", [46, -67, 52, 16]],
-  ["stock-rack-b", "rack", "stockroom", [46, -32, 52, 16]],
+  ["stock-rack-b", "cooler", "stockroom", [46, -32, 52, 16]],
   ["stock-rack-c", "rack", "stockroom", [46, 4, 52, 16]],
   ["stock-pallet-a", "pallet", "stockroom", [164, -65, 14, 15]],
   ["stock-pallet-b", "pallet", "stockroom", [164, -40, 14, 15]],

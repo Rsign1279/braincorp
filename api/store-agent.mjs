@@ -6,6 +6,8 @@ import { PILOT_OPERATIONS } from "../web/store/pilot-actions.js";
 import { assistantProviderNames, GROQ_VOICE_LIMIT, identifyAssistantProvider, isLoopbackHost, redactAssistantKeys } from "../web/store/assistant-provider.js";
 import { createManagedAdmission } from "../server/store-provider-admission.mjs";
 import { availableCandidates, deferCandidate, isRetryableStatus, MAX_PROVIDER_ATTEMPTS, providerCandidates } from "../server/store-provider-pool.mjs";
+import { makeWorldPlanningPrompt, parseWorldProposal, WORLD_PLAN_FORMAT } from "../server/store-world-planning.mjs";
+import { WORLD_PRODUCTS, WORLD_PRODUCT_LOCATIONS } from "../web/store/world-catalog.js";
 
 const CHAT_URLS = {
   grok: "https://api.x.ai/v1/responses",
@@ -20,6 +22,7 @@ const MISSIONS = ["sweep", "floor-search", "floor-recovery", "stock", "path", "a
 const CHANNELS = ["voice", "text", "phone"];
 const ZONES = [...STORE_COMMAND_ZONES.map(zone => zone.id), CURRENT_CART_SPOT];
 const ITEMS = STORE_COMMAND_ITEMS.map(item => item.id);
+const worldSlotIds = new Set(WORLD_PRODUCT_LOCATIONS.flatMap(location => location.slots.map(slot => slot.id)));
 const CORE_RESPONSE_KEYS = ["action", "mission", "zoneId", "itemId", "placementId", "channel", "text", "message"];
 const RESPONSE_KEYS = [...CORE_RESPONSE_KEYS, "operation", "ref", "qty"];
 const PASSIVE_ACTIONS = new Set(["help", "status", "clarify", "unsupported"]);
@@ -155,7 +158,7 @@ function safePlacement(value) {
   };
 }
 
-function safeContext(context, pending) {
+function safeContext(context, pending, worldPlan = false) {
   const state = {};
   if (record(context)) {
     for (const name of ["phase", "status", "result"]) {
@@ -165,6 +168,17 @@ function safeContext(context, pending) {
     if (MISSIONS.includes(context.mission)) state.mission = context.mission;
     if (ZONES.includes(context.zoneId)) state.zoneId = context.zoneId;
     if (ITEMS.includes(context.lastItemId)) state.lastItemId = context.lastItemId;
+    if (worldPlan && WORLD_PRODUCTS.some(row => row.id === context.lastItemId)) state.lastItemId = context.lastItemId;
+    if (worldPlan && Array.isArray(context.worldSlotReads)) {
+      state.worldSlotReads = context.worldSlotReads.slice(-40).filter(row =>
+        record(row) && worldSlotIds.has(row.id) && typeof row.occupied === "boolean")
+        .map(({ id, occupied }) => ({ id, occupied }));
+    }
+    if (worldPlan && record(context.worldTransfer)) {
+      const { sourceSlotId, destinationSlotId, phase } = context.worldTransfer;
+      if (worldSlotIds.has(sourceSlotId) && worldSlotIds.has(destinationSlotId) && sourceSlotId !== destinationSlotId
+          && ["carrying", "placed"].includes(phase)) state.worldTransfer = { sourceSlotId, destinationSlotId, phase };
+    }
     if (Array.isArray(context.floorItems)) {
       state.floorItems = context.floorItems.slice(-16).map(safePlacement).filter(Boolean);
     }
@@ -249,15 +263,16 @@ function providerError(status, label, headers) {
   return failure(502, "provider_error", `${label} is currently unavailable.`, headers);
 }
 
-function chatRequest(provider, text, context, history, advisory) {
+function chatRequest(provider, text, context, history, advisory, worldPlan) {
   const input = { request: text, simulator: context };
   if (history.length) input.history = history;
+  const format = worldPlan ? WORLD_PLAN_FORMAT : INTENT_FORMAT;
   const messages = [
-    { role: "system", content: advisory ? CONVERSATION_SYSTEM : SYSTEM },
+    { role: "system", content: advisory ? CONVERSATION_SYSTEM : worldPlan ? makeWorldPlanningPrompt(text, context, history) : SYSTEM },
     { role: "user", content: JSON.stringify(input) },
   ];
   if (provider === "groq") {
-    const { name, strict, schema } = INTENT_FORMAT;
+    const { name, strict, schema } = format;
     return {
       model: "openai/gpt-oss-20b",
       messages,
@@ -271,9 +286,9 @@ function chatRequest(provider, text, context, history, advisory) {
     model: "grok-4.7",
     input: messages,
     store: false,
-    max_output_tokens: 1024,
+    max_output_tokens: worldPlan ? 1600 : 1024,
     reasoning: { effort: "low" },
-    ...(advisory ? {} : { text: { format: INTENT_FORMAT } }),
+    ...(advisory ? {} : { text: { format } }),
   };
 }
 
@@ -325,7 +340,7 @@ function isWav(bytes) {
   return false;
 }
 
-async function requestProvider({ candidates, managed, fetchImpl, request, voice, text, context, history, advisory, startedAt }) {
+async function requestProvider({ candidates, managed, fetchImpl, request, voice, text, context, history, advisory, worldPlan, startedAt }) {
   const kind = voice ? "voice" : "chat";
   const budget = voice ? 12000 : 24000;
   const timeRemaining = () => Math.max(1, Math.floor(budget - (performance.now() - startedAt)));
@@ -347,7 +362,7 @@ async function requestProvider({ candidates, managed, fetchImpl, request, voice,
       const response = await fetchImpl(voice ? VOICE_URLS[provider] : CHAT_URLS[provider], {
         method: "POST",
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-        body: JSON.stringify(voice ? voiceRequest(text, provider) : chatRequest(provider, text, context, history, advisory)),
+        body: JSON.stringify(voice ? voiceRequest(text, provider) : chatRequest(provider, text, context, history, advisory, worldPlan)),
         signal,
         redirect: "error",
       });
@@ -411,21 +426,23 @@ export async function handleAgentRequest(request, {
   } catch {
     return failure(400, "invalid_json", "The assistant request could not be read.");
   }
-  if (!record(input) || !["chat", "voice"].includes(input.kind)) {
-    return failure(400, "invalid_request", "Choose chat or voice.");
+  if (!record(input) || !["chat", "voice", "world"].includes(input.kind)) {
+    return failure(400, "invalid_request", "Choose chat, world planning, or voice.");
   }
   const voice = input.kind === "voice";
+  const worldPlan = input.kind === "world";
+  const kind = voice ? "voice" : "chat";
   const voiceLimit = configured.every(({ provider }) => provider === "groq") ? GROQ_VOICE_LIMIT : 360;
   const text = plain(input.text, voice ? voiceLimit : 500);
-  const context = voice ? null : safeContext(input.context, input.pending);
+  const context = voice ? null : safeContext(input.context, input.pending, worldPlan);
   if (!text || text !== redactAssistantKeys(text)) {
     return failure(400, "invalid_text", "Enter a short message without API credentials.");
   }
 
   const eligible = configured.filter(({ provider }) => !voice || provider !== "groq" || text.length <= GROQ_VOICE_LIMIT);
-  const { candidates, retryAfter } = availableCandidates(eligible, input.kind, managed);
+  const { candidates, retryAfter } = availableCandidates(eligible, kind, managed);
   if (!candidates.length) return providersBusy(retryAfter);
-  const advisory = !voice && isReadOnlyStoreRequest(text);
+  const advisory = !voice && !worldPlan && isReadOnlyStoreRequest(text);
   const startedAt = performance.now();
   const admission = managed ? await admitManaged(request.signal, request.headers.get("x-stocktrace-session")) : null;
   if (admission?.reason === "aborted") return failure(499, "disconnected", "This assistant request was canceled.");
@@ -438,7 +455,7 @@ export async function handleAgentRequest(request, {
   let attempt;
   try {
     attempt = await requestProvider({
-      candidates: eligible, managed, fetchImpl, request, voice, text, context, history: voice ? [] : safeHistory(input.history), advisory, startedAt,
+      candidates: eligible, managed, fetchImpl, request, voice, text, context, history: voice ? [] : safeHistory(input.history), advisory, worldPlan, startedAt,
     });
   } finally {
     admission?.release();
@@ -459,7 +476,7 @@ export async function handleAgentRequest(request, {
         }
       }
       if (managed && response.status === 429) {
-        const { retryAfter } = availableCandidates(eligible, input.kind, managed);
+        const { retryAfter } = availableCandidates(eligible, kind, managed);
         if (retryAfter) headers["Retry-After"] = String(retryAfter);
       }
       return providerError(response.status, label, headers);
@@ -472,6 +489,11 @@ export async function handleAgentRequest(request, {
     }
     const data = bytes ? parseJSON(new TextDecoder().decode(bytes)) : null;
     const output = assistantOutput(data, provider);
+    if (worldPlan) {
+      const proposal = parseWorldProposal(output, key, text, context);
+      return proposal ? Response.json(proposal, { headers })
+        : failure(502, "invalid_intent", `${label} returned an unusable store plan.`, headers);
+    }
     if (advisory && typeof output === "string" && !output.includes(key)) {
       const message = replySummary(output);
       if (message) return Response.json({ intent: passiveReply("help", message), message }, { headers });

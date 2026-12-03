@@ -8,7 +8,7 @@ import { AISLES, DEPARTMENTS, FIXTURES, FLOOR, WALLS, WAYPOINTS } from "./layout
 import { buildFixtures, canvasTexture } from "./scene-fixtures.js";
 import { createContainerSample, createProductSample } from "./scene-products.js";
 import { addRetailArchitecture, retailWallDepth, retailWallTop } from "./scene-retail.js";
-import { createRetailStaff } from "./scene-staff.js";
+import { createRetailStaff, createStorePerson } from "./scene-staff.js";
 import { sceneLighting as installSceneLighting } from "./scene-lighting.js";
 
 const mint = 0x8ff2c9;
@@ -38,7 +38,6 @@ const boom = new T.Ray();
 const boomHit = new T.Vector3();
 const box = new T.BoxGeometry();
 const sphere = new T.SphereGeometry(.5, 14, 10);
-const capsule = new T.CapsuleGeometry(.35, .3, 5, 9);
 const cylinder = new T.CylinderGeometry(.5, .5, 1, 14);
 const material = (color, options = {}) => new T.MeshStandardMaterial({ color, ...options });
 
@@ -207,52 +206,6 @@ async function cartVisual(parent, shadeMaterial) {
   cargoSlot.position.set(.02, .262, .12);
   anchor.add(cargoSlot);
   return { group, pivots, lens, lensMount, lamp, scannerHead, cargoSlot, modelSource };
-}
-
-function actor(scene, shadeMaterial, role) {
-  const person = new T.Group();
-  scene.add(person);
-  shadow(person, shadeMaterial, 1.37, 1.29);
-  const associate = role === "coworker";
-  const shirt = material(associate ? 0x096cbc : 0xa46e53, { roughness: .91 });
-  const pants = material(associate ? 0x354e50 : 0x4b4647, { roughness: .97 });
-  const hair = material(associate ? 0x302521 : 0x573e3a);
-  const skin = material(associate ? 0xbb8e68 : 0xa36e5f, { roughness: .84 });
-  const shoe = material(0x202823);
-  const hand = material(0x213434);
-  for (const x of [-.101, .101]) {
-    const z = x < 0 ? -.031 : .048;
-    piece(person, box, shoe, [.145, .115, .243], [x, .083, z + .025]);
-    piece(person, capsule, pants, [.156, .67, .166], [x, .47, z]);
-  }
-  piece(person, capsule, shirt, [.432, .626, .263], [0, 1.157, 0]);
-  piece(person, sphere, skin, [.237, .302, .236], [0, 1.627, .014]);
-  piece(person, sphere, hair, [.244, .144, .242], [0, 1.735, -.018]);
-  const arms = [];
-  for (const x of [-.245, .245]) {
-    const arm = new T.Group();
-    arm.position.set(x, 1.173, 0);
-    arm.rotation.z = x < 0 ? -.147 : .147;
-    person.add(arm);
-    const upper = piece(arm, capsule, shirt, [.144, .259, .145], [0, -.002, 0]);
-    upper.rotation.x = -.10;
-    const lower = piece(arm, capsule, skin, [.108, .272, .117], [0, -.197, .081]);
-    lower.rotation.x = -.54;
-    arms.push(arm);
-    if (x > 0 && associate) {
-      piece(arm, box, hand, [.061, .13, .025], [0, -.288, .18]);
-      const display = new T.MeshBasicMaterial({ color: 0x89e6c8 });
-      piece(arm, box, display, [.050, .108, .002], [0, -.28, .195]);
-    }
-  }
-  if (associate) {
-    const badge = new T.MeshBasicMaterial({ color: 0xf0de9c });
-    piece(person, box, badge, [.113, .046, .008], [.103, 1.322, .13]);
-  }
-  const ring = addMarker(person, associate ? mint : gold, .48, .446, .83);
-  ring.position.y = .023;
-  person.visible = false;
-  return { person, arms };
 }
 
 function obstacleVisual(scene, shadeMaterial) {
@@ -512,7 +465,8 @@ function productDisplays(scene, robot, furniture) {
       const cart = robot.group.position;
       robot.cargoSlot.getWorldPosition(slot);
       const facing = furniture.getFacing(transfer.originZoneId, transfer.itemId, transfer.originSlot);
-      const shelf = facing ?? origin.set(cart.x + Math.sin(angle) * 1.12, 1.12, cart.z + Math.cos(angle) * 1.12);
+      const shelf = transfer.slotPosition ? origin.fromArray(transfer.slotPosition)
+        : facing ?? origin.set(cart.x + Math.sin(angle) * 1.12, 1.12, cart.z + Math.cos(angle) * 1.12);
       if (transfer.fromFloor) {
         from.set(transfer.fromFloor[0], .018, transfer.fromFloor[1]);
         to.copy(slot);
@@ -595,7 +549,8 @@ export async function createStoreScene(canvas) {
   const endpoint = addMarker(scene, 0xd2e6af, 1.14, 1.06, .92);
   const planned = track(scene, 0x158176, .34, .95);
   const visited = track(scene, 0x40634f, .132, .59);
-  const people = { customer: actor(scene, shadeMaterial, "customer"), coworker: actor(scene, shadeMaterial, "coworker") };
+  const people = ["customer", "coworker"].map(role => [role, createStorePerson(scene, shadeMaterial, role)]);
+  const occupied = [];
   const pallet = obstacleVisual(scene, shadeMaterial);
   const scanner = addSweep(scene);
 
@@ -744,7 +699,7 @@ export async function createStoreScene(canvas) {
     for (const wheel of robot.pivots) wheel.rotation.z = roll;
     const scenarioChanged = state.scenario !== lastScenario;
     lastScenario = state.scenario;
-    furniture.setInventory(lastScenario, state.shelfVacancies, state.transfer, state.phaseKind);
+    furniture.setInventory(lastScenario, state.shelfVacancies, state.transfer, state.phaseKind, state.worldInventory);
     const pitch = T.MathUtils.clamp(((state.hardware?.servoUs ?? 1500) - 1500) / 300, -1, 1) * .52;
     const pitchError = pitch - robot.scannerHead.rotation.x;
     const headMoving = Math.abs(pitchError) > .001;
@@ -759,7 +714,7 @@ export async function createStoreScene(canvas) {
     ring.visible = overview;
     pulse.visible = overview;
     pin.visible = overview;
-    const pinScale = mode === "overview" ? T.MathUtils.clamp(orbit.position.distanceTo(group.position) / 26, 1.7, 6.15) : 6.1;
+    const pinScale = mode === "overview" ? T.MathUtils.clamp(orbit.position.distanceTo(group.position) / 26, 1.06, 6.1) : 6.1 / map.zoom;
     pin.scale.set(pinScale, pinScale * .359, 1);
     ring.scale.set(overview ? 1.58 : 1, 1, overview ? 1.58 : 1);
     const beat = 1.18 + ((elapsed * 1.2) % 1) * .7;
@@ -784,15 +739,6 @@ export async function createStoreScene(canvas) {
 
     pallet.visible = Boolean(state.obstacle);
     if (pallet.visible) pallet.position.set(state.obstacle[0], 0, state.obstacle[1]);
-    for (const [role, { person, arms }] of Object.entries(people)) {
-      const model = state.actors?.[role];
-      person.visible = Boolean(model?.position);
-      if (!person.visible) continue;
-      person.position.set(model.position[0], 0, model.position[1]);
-      person.rotation.y = Math.atan2(group.position.x - person.position.x, group.position.z - person.position.z);
-      arms[0].rotation.x = Math.sin(elapsed * 2.01) * .07;
-      arms[1].rotation.x = phase === "customer" || phase === "notify" ? -.49 + Math.sin(elapsed * 5.2) * .17 : 0;
-    }
     const scanTarget = state.focus?.id?.startsWith("aisle-")
       ? AISLES.find(aisle => aisle.id === state.focus.id)?.rect
       : null;
@@ -828,14 +774,28 @@ export async function createStoreScene(canvas) {
       camera = chase;
       facing.set(Math.sin(angle), 0, Math.cos(angle));
       side.set(facing.z, 0, -facing.x);
-      preferredEye.copy(group.position).addScaledVector(facing, -3.55).addScaledVector(side, .84);
-      preferredEye.y = 1.76;
+      preferredEye.copy(group.position).addScaledVector(facing, -4.04).addScaledVector(side, .94);
+      preferredEye.y = 1.94;
       chaseSubject.set(group.position.x, .55, group.position.z);
       clearFollowBoom(preferredEye, chaseSubject);
+      let distanceToCart = preferredEye.distanceTo(chaseSubject);
+      if (distanceToCart < 2.65) {
+        // An aisle obstruction can shorten the chase boom. Prefer the raised
+        // angle when it gives the cart and its wheels more room in the frame.
+        preferredLook.copy(group.position).addScaledVector(facing, -4.04).addScaledVector(side, .94);
+        preferredLook.y = 2.83;
+        clearFollowBoom(preferredLook, chaseSubject);
+        const raisedDistance = preferredLook.distanceTo(chaseSubject);
+        if (raisedDistance > distanceToCart + .12) {
+          preferredEye.copy(preferredLook);
+          distanceToCart = raisedDistance;
+        }
+      }
       const moving = x !== tx || z !== tz;
-      const lead = Math.min(moving ? 1.48 : 1, preferredEye.distanceTo(chaseSubject) * .43);
+      const room = T.MathUtils.clamp((distanceToCart - 1.35) / 2.6, 0, 1);
+      const lead = Math.min(moving ? 1.33 : .86, distanceToCart * .34) * (.35 + .65 * room);
       preferredLook.copy(group.position).addScaledVector(facing, lead);
-      preferredLook.y = 1.06;
+      preferredLook.y = T.MathUtils.lerp(.58, .93, room);
       cameraMoving = !followReady || chaseTarget.distanceToSquared(preferredEye) > .0002 ||
         chaseLook.distanceToSquared(preferredLook) > .0002;
       chaseTarget.lerp(preferredEye, followReady ? 1 - Math.exp(-step * (travel > .44 ? 11 : 6.8)) : 1);
@@ -847,7 +807,13 @@ export async function createStoreScene(canvas) {
     }
     const changing = state !== previousState || ms !== previousElapsed || phase !== previousPhase
       || state.focus !== previousFocus || travel > .0002 || Math.abs(a) > .002 || headMoving || (mode === "overview" && orbitMoving);
-    const staffMoved = staff.update(step, mode, group.position, state.obstacle, mode === "onboard" ? camera.position : null);
+    const eye = mode === "map" ? null : camera.position;
+    occupied.length = 0;
+    for (const [role, person] of people) {
+      person.update(mode === "map" ? null : state.actors?.[role], group.position, eye, elapsed, phase);
+      if (person.position) occupied.push(person.position);
+    }
+    const staffMoved = staff.update(step, mode, group.position, state.obstacle, eye, occupied);
     if (!initialized || changing || needsRedraw || cameraMoving || scenarioChanged || staffMoved || mediaRevision !== architecture.revision) {
       lighting.update(camera);
       renderer.render(scene, camera);

@@ -5,6 +5,7 @@ import { executePilotTask, PILOT_OPERATIONS, validatePilotTask } from "./pilot-a
 import { pilotInventoryLocations, pilotReserveUnits } from "./pilot-inventory.js";
 import { floorConditionDecision } from "./pilot-exceptions.js";
 import { notePilotOutcome, noteShelfObservation, pilotTimeline } from "./pilot-manager.js";
+import { executeWorldPlan, summarizeWorldPlan, validateWorldPlan } from "./world-executor.js";
 
 export { createStoreInventory, findFloorReturn } from "./inventory.js";
 
@@ -278,6 +279,11 @@ export const CURRENT_CART_SPOT = "here";
 const commandVerbs = { scan: "Scan", navigate: "Navigate to", handoff: "Deliver to", place: "Place on the floor at", return: "Return", inventory: "Report inventory" };
 
 function resolveCommand(task, position, inventory) {
+  if (task?.type === "world") {
+    const plan = validateWorldPlan(task.plan, { zones: commandTargets });
+    if (!plan) throw new Error("The store plan needs supported tools and exact mapped references.");
+    return { summary: summarizeWorldPlan(plan), task: { type: "world", plan } };
+  }
   if (task?.type === "pilot") {
     const validated = validatePilotTask(task, { zones: commandTargets, items: commandItems });
     if (!validated) throw new Error("Choose an available operation with a valid item, location, and reference.");
@@ -424,6 +430,7 @@ export function createStoreMission({
     hardware: { mode: "simulated", npu: "ready", grounding: "idle", servoUs: 1500 },
     inventory: null, inventoryReport: null, pilotEvidence: null, payload: null, dialogue: [], log: [],
     floorItems: storeInventory.floorItems, shelfVacancies: storeInventory.shelfVacancies, cargo, transfer: null,
+    worldInventory: storeInventory,
   };
   let remaining = 0;
   let nextAction;
@@ -475,6 +482,7 @@ export function createStoreMission({
     state.done = true;
     state.result = result;
     state.resultSummary = text;
+    if (command?.task.type === "world" && evidence) state.pilotEvidence = structuredClone(evidence);
     if (command?.task.type === "pilot") {
       state.pilotEvidence = evidence ? structuredClone(evidence) : {
         operation: command.task.operation,
@@ -993,6 +1001,11 @@ export function createStoreMission({
   }
 
   function runCommand() {
+    if (command.task.type === "world") return executeWorldPlan(command.task.plan, {
+      state, storeInventory, targets: commandTargets, items: commandItems, drive, planRoute, focus, wait, captureFrame,
+      scan, record, notify, finish,
+      returnFloorItem: (placed, target, item, onReturned, skipped) => runReturn({ placed, target, item }, onReturned, skipped, true),
+    });
     if (command.task.type === "pilot") return executePilotTask(command.task, {
       state, storeInventory, productLocations, targets: commandTargets, items: commandItems,
       reserve, dock, drive, planRoute, scan, captureFrame, wait, record, notify, finish, replayException,

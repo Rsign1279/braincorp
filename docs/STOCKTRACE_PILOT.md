@@ -1,6 +1,6 @@
 # StockTrace pilot workflow and verification guide
 
-StockTrace accepts typed and dictated requests in Store Operations. The local interpreter dispatches recognized requests to the store simulator. Grok or Groq can interpret unfamiliar wording into a structured operation. StockTrace shows the proposed action for confirmation and validates it against the operation registry before dispatch. The mission engine controls movement, evidence collection, transfers, and task completion.
+StockTrace accepts typed and dictated requests in Store Operations. Grok or Groq can compose a store plan from the request, recent context, and the catalog behind the 3D store. The mission engine supports looking up an address, driving there, scanning, branching on observed stock, transferring a unit between verified slots, returning a tracked item, and contacting a virtual associate. Lookups, scans and drives run automatically. Plans that move merchandise or message an associate ask for confirmation. Clear stock and location questions also work through the same catalog when the provider is unavailable.
 
 ## Operator walkthrough
 
@@ -8,6 +8,9 @@ Open **Store operations → Mission controls → Try a store workflow**. Choose 
 
 | Say or type | What to watch for |
 | --- | --- |
+| Could you check for chocolate ice cream? Try the back room if the shelf is empty. | StockTrace checks both mapped Aisle 3 freezer facings, verifies zero, and heads to Freezer reserve B. The seeded reserve has four tubs. |
+| Check for chocolate ice cream, then head to Electronics. | With a provider connected, StockTrace composes a check, a conditional reserve scan, and a route to Electronics. The cart reports each executed step from simulator evidence. |
+| Count every product in Aisle 3. | The cart stays in the requested scope and shows fixture-level observations. Shelf placement and quantities come from the same recorded slots used in the 3D view. |
 | Find stock across the store for whole grain oats | Shelf, endcap, and reserve results appear as separate observations. An unverified location stays unverified. |
 | Receive shipment SHIP-102 | The cart checks the manifest and holds the shipment for review because its observed cases differ. SHIP-101 demonstrates a matching receipt. |
 | Pick order ORDER-101 | The cart verifies the individual order lines and records the quantity in TOTE-201. |

@@ -155,11 +155,17 @@ body.fx[data-current-view="store"] .console #main {
   position: absolute; right: var(--hud-inset); top: calc(var(--hud-inset) + 51px);
   display: grid; justify-items: center; gap: 4px; min-width: var(--orb-size);
   text-align: center; text-shadow: 0 1px 8px #050c16, 0 1px 5px #050c16;
+  isolation: isolate;
+}
+.ops-orb::before {
+  position: absolute; inset: -6px -18px -14px; z-index: -1;
+  background: radial-gradient(ellipse, #081525e6 0%, #081525ad 43%, #08152538 64%, transparent 74%);
+  content: "";
 }
 .ops-orb canvas {
   width: var(--orb-size); height: var(--orb-size); display: block;
   border-radius: 50%;
-  background: radial-gradient(circle, #081d3b44, #07182a28 54%, transparent 69%);
+  background: radial-gradient(circle, #102951a6, #07172879 60%, #07172842 69%, transparent 71%);
 }
 .ops-orb strong { font-size: 13px; line-height: 1.15; letter-spacing: .025em; }
 .ops-orb span { color: var(--orb-state-color); text-transform: uppercase; }
@@ -210,8 +216,8 @@ body.fx[data-current-view="store"] .console #main {
 .ops-command {
   position: absolute; left: var(--hud-inset); bottom: max(14px, env(safe-area-inset-bottom));
   display: flex; flex-direction: column;
-  width: min(600px, calc(100% - 2 * var(--hud-inset)));
-  max-height: 57%; overflow: auto; overscroll-behavior: contain;
+  width: min(510px, calc(100% - 2 * var(--hud-inset)));
+  max-height: 54%; overflow: auto; overscroll-behavior: contain;
   border: 1px solid #4a657a; border-top-color: #638da8;
   border-radius: 2px; background: #0b1724fa; box-shadow: 0 14px 35px #03080f72;
   padding: 0 12px 9px;
@@ -245,7 +251,7 @@ body.fx[data-current-view="store"] .console #main {
 .ops-store-receipt { position: absolute; right: var(--hud-inset); bottom: 54px; max-width: 42%; padding: 7px 11px; background: #0c211cf2; color: #c9fbe0; border: 1px solid #559981; border-radius: 3px; font-size: 12px; }
 @media (max-width: 900px) { .ops-store-receipt { top: calc(var(--hud-inset) + 245px); bottom: auto; } }
 .ops-chat {
-  flex: 0 1 auto; min-height: 44px; max-height: min(142px, 19dvh); margin: 0 0 8px;
+  flex: 0 1 auto; min-height: 44px; max-height: min(130px, 18dvh); margin: 0 0 8px;
   overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
   scrollbar-color: #507592 transparent;
 }
@@ -326,6 +332,13 @@ body.fx .store-ops .ops-key-form p { margin: 0 0 10px; color: var(--ops-muted); 
 body.fx .store-ops :is(.ops-drawer-head p,.ops-drawer-note) { margin: 0; color: var(--ops-muted); font-size: 12px; }
 .ops-card { margin: 0 0 8px; border: 1px solid var(--ops-line); background: var(--ops-panel); }
 .ops-pilot-evidence pre { margin: 0 10px 10px; max-height: 22rem; overflow: auto; font: 12px/1.45 var(--ops-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ops-world-evidence { max-height: 24rem; overflow: auto; margin: 0 10px 10px; border: 1px solid var(--ops-line); }
+.ops-world-evidence table { width: 100%; border-collapse: collapse; text-align: left; font-size: 12px; }
+.ops-world-evidence th, .ops-world-evidence td { padding: 8px 10px; border-bottom: 1px solid var(--ops-line); }
+.ops-world-evidence thead { position: sticky; top: 0; background: #172838; }
+.ops-world-evidence tbody th { color: #f1f8fd; }
+.ops-world-evidence [data-observation="verified"] { color: #a8e8cd; white-space: nowrap; }
+.ops-world-evidence [data-observation="unreadable"], .ops-world-evidence [data-observation="blocked"] { color: #ffd39b; }
 .ops-pilot-catalog { padding: 10px; }
 .ops-pilot-catalog summary { cursor: pointer; font-weight: 650; }
 .ops-pilot-catalog > div { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 8px; }

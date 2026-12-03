@@ -1,0 +1,89 @@
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+
+const { chromium } = await import(process.env.STOCKTRACE_PLAYWRIGHT_PATH || "playwright");
+const url = new URL("#store", process.env.STOCKTRACE_URL || "http://127.0.0.1:4173/index.html").href;
+const output = process.env.STOCKTRACE_BROWSER_OUTPUT;
+if (output) await mkdir(output, { recursive: true });
+const browser = await chromium.launch({
+  executablePath: process.env.STOCKTRACE_CHROMIUM,
+  args: ["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+});
+
+async function start(page) {
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await page.getByRole("heading", { name: "Store operations" }).waitFor();
+  const stage = page.locator(".store-ops");
+  await page.waitForFunction(() => document.querySelector(".ops-world")?.width > 400, null, { timeout: 75_000 });
+  assert.equal(await page.evaluate(() => Boolean(document.createElement("canvas").getContext("webgl2"))), true);
+  await page.getByRole("button", { name: "Mission controls" }).dispatchEvent("click");
+  await page.getByLabel("Speed").evaluate(select => {
+    select.value = "12";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const input = page.getByRole("textbox", { name: "Your message to StockTrace" });
+  const log = page.getByRole("log", { name: "Command conversation" });
+  return {
+    stage, log,
+    async command(text, result) {
+      await input.evaluate((field, request) => {
+        field.value = request;
+        field.form.requestSubmit();
+      }, text);
+      const latest = log.locator('[data-sender="assistant"]:last-child p');
+      try {
+        await latest.filter({ hasText: result }).waitFor({ timeout: 90_000 });
+      } catch (error) {
+        throw new Error(`${text}\n${await log.innerText()}`, { cause: error });
+      }
+    },
+  };
+}
+
+try {
+  const errors = [];
+  const page = await browser.newPage({ viewport: { width: 1180, height: 760 }, serviceWorkers: "block", reducedMotion: "reduce" });
+  page.on("pageerror", error => errors.push(error.message));
+  await page.route("**/api/store-agent", route => route.fulfill({ json: { provider: null } }));
+  const sandbox = await start(page);
+  await sandbox.command("Could you go see if there’s any chocolate ice cream? Try the back room if that freezer is empty.", /Freezer reserve B.*4 units/i);
+  assert.equal(await sandbox.stage.getAttribute("data-result"), "complete");
+  await sandbox.log.getByRole("button", { name: "View evidence" }).last().dispatchEvent("click");
+  const table = page.getByRole("table", { name: "Stock observations by fixture" });
+  const counts = await table.getByRole("row").allTextContents();
+  assert.equal(counts.filter(row => /Aisle 3.*0 units/i.test(row)).length, 2);
+  assert.equal(counts.filter(row => /Freezer reserve B.*4 units/i.test(row)).length, 1);
+  if (output) await page.screenshot({ path: join(output, "chocolate-reserve-evidence.png") });
+  await page.locator('[data-action="close-telemetry"]').dispatchEvent("click");
+  await page.getByRole("button", { name: "Onboard", exact: true }).dispatchEvent("click");
+  assert.equal(await page.locator(".ops-stage").getAttribute("data-camera-view"), "onboard");
+  if (output) await page.screenshot({ path: join(output, "onboard-freezer.png") });
+  await page.close();
+
+  const planned = await browser.newPage({ viewport: { width: 1180, height: 760 }, serviceWorkers: "block", reducedMotion: "reduce" });
+  planned.on("pageerror", error => errors.push(error.message));
+  let plannedRequests = 0;
+  await planned.route("**/api/store-agent", route => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { provider: "groq" } });
+    const request = route.request().postDataJSON();
+    assert.equal(request.kind, "world");
+    plannedRequests++;
+    return route.fulfill({ headers: { "X-StockTrace-Provider": "groq" }, json: {
+      outcome: "plan", message: "I can check the freezer and then head to Electronics.",
+      plan: { steps: [
+        { action: "scan", itemId: "chocolate-ice-cream", scope: "sales" },
+        { action: "scan", itemId: "chocolate-ice-cream", scope: "reserve", when: "previous-empty" },
+        { action: "navigate", zoneId: "electronics" },
+      ] },
+    } });
+  });
+  const agent = await start(planned);
+  await agent.command("Please check chocolate ice cream and then head to Electronics", /Freezer reserve B.*4 units.*Arrived at Electronics/i);
+  assert.equal(plannedRequests, 1);
+  assert.equal(await agent.stage.getAttribute("data-result"), "complete");
+  assert.deepEqual(errors, []);
+  console.log("Chromium verified shelf-to-reserve evidence, the onboard view, and automatic execution of a composed three-step plan.");
+} finally {
+  await browser.close();
+}

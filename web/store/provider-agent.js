@@ -125,6 +125,17 @@ export function createProviderAgent({ fetchImpl = (...args) => fetch(...args) } 
       }
       return { ...proposal, provider: actualProvider };
     },
+    async planWorld(text, { context, history, signal } = {}) {
+      const { response, active, actualProvider } = await post({ kind: "world", text, context, history }, signal);
+      const proposal = await response.json().catch(() => null);
+      if (active.aborted) throw new AssistantProviderError("disconnected");
+      if (signal?.aborted) throw signal.reason;
+      if (typeof proposal?.message !== "string" || !["plan", "clarify", "answer", "legacy"].includes(proposal.outcome) ||
+          proposal.outcome === "plan" && !Array.isArray(proposal.plan?.steps)) {
+        throw new AssistantProviderError("invalid_intent", actualProvider);
+      }
+      return { ...proposal, provider: actualProvider };
+    },
     async voice(text, { signal } = {}) {
       const { response, active, actualProvider } = await post({ kind: "voice", text }, signal);
       const expectedType = actualProvider === "groq" ? "audio/wav" : "audio/mpeg";

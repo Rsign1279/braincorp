@@ -17,7 +17,7 @@ function poses(shadows) {
   return Array.from({ length: shadows.count }, (_, index) => {
     const matrix = new Matrix4();
     shadows.getMatrixAt(index, matrix);
-    return { point: new Vector3().setFromMatrixPosition(matrix), width: matrix.elements[0] };
+    return { point: new Vector3().setFromMatrixPosition(matrix) };
   });
 }
 
@@ -44,9 +44,9 @@ test("the onboard lens stays clear when an associate passes through its close pl
   staff.update(.10, "onboard", farFromCart, null);
   const near = poses(shadows)[0].point;
   staff.update(.10, "onboard", farFromCart, null, near);
-  assert.equal(poses(shadows)[0].width, 0);
+  assert(poses(shadows).every(({ point }) => Math.hypot(point.x - near.x, point.z - near.z) >= 1.849));
   staff.update(.10, "follow", farFromCart, null);
-  assert.ok(poses(shadows)[0].width > 0);
+  assert(poses(shadows).some(({ point }) => Math.hypot(point.x - near.x, point.z - near.z) < .5));
 });
 
 test("reduced motion keeps staff illustrations in view without walking", t => {

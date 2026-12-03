@@ -1,4 +1,5 @@
 import * as T from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { FIXTURES, floorContains, WALLS, WAYPOINTS } from "./layout.js";
 import { planStoreRoute } from "./mission.js";
 
@@ -68,6 +69,167 @@ const skin = [0xd5a17f, 0x946447, 0xc98b61, 0xebc7a3, 0x784a33, 0xaa7557];
 const hair = [0x292221, 0x302015, 0x160f11, 0x71604c, 0x241c20, 0x4a3024];
 const denim = [0x202f4c, 0x304362, 0x475463, 0x32383d];
 const vest = [0x006bc1, 0x1573be, 0x0984d1, 0x0055a4];
+const shoulderCuts = [.96, 1.07, .91, 1.02];
+const separation = .76;
+const flatDistanceSquared = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
+
+function taperedBall(widthSegments, heightSegments, bottom) {
+  const geometry = new T.SphereGeometry(.5, widthSegments, heightSegments);
+  const positions = geometry.attributes.position;
+  for (let i = 0; i < positions.count; i++) {
+    const y = positions.getY(i), taper = T.MathUtils.lerp(bottom, 1.09, Math.min(1, y + .55));
+    positions.setXYZ(i, positions.getX(i) * taper, y, positions.getZ(i) * Math.sqrt(taper));
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+const geometry = {
+  seam: new T.BoxGeometry(),
+  shoe: new RoundedBoxGeometry(1, 1, 1, 1, .16),
+  face: taperedBall(16, 12, .72),
+  round: new T.SphereGeometry(.5, 10, 7),
+  body: taperedBall(14, 10, .76),
+  limb: new T.CapsuleGeometry(.5, .85, 4, 8),
+};
+
+function personProfile(index, customer = false) {
+  return {
+    shoulder: shoulderCuts[index % shoulderCuts.length],
+    complexion: skin[index % skin.length],
+    hair: hair[index % hair.length],
+    hairStyle: index % 4,
+    trousers: denim[index % denim.length],
+    outer: customer ? 0x99735e : vest[index % vest.length],
+    shirt: customer ? 0xe4d8b9 : [0x293e56, 0xdee5e9, 0x263746][index % 3],
+    customer,
+  };
+}
+
+function posePerson(profile, part, { cadence = 0, gait = 0, gesture = 0 } = {}) {
+  const { shoulder, complexion, hair, hairStyle, trousers, outer, shirt, customer } = profile;
+  const bodyRock = Math.sin(cadence) * gait * .032;
+  const hip = .92;
+  const neckline = 1.429;
+  const head = 1.625;
+  const detail = id => T.MathUtils.lerp(complexion >> id & 255, hair >> id & 255, .56) << id;
+  const crease = detail(16) | detail(8) | detail(0);
+  const seam = customer ? 0xb3957f : 0x61a9d5;
+  const neckOpening = customer ? 0x645247 : 0x193c66;
+
+  function limb(color, x, y, z, endY, endZ, width, depth = width) {
+    const spanY = y - endY, spanZ = z - endZ;
+    part("limb", color, x, (y + endY) / 2, (z + endZ) / 2, width,
+      (Math.hypot(spanY, spanZ) + .057) / 1.85, depth, Math.atan2(spanZ, spanY));
+  }
+
+  part("body", trousers, 0, .947, 0, .367 * shoulder, .256, .238);
+  part("body", shirt, 0, 1.268, 0, .424 * shoulder, .499, .254, 0, 0, bodyRock);
+  part("body", outer, 0, 1.204, .008, .437 * shoulder, .492, .271, 0, 0, bodyRock);
+  part("round", neckOpening, 0, neckline, .025, .146, .071, .145);
+  part("limb", complexion, 0, 1.477, .019, .094, .085, .086);
+  part("seam", seam, 0, 1.208, .139, .011, .327, .007, 0, 0, bodyRock);
+  if (!customer) {
+    part("seam", 0x305d84, -.09 * shoulder, 1.141, .134, .108, .032, .012, 0, 0, bodyRock);
+    part("seam", 0xf9cd5a, .107 * shoulder, 1.327, .127, .076, .033, .01, 0, 0, bodyRock);
+    part("seam", 0xf0eee2, .122 * shoulder, 1.327, .133, .035, .010, .003, 0, 0, bodyRock);
+  }
+
+  part("face", complexion, 0, head, .026, .207, .237, .205);
+  part("round", hair, -.009, head + .087, .005, .204, .100, .201, 0, hairStyle === 2 ? -.12 : .04);
+  part("round", hair, 0, head + .015, -.046, .186, hairStyle % 2 ? .205 : .156, .122);
+  if (hairStyle === 3) part("round", hair, 0, head - .080, -.091, .109, .238, .082);
+  if (hairStyle === 2) part("round", hair, -.052, head + .081, .071, .103, .059, .107, -.18, .16);
+  for (const side of [-1, 1]) {
+    part("round", complexion, side * .093, head - .006, .014, .036, .058, .039);
+    part("round", crease, side * .039, head + .019, .117, .025, .007, .010, 0, side * -.08, side * .19);
+    part("round", hair, side * .04, head + .041, .110, .030, .004, .010, 0, side * -.13, side * .20);
+  }
+  part("round", complexion, 0, head - .009, .126, .023, .038, .032, -.38);
+  part("round", crease, 0, head - .049, .115, .034, .006, .008);
+
+  for (const side of [-1, 1]) {
+    const x = side * .098 * shoulder;
+    const wave = cadence + (side === 1 ? Math.PI : 0);
+    const stride = Math.sin(wave) * gait;
+    const swing = Math.max(0, Math.cos(wave)) * gait;
+    const footY = .067 + .12 * swing;
+    const footZ = .045 + .20 * stride;
+    const kneeY = .498 + .046 * swing;
+    const kneeZ = .076 + .50 * (footZ - .045) + .16 * swing;
+    limb(trousers, x, hip, 0, kneeY, kneeZ, .164, .175);
+    limb(trousers, x, kneeY, kneeZ, footY + .044, footZ - .037, .124, .133);
+    part("shoe", 0x202832, x, footY, footZ, .147, .109, .249, stride * .086);
+
+    const armX = side * .220 * shoulder;
+    const lifted = side === 1 ? gesture : 0;
+    const elbowY = 1.119 + .029 * lifted;
+    const elbowZ = -.107 * stride + .05 * lifted;
+    const wristY = .904 + .146 * lifted;
+    const wristZ = -.177 * stride + .203 * lifted;
+    limb(shirt, armX, 1.384, .002, elbowY, elbowZ, .135);
+    limb(complexion, armX, elbowY, elbowZ, wristY, wristZ, .087);
+    part("round", complexion, armX, wristY - .026, wristZ, .074, .091, .057);
+    if (side === 1 && !customer && lifted > 0) {
+      part("shoe", 0x293847, armX, wristY + .029, wristZ + .035, .062, .121, .015, -.42);
+    }
+  }
+}
+
+export function personBlocksView(position, eye, hidden, actor = false) {
+  if (!eye || eye.y > 2.4) return false;
+  const comfort = (actor ? 1.03 : 1.85) + (hidden ? .28 : 0);
+  return flatDistanceSquared(position, eye) < comfort ** 2;
+}
+
+export function createStorePerson(scene, shadeMaterial, role) {
+  const person = new T.Group();
+  const customer = role === "customer";
+  const profile = personProfile(customer ? 4 : 2, customer);
+  const finishes = new Map(), parts = [];
+  const shade = new T.Mesh(new T.PlaneGeometry(1.25, 1.1).rotateX(-Math.PI / 2), shadeMaterial);
+  shade.position.y = .020;
+  scene.add(person);
+  person.add(shade);
+  const marker = new T.Mesh(new T.RingGeometry(.443, .467, 32).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({ color: customer ? 0xffc478 : 0x8ff2c9, transparent: true, opacity: .8, depthWrite: false }));
+  marker.position.y = .022;
+  person.add(marker);
+  const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  let hidden = false, present = false;
+  function update(model, robot, eye, elapsed, phase) {
+    person.visible = false;
+    present = Boolean(model?.position);
+    if (!present) {
+      hidden = false;
+      return;
+    }
+    person.position.set(model.position[0], 0, model.position[1]);
+    hidden = personBlocksView(person.position, eye, hidden, true);
+    if (hidden) return;
+    person.visible = true;
+    person.rotation.y = Math.atan2(robot.x - person.position.x, robot.z - person.position.z);
+    let index = 0;
+    const speaking = phase === "customer" || phase === "notify";
+    const gestureWave = reducedMotion ? 0 : Math.sin(elapsed * 4.4);
+    // Keep the optional handset part in the same slot between poses.
+    const gesture = customer ? (speaking ? .49 + .19 * gestureWave : 0)
+      : speaking ? .83 + .12 * gestureWave : .04;
+    posePerson(profile, (shape, color, x, y, z, sx, sy, sz, pitch = 0, roll = 0, yaw = 0) => {
+      if (!parts[index]) {
+        if (!finishes.has(color)) finishes.set(color, new T.MeshStandardMaterial({ color, roughness: .83 }));
+        const part = new T.Mesh(geometry[shape], finishes.get(color));
+        person.add(part);
+        parts.push(part);
+      }
+      const part = parts[index++];
+      part.position.set(x, y, z);
+      part.rotation.set(pitch, yaw, roll, "YXZ");
+      part.scale.set(sx, sy, sz);
+    }, { gesture });
+  }
+  return { update, get position() { return present ? person.position : null; } };
+}
 
 export function createRetailStaff(scene, shadowMaterial, constrained) {
   const stage = new T.Group();
@@ -77,8 +239,8 @@ export function createRetailStaff(scene, shadowMaterial, constrained) {
     const loop = buildLoop(stations);
     return loop?.metres ? [{
       loop, distance: loop.metres * ((i * .181 + .24) % 1), speed: .87 + (i % 4) * .09,
-      size: .92 + (i % 5) * .022, cadence: (i * 2.19) % 6.28, sway: 0,
-      yaw: 0, shift: 0, pos: new T.Vector3(), ready: false,
+      profile: personProfile(i), size: .96 + (i % 5) * .023, cadence: (i * 2.19) % 6.28, sway: 0,
+      yaw: 0, shift: 0, pos: new T.Vector3(), ready: false, hidden: false,
     }] : [];
   });
   if (!persons.length) return { update() { return false; }, count: 0 };
@@ -89,19 +251,9 @@ export function createRetailStaff(scene, shadowMaterial, constrained) {
   shadow.instanceMatrix.setUsage(T.DynamicDrawUsage);
   shadow.frustumCulled = false;
   stage.add(shadow);
-  // A deliberately small procedural donor: no external model or texture license is
-  // involved. Shared low-poly primitives keep the crowd to a bounded set of draws,
-  // while the per-person proportions, hair, skin and clothing colours prevent the
-  // scene from reading as a row of identical mannequins.
-  const geometry = {
-    box: new T.BoxGeometry(),
-    head: new T.SphereGeometry(.5, 12, 8),
-    body: new T.CapsuleGeometry(.5, .6, 5, 12),
-    limb: new T.CapsuleGeometry(.5, .8, 4, 8),
-    neck: new T.CylinderGeometry(.5, .5, 1, 8),
-  };
-  const models = Object.fromEntries(Object.entries({ box: 20, head: 14, body: 4, limb: 12, neck: 1 }).map(([shape, parts]) => {
-    const mesh = new T.InstancedMesh(geometry[shape], fabric, persons.length * parts);
+  const parts = { seam: 4, shoe: 2, face: 1, round: 16, body: 3, limb: 9 };
+  const meshes = Object.fromEntries(Object.entries(parts).map(([shape, capacity]) => {
+    const mesh = new T.InstancedMesh(geometry[shape], fabric, persons.length * capacity);
     mesh.count = 0;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     mesh.receiveShadow = !constrained;
@@ -110,130 +262,104 @@ export function createRetailStaff(scene, shadowMaterial, constrained) {
     return [shape, mesh];
   }));
 
-  const wanted = new T.Vector3(), next = new T.Vector3(), lateral = new T.Vector3();
-  const pose = new T.Object3D();
-  const ink = new T.Color();
+  const wanted = new T.Vector3(), next = new T.Vector3(), candidate = new T.Vector3();
+  const pose = new T.Object3D(), ink = new T.Color();
   const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  let initial = true, elapsed = 0;
+  const onFloor = [];
+  const lastEye = new T.Vector3(), lastRobot = new T.Vector3();
+  const lastActors = [];
+  let previousMode, lastObstacle, closeCamera = false, elapsed = 0;
 
-  const bodyType = [
-    { shoulder: .94, waist: .92, leg: 1.02, head: .98 },
-    { shoulder: 1.04, waist: 1.01, leg: .98, head: 1.02 },
-    { shoulder: .88, waist: .86, leg: 1.06, head: .96 },
-    { shoulder: 1.00, waist: .95, leg: 1.00, head: 1.00 },
-  ];
-
-  function model(person, i, lens) {
-    const { pos, yaw, cadence, sway } = person;
-    const size = lens && Math.hypot(pos.x - lens.x, pos.z - lens.z) < .58 ? 0 : person.size;
-    const type = bodyType[i % bodyType.length];
+  function renderPerson(person) {
+    const { profile, size, pos, yaw, cadence, sway } = person;
     const s = Math.sin(yaw), c = Math.cos(yaw);
-    const bounce = Math.sin(cadence * 2) * .018 * sway;
-    const step = Math.sin(cadence) * sway;
-    // A barely perceptible counter-rotation keeps the chest from looking bolted to
-    // the hips while walking, without introducing expensive skeletal animation.
-    const torsoTwist = Math.sin(cadence) * sway * .026;
-    const tone = skin[i % skin.length];
-    const color = vest[i % vest.length];
-    const sleeve = i % 3 === 1 ? 0x9fb6c5 : i % 3 === 2 ? 0x1b3150 : 0xe8edf0;
-
-    function part(shape, color, x, y, z, sx, sy, sz, pitch = 0, roll = 0, yawOffset = 0) {
-      const mesh = models[shape];
-      pose.position.set(pos.x + (x * c + z * s) * size, (y + bounce) * size, pos.z + (z * c - x * s) * size);
+    const bob = (Math.cos(cadence * 2) - 1) * .010 * sway;
+    posePerson(profile, (shape, color, x, y, z, sx, sy, sz, pitch = 0, roll = 0, yawOffset = 0) => {
+      const mesh = meshes[shape];
+      pose.position.set(pos.x + (x * c + z * s) * size, (y + bob) * size, pos.z + (z * c - x * s) * size);
       pose.rotation.set(pitch, yaw + yawOffset, roll, "YXZ");
       pose.scale.set(sx * size, sy * size, sz * size);
       pose.updateMatrix();
-      const n = mesh.count++;
-      mesh.setMatrixAt(n, pose.matrix);
-      if (initial) mesh.setColorAt(n, ink.setHex(color));
-    }
-
-    const trousers = denim[i % denim.length];
-    const hairTone = hair[i % hair.length];
-    const scaleX = type.shoulder;
-    // Legs, belt and a fitted undershirt give the silhouette a grounded waist.
-    part("body", trousers, 0, .905, -.007, .345 * type.waist, .175, .226, 0, 0, torsoTwist * .55);
-    part("box", 0x121a29, 0, 1.105, .01, .355 * type.waist, .055, .232, 0, 0, torsoTwist);
-    part("body", sleeve, 0, 1.292, 0, .410 * scaleX, .320, .241, 0, 0, torsoTwist);
-    // Blue store vest: body, bright shoulder yoke, seam, and a small name badge.
-    part("body", color, 0, 1.215, .018, .432 * scaleX, .329, .253, 0, 0, torsoTwist);
-    part("box", 0x83bde1, 0, 1.226, .145, .014, .365, .012, 0, 0, torsoTwist);
-    part("box", 0x0a4f93, 0, 1.410, .048, .405 * scaleX, .025, .035, 0, 0, torsoTwist);
-    part("box", 0xffcf48, .127 * scaleX, 1.355, .132, .080, .047, .014, 0, 0, torsoTwist);
-    part("box", 0xf8f4e5, .143 * scaleX, 1.355, .142, .031, .022, .007, 0, 0, torsoTwist);
-    part("box", color, -.10 * scaleX, 1.138, .145, .112, .093, .011, 0, 0, torsoTwist);
-    // Neck, head, ears, nose and hair cap. These details remain readable in follow view.
-    part("neck", tone, 0, 1.505, .012, .105, .115, .105);
-    part("head", tone, 0, 1.655, .028, .231 * type.head, .298 * type.head, .226 * type.head);
-    part("head", hairTone, 0, 1.758, .002, .235 * type.head, .129 * type.head, .253 * type.head);
-    part("head", hairTone, -.014, 1.676, -.069, .216 * type.head, i % 3 ? .221 : .336, .124);
-    part("head", tone, -.108 * type.head, 1.644, .015, .048, .072, .045);
-    part("head", tone, .108 * type.head, 1.644, .015, .048, .072, .045);
-    // Soft light eye whites and tiny pupils avoid the uncanny all-dark facial marks
-    // while staying intentionally schematic at the store's camera distance.
-    for (const sign of [-1, 1]) {
-      part("box", 0xf8f4e9, sign * .043 * type.head, 1.675, .137, .031, .026, .010);
-      part("box", 0x29232a, sign * .043 * type.head, 1.675, .145, .012, .014, .006);
-    }
-    part("head", tone, 0, 1.642, .139, .033, .045, .034);
-    part("box", 0x67313b, 0, 1.603, .140, .040, .012, .008);
-
-    for (const sign of [-1, 1]) {
-      const stride = step * sign;
-      const forward = stride * .245;
-      const lift = Math.max(0, Math.sin(cadence) * sign) * sway * .151;
-      part("limb", trousers, sign * .106 * type.waist, .708 + lift * .19, forward * .48, .162, .265, .165, -stride * .58);
-      part("limb", trousers, sign * .106 * type.waist, .338 + lift * .64, forward, .143, .245 * type.leg, .143, -stride * .47);
-      part("box", 0x20242b, sign * .106 * type.waist, .079 + lift, forward + .052, .162, .113, .253, -stride * .14);
-      // Counter-swinging arms and visible hands make the walk read as human.
-      part("limb", sleeve, sign * .253 * scaleX, 1.199, -forward * .36, .132, .180, .128, stride * .36, sign * .10);
-      part("limb", tone, sign * .269 * scaleX, .987, -forward * .68 + .025, .094, .169, .094, stride * .52, sign * .07);
-      part("head", tone, sign * .269 * scaleX, .865, -forward * .78 + .025, .075, .082, .075, stride * .32, sign * .07);
-    }
-    const matrix = pose.matrix.makeScale(1.20 * size, 1, .99 * size);
-    matrix.setPosition(pos.x, .029, pos.z);
-    shadow.setMatrixAt(i, matrix);
+      mesh.setMatrixAt(mesh.count, pose.matrix);
+      mesh.setColorAt(mesh.count++, ink.setHex(color));
+    }, { cadence, gait: sway });
+    const matrix = pose.matrix.makeScale(1.13 * size, 1, .93 * size);
+    matrix.setPosition(pos.x, .028, pos.z);
+    shadow.setMatrixAt(shadow.count++, matrix);
   }
 
-  function update(dt, mode, robot, obstacle, lens) {
+  function update(dt, mode, robot, obstacle, eye, actors = []) {
     stage.visible = mode !== "map";
-    if (!stage.visible) return false;
+    if (!stage.visible) {
+      previousMode = mode;
+      return false;
+    }
     elapsed += dt;
     const interval = mode === "overview" ? constrained ? .125 : .083 : constrained ? .067 : .032;
-    if (!initial && (reducedMotion || elapsed < interval)) return false;
+    const checksForeground = Boolean(eye && eye.y <= 2.4);
+    const changedForeground = closeCamera !== checksForeground ||
+      checksForeground && flatDistanceSquared(eye, lastEye) > .24 ** 2;
+    const changedClearance = reducedMotion && (flatDistanceSquared(robot, lastRobot) > .1 ** 2 ||
+      lastObstacle !== obstacle || lastActors.length !== actors.length ||
+      actors.some((position, i) => flatDistanceSquared(position, lastActors[i]) > .07 ** 2));
+    if (previousMode === mode && !changedForeground && (elapsed < interval || reducedMotion && !changedClearance)) return false;
+    closeCamera = checksForeground;
+    if (closeCamera) lastEye.copy(eye);
+    if (reducedMotion) {
+      lastRobot.copy(robot);
+      lastObstacle = obstacle;
+      lastActors.length = actors.length;
+      for (const [i, position] of actors.entries()) (lastActors[i] ??= new T.Vector3()).copy(position);
+    }
+    previousMode = mode;
     const delta = Math.min(.16, elapsed);
     elapsed = 0;
-    for (const mesh of Object.values(models)) mesh.count = 0;
-    for (const [index, person] of persons.entries()) {
+    for (const mesh of Object.values(meshes)) mesh.count = 0;
+    shadow.count = 0;
+    onFloor.length = 0;
+    for (const actor of actors) if (actor) onFloor.push(actor);
+
+    for (const person of persons) {
       positionAt(person, person.distance, wanted);
-      positionAt(person, person.distance + .30, next);
+      positionAt(person, person.distance + .33, next);
       const goal = Math.atan2(next.x - wanted.x, next.z - wanted.z);
       const dx = wanted.x - robot.x, dz = wanted.z - robot.z;
       const robotDistance = Math.hypot(dx, dz);
-      const blocked = obstacle && Math.hypot(next.x - obstacle[0], next.z - obstacle[1]) < 1.14;
-      const yielding = robotDistance < 1.9 && (next.x - wanted.x) * dx + (next.z - wanted.z) * dz < 0;
+      const blocked = obstacle && Math.hypot(next.x - obstacle[0], next.z - obstacle[1]) < 1.15;
+      const yielding = robotDistance < 1.96 && (next.x - wanted.x) * dx + (next.z - wanted.z) * dz < 0;
       const moving = !reducedMotion && !blocked && !yielding;
-      person.sway = T.MathUtils.lerp(person.sway, moving ? 1 : 0, 1 - Math.exp(-delta * 8));
-      person.cadence += delta * (moving ? 5.4 : 2.2);
-      if (moving) person.distance += delta * person.speed;
       const yawError = Math.atan2(Math.sin(goal - person.yaw), Math.cos(goal - person.yaw));
       person.yaw += person.ready ? yawError * (1 - Math.exp(-delta * 12)) : yawError;
       person.ready = true;
-
-      // The staff are visual only. Step to the clear side when the cart passes.
+      if (moving) person.distance += delta * person.speed;
+      positionAt(person, person.distance, wanted);
       const side = Math.cos(person.yaw) * dx - Math.sin(person.yaw) * dz < 0 ? -1 : 1;
-      const offset = robotDistance < 1.5 ? side * .76 * (1 - robotDistance / 1.5) : 0;
-      person.shift = T.MathUtils.lerp(person.shift, offset, 1 - Math.exp(-delta * 8));
-      lateral.set(wanted.x + Math.cos(person.yaw) * person.shift, 0, wanted.z - Math.sin(person.yaw) * person.shift);
-      person.pos.copy(person.shift && clearance(lateral.x, lateral.z) ? lateral : wanted);
-      model(person, index, lens);
+      const preferred = robotDistance < 1.7 ? side * .82 * (1 - robotDistance / 1.7) : 0;
+      const shift = reducedMotion ? person.shift : T.MathUtils.lerp(person.shift, preferred, 1 - Math.exp(-delta * 8));
+      const lanes = reducedMotion ? [shift] : [shift, side * .62, -side * .62, side * .95, -side * .95];
+      const offset = lanes.find(offset => {
+        candidate.set(wanted.x + Math.cos(person.yaw) * offset, 0, wanted.z - Math.sin(person.yaw) * offset);
+        return flatDistanceSquared(candidate, robot) >= .67 ** 2 &&
+          (!obstacle || Math.hypot(candidate.x - obstacle[0], candidate.z - obstacle[1]) >= .90) &&
+          !onFloor.some(other => flatDistanceSquared(candidate, other) < separation ** 2) &&
+          clearance(candidate.x, candidate.z);
+      });
+      person.sway = T.MathUtils.lerp(person.sway, moving && offset !== undefined ? 1 : 0, 1 - Math.exp(-delta * 8));
+      person.cadence += delta * 5.6 * person.sway;
+      // A narrow crossing can have no free lane. In that case omit the ambient
+      // draw rather than creating interpenetrating people or an obstructed view.
+      if (offset === undefined) continue;
+      person.shift = offset;
+      person.pos.copy(candidate);
+      onFloor.push(person.pos);
+      person.hidden = personBlocksView(person.pos, eye, person.hidden);
+      if (!person.hidden) renderPerson(person);
     }
-    for (const mesh of Object.values(models)) {
+    for (const mesh of Object.values(meshes)) {
       mesh.instanceMatrix.needsUpdate = true;
-      if (initial && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
     shadow.instanceMatrix.needsUpdate = true;
-    initial = false;
     return true;
   }
   return { update, count: persons.length };

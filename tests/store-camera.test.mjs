@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Box3, Group, Object3D, PerspectiveCamera, Ray, Vector3 } from "three";
+import { Box3, Group, Matrix4, MeshBasicMaterial, Object3D, PerspectiveCamera, Ray, Scene, Vector3 } from "three";
 import { FLOOR, WALLS } from "../web/store/layout.js";
 import { clearFollowBoom, frameStoreOverview, placeLensCamera } from "../web/store/scene.js";
+import { createRetailStaff, createStorePerson, personBlocksView } from "../web/store/scene-staff.js";
 
 function near(actual, expected) {
   assert(actual.distanceTo(expected) < 1e-8, `Expected ${actual.toArray()} to match ${expected.toArray()}`);
@@ -97,4 +98,56 @@ test("Follow blocks both Garden Center partitions and leaves the opening clear",
   const eye = preferred.clone();
   clearFollowBoom(eye, new Vector3(x + .9, .55, z));
   near(eye, preferred);
+});
+
+test("ambient staff in close cameras yield a wider foreground than a mission actor", () => {
+  const eye = new Vector3(0, .82, 0);
+  const person = new Vector3(1.23, 0, .40);
+  assert.equal(personBlocksView(person, eye, false), true);
+  assert.equal(personBlocksView(person, eye, false, true), false);
+  person.x = 1.91;
+  assert.equal(personBlocksView(person, eye, false), false);
+  assert.equal(personBlocksView(person, eye, true), true, "hysteresis keeps a crossing from flickering");
+  eye.y = 3;
+  assert.equal(personBlocksView(person, eye, true), false);
+});
+
+test("animated staff give mission actors, peers, and the foreground space", () => {
+  const scene = new Scene();
+  const shade = new MeshBasicMaterial();
+  const staff = createRetailStaff(scene, shade, true);
+  const robot = new Vector3(0, 0, 0);
+  const shadows = scene.getObjectByName("Ambient staff").children[0];
+  const transform = new Matrix4();
+  const readPositions = () => Array.from({ length: shadows.count }, (_, index) => {
+    shadows.getMatrixAt(index, transform);
+    return new Vector3().setFromMatrixPosition(transform);
+  });
+  staff.update(.2, "overview", robot);
+  assert(shadows.count >= 3);
+  const associate = readPositions()[0];
+  const eye = associate.clone().add(new Vector3(.12, .84, 0));
+  let visited = 0;
+  for (let sample = 0; sample < 90; sample++) {
+    staff.update(.16, sample % 2 ? "onboard" : "follow", robot, null, eye, [associate]);
+    const present = readPositions();
+    visited += present.length;
+    for (const [index, here] of present.entries()) {
+      assert(Math.hypot(here.x - eye.x, here.z - eye.z) >= 1.849);
+      assert(Math.hypot(here.x - associate.x, here.z - associate.z) >= .759);
+      assert(present.slice(index + 1).every(peer => here.distanceTo(peer) >= .759));
+    }
+  }
+  assert(visited > 90, "the close-up still shows staff outside its foreground");
+});
+
+test("a named associate avoids model clipping and returns once the lens backs away", () => {
+  const scene = new Scene();
+  const associate = createStorePerson(scene, new MeshBasicMaterial(), "coworker");
+  const robot = new Vector3(0, 0, 2.9);
+  associate.update({ position: [0, 0] }, robot, new Vector3(.2, .8, .11), 0, "notify");
+  assert.equal(scene.children[0].visible, false);
+  associate.update({ position: [0, 0] }, robot, new Vector3(.2, .8, 2.6), 1, "notify");
+  assert.equal(scene.children[0].visible, true);
+  assert(scene.children[0].children.length > 20);
 });

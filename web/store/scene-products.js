@@ -25,7 +25,8 @@ const clearPlastic = new T.MeshPhysicalMaterial({ color: 0xd8e9e9, roughness: .2
 // get a finished prop without another scene change.
 function packageProfile(id, label = "") {
   const text = `${id} ${label}`.toLowerCase();
-  if (/milk|juice|water|oil|washer|fluid|tea/.test(text)) return { type: "jug" };
+  if (/ice[ -]cream/.test(text)) return { type: "tub" };
+  if (/milk|juice|water|oil|washer|fluid/.test(text)) return { type: "jug" };
   if (/beans|sauce|peas|chocolate|pasta|rice|oats|granola|crackers|mix|food|potting|soil/.test(text)) return { type: "bag" };
   if (/battery|pads|cream|cotton|hardware|roller|balls|puzzle|storage|bin/.test(text)) return { type: "box" };
   if (/bouquet|fresh|fillets|produce/.test(text)) return { type: "tray" };
@@ -38,12 +39,14 @@ function codeFor(text) {
   return value;
 }
 
-function packagePrint(id, label) {
+function packagePrint(id, label, cache = true) {
   if (finishes.has(id)) return finishes.get(id);
   const milk = MILK_PACKS[id];
   const profile = packageProfile(id, label);
   const code = codeFor(id);
-  const color = milk?.color ?? packageColors[code % packageColors.length];
+  const color = milk?.color ?? (profile.type === "tub"
+    ? /chocolate/.test(id) ? "#693a30" : /strawberry/.test(id) ? "#bd5877" : "#af863e"
+    : packageColors[code % packageColors.length]);
   const light = milk?.light ?? "#f6efdc";
   const canvas = document.createElement("canvas");
   canvas.width = 256;
@@ -135,7 +138,7 @@ function packagePrint(id, label) {
     trim: new T.MeshStandardMaterial({ color, roughness: .54 }),
     print: new T.MeshStandardMaterial({ map: texture, roughness: .67, polygonOffset: true, polygonOffsetFactor: -1 }),
   };
-  finishes.set(id, materials);
+  if (cache) finishes.set(id, materials);
   return materials;
 }
 
@@ -153,6 +156,11 @@ export function createProductSample(id, label = "Sample") {
   const milk = Boolean(MILK_PACKS[id]);
   const profile = packageProfile(id, label);
   const group = new T.Group();
+  if (profile.type === "tub") {
+    box(group, cap, color.print, [.28, .2, .227], [0, .1, 0]);
+    box(group, cap, color.trim, [.294, .032, .239], [0, .212, 0]);
+    return group;
+  }
   const [w, h, d] = milk ? [.233, .318, .176] : profile.type === "jug" ? [.255, .315, .19] : profile.type === "bag" ? [.255, .28, .16] : profile.type === "tray" ? [.28, .19, .21] : [.26, .292, .143];
   box(group, cube, color.panels, [w, h, d], [0, h / 2, 0]);
   for (const sign of [-1, 1]) {
@@ -201,10 +209,63 @@ export function createContainerSample(id, label) {
   return group;
 }
 
-/** One draw call for the non-dairy shelf samples across all mapped departments. */
+const modelParts = {
+  package: [
+    [new T.BoxGeometry(.26, .292, .143).translate(0, .146, 0), "label"],
+  ],
+  jug: [
+    [new T.BoxGeometry(.207, .275, .175).translate(0, .1375, 0), "label"],
+    [new T.BoxGeometry(.167, .045, .14).translate(0, .2875, 0), "white"],
+    [new T.CylinderGeometry(.034, .032, .035, 6).translate(.043, .327, 0), "default"],
+  ],
+  tub: [
+    [new T.CylinderGeometry(.13, .104, .18, 8).scale(1, 1, .84).translate(0, .09, 0), "label"],
+    [new T.CylinderGeometry(.137, .137, .027, 8).scale(1, 1, .84).translate(0, .19, 0), "default"],
+  ],
+  produce: [
+    [new T.IcosahedronGeometry(.089, 0).scale(1.03, 1, .91).translate(0, .084, 0), "produce"],
+  ],
+  fish: [
+    [new T.IcosahedronGeometry(.1, 0).scale(.63, .3, 1.19).translate(0, .031, 0), "produce"],
+  ],
+  plant: [
+    [new T.CylinderGeometry(.17, .13, .23, 7).translate(0, .115, 0), "pot"],
+    [new T.IcosahedronGeometry(.22, 0).scale(.75, 1, .73).translate(.045, .362, 0), "leaf"],
+    [new T.IcosahedronGeometry(.19, 0).scale(.8, 1, .79).translate(-.078, .318, -.023), "leaf"],
+  ],
+  bouquet: [
+    [new T.CylinderGeometry(.102, .063, .23, 6).translate(0, .115, 0), "leaf"],
+    [new T.IcosahedronGeometry(.119, 0).translate(.052, .24, 0), "produce"],
+    [new T.IcosahedronGeometry(.11, 0).translate(-.053, .29, -.02), "produce"],
+  ],
+  apparel: [
+    [new T.BoxGeometry(.123, .58, .48).translate(0, -.29, 0), "default"],
+    [new T.BoxGeometry(.08, .2, .61).translate(0, -.13, 0), "default"],
+  ],
+  shoes: [
+    [new T.BoxGeometry(.123, .18, .42).translate(0, -.46, 0), "default"],
+    [new T.BoxGeometry(.127, .032, .425).translate(0, -.554, 0), "white"],
+  ],
+  tire: [
+    [new T.TorusGeometry(.34, .112, 6, 11).rotateX(-Math.PI / 2), "rubber"],
+  ],
+};
+
+function produceInk(id) {
+  if (/banana|sunflower/.test(id)) return "#e7c64b";
+  if (/orange|carrot|marigold/.test(id)) return "#d78233";
+  if (/apple|pepper|roses/.test(id)) return "#ae4942";
+  if (/grape|broccoli/.test(id)) return "#608343";
+  if (/salmon|tilapia|shrimp/.test(id)) return "#c38577";
+  if (/potato|soil/.test(id)) return "#947152";
+  if (/lilies/.test(id)) return "#eee7d3";
+  return "#757f8e";
+}
+
+/** One indexed draw call for the catalog's shelf slots. */
 export function createShelfSampleBatch(entries, constrained) {
   const items = new Map(entries.map(({ itemId, label }) => [itemId, label]));
-  const columns = 8, tileWidth = 128, tileHeight = 160;
+  const columns = 16, tileWidth = 120, tileHeight = 140;
   const rows = Math.ceil(items.size / columns);
   const atlas = document.createElement("canvas");
   atlas.width = columns * tileWidth;
@@ -214,36 +275,64 @@ export function createShelfSampleBatch(entries, constrained) {
   let tile = 0;
   for (const [itemId, label] of items) {
     const col = tile % columns, row = Math.floor(tile / columns);
-    ctx.drawImage(packagePrint(itemId, label).print.map.image, col * tileWidth, row * tileHeight, tileWidth, tileHeight);
+    ctx.drawImage(packagePrint(itemId, label, false).print.map.image, col * tileWidth, row * tileHeight, tileWidth, tileHeight);
+    const colors = ["#e9e4d8", packageColors[codeFor(itemId) % packageColors.length], produceInk(itemId), "#a57554", "#638352", "#303536"];
+    for (const [i, ink] of colors.entries()) {
+      ctx.fillStyle = ink;
+      ctx.fillRect(col * tileWidth + i * 12, (row + 1) * tileHeight - 10, 12, 10);
+    }
     tiles.set(itemId, [col, rows - 1 - row]);
     tile++;
   }
 
-  const shape = new T.BoxGeometry(.26, .292, .143).translate(0, .146, 0);
-  const { position: vertex, normal, uv } = shape.attributes;
-  const points = [], normals = [], coordinates = [];
-  const rotation = new T.Matrix4();
+  const swatch = { white: 0, default: 1, produce: 2, pot: 3, leaf: 4, rubber: 5 };
+  for (const entry of entries) {
+    const profile = packageProfile(entry.itemId, entry.label).type;
+    entry.model = modelParts[entry.appearance === "package" ? profile : entry.appearance] ?? modelParts.package;
+  }
+  const vertexCount = entries.reduce((sum, entry) => sum + entry.model.reduce((n, [shape]) => n + shape.attributes.position.count, 0), 0);
+  const indexCount = entries.reduce((sum, entry) => sum + entry.model.reduce((n, [shape]) => n + (shape.index?.count ?? shape.attributes.position.count), 0), 0);
+  const points = new Float32Array(vertexCount * 3);
+  const normals = new Float32Array(vertexCount * 3);
+  const coordinates = new Float32Array(vertexCount * 2);
+  const indices = vertexCount > 65535 ? new Uint32Array(indexCount) : new Uint16Array(indexCount);
+  const sourceIndices = new indices.constructor(indexCount);
+  const transform = new T.Matrix4();
+  const normalTransform = new T.Matrix3();
+  const quaternion = new T.Quaternion();
+  const axis = new T.Vector3(0, 1, 0);
+  const scale = new T.Vector3();
   const point = new T.Vector3();
-  for (const { itemId, position, turn } of entries) {
-    const [col, row] = tiles.get(itemId);
-    rotation.makeRotationY(turn);
-    for (let i = 0; i < vertex.count; i++) {
-      points.push(...point.fromBufferAttribute(vertex, i).applyMatrix4(rotation).add(position));
-      normals.push(...point.fromBufferAttribute(normal, i).transformDirection(rotation));
-      const isFrontOrBack = i >= 16;
-      const x = isFrontOrBack ? uv.getX(i) * .98 + .01 : .035;
-      const y = isFrontOrBack ? uv.getY(i) * .98 + .01 : .87;
-      coordinates.push((col + x) / columns, (row + y) / rows);
+  let vertexOffset = 0, indexOffset = 0;
+  for (const entry of entries) {
+    const [col, row] = tiles.get(entry.itemId);
+    quaternion.setFromAxisAngle(axis, entry.turn);
+    scale.fromArray(entry.scale ?? [1, 1, 1]);
+    transform.compose(entry.position, quaternion, scale);
+    normalTransform.getNormalMatrix(transform);
+    entry.indexStart = indexOffset;
+    for (const [shape, ink] of entry.model) {
+      const { position: vertex, normal, uv } = shape.attributes;
+      for (let i = 0; i < vertex.count; i++) {
+        point.fromBufferAttribute(vertex, i).applyMatrix4(transform).toArray(points, (vertexOffset + i) * 3);
+        point.fromBufferAttribute(normal, i).applyNormalMatrix(normalTransform).toArray(normals, (vertexOffset + i) * 3);
+        const flat = ink !== "label";
+        const x = flat ? (swatch[ink] * 12 + 6) / tileWidth : uv.getX(i) * .96 + .02;
+        const y = flat ? 5 / tileHeight : uv.getY(i) * .9 + .086;
+        coordinates[(vertexOffset + i) * 2] = (col + x) / columns;
+        coordinates[(vertexOffset + i) * 2 + 1] = (row + y) / rows;
+      }
+      const count = shape.index?.count ?? vertex.count;
+      for (let i = 0; i < count; i++) sourceIndices[indexOffset++] = vertexOffset + (shape.index?.array[i] ?? i);
+      vertexOffset += vertex.count;
     }
+    entry.indexEnd = indexOffset;
   }
 
   const geometry = new T.BufferGeometry();
   geometry.setAttribute("position", new T.Float32BufferAttribute(points, 3));
   geometry.setAttribute("normal", new T.Float32BufferAttribute(normals, 3));
   geometry.setAttribute("uv", new T.Float32BufferAttribute(coordinates, 2));
-  const source = shape.index.array;
-  const indices = new Uint16Array(entries.length * source.length);
-  shape.dispose();
   const index = new T.BufferAttribute(indices, 1).setUsage(T.DynamicDrawUsage);
   geometry.setIndex(index);
   const map = new T.CanvasTexture(atlas);
@@ -251,17 +340,17 @@ export function createShelfSampleBatch(entries, constrained) {
   map.anisotropy = 4;
   const material = constrained ? new T.MeshLambertMaterial({ map }) : new T.MeshStandardMaterial({ map, roughness: .68 });
   const mesh = new T.Mesh(geometry, material);
-  mesh.name = "Tracked shelf samples";
-  function show(vacancies, scenario) {
+  mesh.name = "Store catalog merchandise";
+  function show(vacancies) {
     let count = 0;
-    for (const [i, { key, itemId }] of entries.entries()) {
-      if (vacancies.has(key) || (scenario === "stock" && itemId === "rolled-oats")) continue;
-      const offset = i * vertex.count;
-      for (const value of source) indices[count++] = offset + value;
+    for (const { key, indexStart, indexEnd } of entries) {
+      if (vacancies.has(key)) continue;
+      indices.set(sourceIndices.subarray(indexStart, indexEnd), count);
+      count += indexEnd - indexStart;
     }
     geometry.setDrawRange(0, count);
     index.needsUpdate = true;
   }
-  show(new Set());
+  show(new Set(entries.filter(entry => !entry.initiallyOccupied).map(entry => entry.key)));
   return { mesh, show };
 }

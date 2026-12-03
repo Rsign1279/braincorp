@@ -28,6 +28,8 @@ test("pilot wording honors the requested scope and yields to explicit controls",
   assert.equal(command("Cycle count in the milk cooler").itemId, null);
   assert.equal(command("Cycle count in Area 51").action, "clarify");
   assert.equal(command("the second stop", command("Go to Electronics then Toys").pending).zoneId, "toys");
+  assert.equal(command("2nd", command("Go to Electronics then Toys").pending).zoneId, "toys");
+  assert.equal(command("Check stock on hold and scan aisle 8").action, "clarify");
   assert.notEqual(command("the first one", command("Go where my coworker is").pending).action, "navigate");
   assert.equal(command("Find this item across the store", null, "milk").itemId, "milk");
   for (const quantity of ["-1", "−2", "negative 2", "2.5", "1/2"]) {

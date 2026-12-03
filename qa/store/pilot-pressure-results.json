@@ -34,12 +34,12 @@
       ]
     }
   ],
-  "cases": 931,
-  "passed": 931,
+  "cases": 934,
+  "passed": 934,
   "failed": 0,
   "simulatedMs": 19740115,
   "failures": [],
-  "wallMs": 11667,
+  "wallMs": 10199,
   "simulationAssertionScore": 100,
   "categories": {
     "legacy commands": {
@@ -83,8 +83,8 @@
       "failed": 0
     },
     "reviewer-found language regressions": {
-      "cases": 36,
-      "passed": 36,
+      "cases": 39,
+      "passed": 39,
       "failed": 0
     },
     "pilot workflow outcomes": {

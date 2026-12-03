@@ -243,6 +243,7 @@ async function pilotCampaign() {
     ["Look up SKU 2-PERCENT-MILK", "pilot", "find-stock", "2-percent-milk"],
     ["Check UPC 012345678905", "unsupported"],
     ["Find product 012345678905", "unsupported"],
+    ["Check stock on hold and scan aisle 8", "clarify"],
   ];
   for (const [phrase, action, operation, itemId] of reviewRegressions) {
     for (const wording of variants(phrase)) {
@@ -262,6 +263,7 @@ async function pilotCampaign() {
       assert.deepEqual(choice.pending?.choices, ["electronics", "toys"]);
       assert.equal(interpretStoreCommand("the first one", choice.pending).zoneId, "electronics");
       assert.equal(interpretStoreCommand("the second stop", choice.pending).zoneId, "toys");
+      assert.equal(interpretStoreCommand("2nd", choice.pending).zoneId, "toys");
     });
   }
 }

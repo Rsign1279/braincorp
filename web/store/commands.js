@@ -300,7 +300,8 @@ function choicesFor(text, choices = []) {
   const matches = destination(text);
   if (matches.length) return matches;
   const choice = bareZone(text).replace(/\s+(?:one|option|stop)$/, "");
-  const index = ordinal.indexOf(choice);
+  const numeric = /^(\d{1,2})(?:st|nd|rd|th)$/.exec(choice);
+  const index = numeric ? Number(numeric[1]) - 1 : ordinal.indexOf(choice);
   if (index >= 0) return choices[index] ? [byZoneId.get(choices[index])] : [];
   const candidates = choices.map(id => byZoneId.get(id)).filter(Boolean);
   if (choice === "last") return candidates.slice(-1);
@@ -503,6 +504,9 @@ function pilotRequest(input, text, pending, lastItemId) {
   const draft = pending?.action === "pilot" ? pending : null;
   const operation = matched ?? draft?.operation;
   if (!operation) return null;
+  if (matched && /\b(?:and then|then|and) (?:scan|inspect|count|move|transfer|navigate|pick|stage|receive|send|notify|restock|replenish|return)\b/.test(text)) {
+    return reply("clarify", "I can run one store workflow at a time. Which one should I start with?");
+  }
   if (!matched && /^(?:(?:go|move|navigate|scan|check|find|inspect|put|place|return|show|take|drop|tell|notify|run|search|help|where|what|how)\b)/.test(text)) return null;
   const policy = PILOT_OPERATIONS[operation];
   if (policy.qty && /(?:[-+−–—]\s*\d+|\b(?:negative|minus)\s+\d+|\b\d+\s*[.,/]\s*\d+)\s+(?:units?|cases?|items?|cartons?|totes?|packs?)\b/i.test(String(input))) {

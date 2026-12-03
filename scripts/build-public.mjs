@@ -125,7 +125,7 @@ export async function buildPublic({ outDir = join(root, "dist"), quiet = false }
     filter: (src) => !src.endsWith("README.md"),
   });
   await rm(join(outDir, "app/index.html"));
-  await writeFile(join(outDir, "index.html"), await transformIndex(await readFile(join(root, "app/index.html"), "utf8")));
+  const index = await transformIndex(await readFile(join(root, "app/index.html"), "utf8"));
 
   // The serial protocol module that app/lib imports as ../../firmware/host/.
   await cp(join(root, "firmware/host"), join(outDir, "firmware/host"), { recursive: true });
@@ -168,6 +168,14 @@ export async function buildPublic({ outDir = join(root, "dist"), quiet = false }
     logLevel: quiet ? "silent" : "warning",
   });
 
+  // A legacy service worker may still have the unversioned entry cached.
+  const extrasPath = join(outDir, "web/extras.js");
+  const extras = scrubText(await readFile(extrasPath, "utf8"));
+  const entryName = `extras-${createHash("sha256").update(extras).digest("hex").slice(0, 12)}.js`;
+  await writeFile(join(outDir, "web", entryName), extras);
+  await writeFile(extrasPath, `import "./${entryName}";\n`);
+  await writeFile(join(outDir, "index.html"), index.replace('src="/web/extras.js"', `src="/web/${entryName}"`));
+
   // Brand scrub on the output only.
   for (const file of await walk(outDir)) {
     if (!TEXT_EXT.has(extname(file))) continue;
@@ -196,17 +204,41 @@ const CACHE = "stocktrace-${version}";
 const SHELL = ${JSON.stringify(["/", ...files.filter((f) => f !== "/index.html" && !f.startsWith("/cad/stl/"))], null, 1)};
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("stocktrace-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
+const fromCache = (key) => caches.open(CACHE).then((cache) => cache.match(key));
+async function networkFirst(request, fallback = request) {
+  try {
+    return await fetch(request, request.mode === "navigate" ? undefined : { cache: "no-cache" });
+  } catch (error) {
+    const stored = await fromCache(fallback);
+    if (stored) return stored;
+    throw error;
+  }
+}
 self.addEventListener("fetch", (e) => {
-  const r = e.request;
-  if (r.method !== "GET") return;
-  const url = new URL(r.url);
+  const request = e.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
   if (url.origin === self.location.origin) {
-    e.respondWith(caches.match(r, { ignoreSearch: true }).then((hit) => hit || fetch(r)));
+    if (url.pathname.startsWith("/api/")) return;
+    if (request.mode === "navigate" && (url.pathname === "/" || url.pathname === "/index.html")) {
+      e.respondWith(networkFirst(request, "/"));
+      return;
+    }
+    const versioned = url.pathname === "/web/${entryName}" || url.pathname.startsWith("/web/chunks/");
+    if (!versioned && (request.destination === "script" || request.destination === "style")) {
+      e.respondWith(networkFirst(request));
+      return;
+    }
+    e.respondWith(fromCache(request).then((hit) => hit || fetch(request)));
     return;
   }
-  e.respondWith(fetch(r).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(r, copy)).catch(() => {}); return res; }).catch(() => caches.match(r)));
+  e.respondWith(fetch(request).then((res) => {
+    const copy = res.clone();
+    caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {});
+    return res;
+  }).catch(() => fromCache(request)));
 });
 `;
   await writeFile(join(outDir, "sw.js"), sw);

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { buildPublic } from "../scripts/build-public.mjs";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { inflateSync } from "node:zlib";
+import { runInNewContext } from "node:vm";
 import { join, extname } from "node:path";
 
 const root = new URL("..", import.meta.url).pathname;
@@ -95,9 +96,55 @@ test("the public build does not ship pitch/ or qa/", () => {
 
 test("index.html is at the root of the build and loads the app and our extras", () => {
   const html = readFileSync(join(outDir, "index.html"), "utf8");
-  for (const part of ["/app/ui.js", "/web/extras.js", "/web/extras.css", 'href="#shelf"', 'href="#lab"', 'href="#fool"']) {
+  for (const part of ["/app/ui.js", "/web/extras.css", 'href="#shelf"', 'href="#lab"', 'href="#fool"']) {
     assert.ok(html.includes(part), `index.html is missing ${part}`);
   }
+  const entry = /src="(\/web\/extras-[a-f0-9]{12}\.js)"/.exec(html)?.[1];
+  assert.ok(entry, "index.html must use a content-versioned app entry");
+  assert.ok(existsSync(join(outDir, entry)));
+  assert.ok(readFileSync(join(outDir, "web/extras.js"), "utf8").includes(entry.split("/").at(-1)));
+});
+
+test("the worker loads the current shell online and keeps the offline shell available", async () => {
+  const origin = "https://stocktrace.example";
+  const handlers = {};
+  const cached = [];
+  const network = [];
+  let offline = false;
+  const live = {};
+  const saved = {};
+  runInNewContext(readFileSync(join(outDir, "sw.js"), "utf8"), {
+    URL,
+    self: { location: { origin }, addEventListener(name, callback) { handlers[name] = callback; } },
+    caches: { async open() {
+      return { match(key) { cached.push(key); return saved; } };
+    } },
+    async fetch(request, options) {
+      network.push([request, options?.cache]);
+      if (offline) throw new Error("offline");
+      return live;
+    },
+  });
+
+  function handle(path, mode, destination) {
+    let handled;
+    handlers.fetch({ request: { method: "GET", url: origin + path, mode, destination },
+      respondWith(response) { handled = response; } });
+    return handled;
+  }
+
+  assert.equal(await handle("/?build=new", "navigate", "document"), live);
+  assert.equal(await handle("/app/ui.js", "cors", "script"), live);
+  assert.equal(network.length, 2);
+  assert.deepEqual(network.map(call => call[1]), [undefined, "no-cache"]);
+  assert.equal(cached.length, 0);
+  const entry = /src="(\/web\/extras-[a-f0-9]{12}\.js)"/.exec(readFileSync(join(outDir, "index.html"), "utf8"))[1];
+  assert.equal(await handle(entry, "cors", "script"), saved);
+  assert.equal(network.length, 2);
+  offline = true;
+  assert.equal(await handle("/index.html", "navigate", "document"), saved);
+  assert.equal(cached.at(-1), "/");
+  assert.equal(handle("/api/store-agent", "cors", ""), undefined);
 });
 
 test("the 3D twin ships his CAD files", () => {

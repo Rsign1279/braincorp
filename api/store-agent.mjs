@@ -311,7 +311,12 @@ export async function handleAgentRequest(request, { fetchImpl = fetch, serverGro
       redirect: "error",
     });
     if (!response.ok) {
-      await response.body?.cancel();
+      if (voice) {
+        const bytes = await boundedBytes(response.body, 8192);
+        const error = bytes ? parseJSON(new TextDecoder().decode(bytes))?.error : null;
+        const reason = /^[a-z][a-z0-9_-]{0,60}$/.test(error?.code ?? "") ? error.code : undefined;
+        console.warn("Store assistant speech request failed", { provider, status: response.status, reason });
+      } else await response.body?.cancel();
       return providerError(response.status, label);
     }
     const bytes = await boundedBytes(response.body, voice ? 1048576 : 65536);
@@ -342,8 +347,9 @@ export async function handleAgentRequest(request, { fetchImpl = fetch, serverGro
       return failure(502, "invalid_intent", `${label} returned an unusable proposal.`);
     }
     return Response.json(result, { headers: NO_STORE });
-  } catch {
+  } catch (error) {
     if (deadline.aborted) return failure(504, "timed_out", `${label} took too long to respond.`);
+    if (voice) console.warn("Store assistant speech transport failed", { provider, failedFetch: error instanceof TypeError });
     return failure(502, "provider_error", `${label} is currently unavailable.`);
   }
 }

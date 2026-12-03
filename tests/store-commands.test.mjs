@@ -229,6 +229,8 @@ test("pickup wording, floor location and item count cannot silently change what 
     "Put −1 carton of milk on the floor here",
     "Get minus one carton of milk and put it on the floor beside the cart",
     "Deliver two cartons of milk to Customer Service",
+    "Put milk cartons on the floor here",
+    "Deliver milk cartons to Electronics",
     "Get milk from Aisle 8 and put it on the floor here",
     "Put milk on a shelf in Electronics",
   ]) {

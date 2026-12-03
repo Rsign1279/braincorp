@@ -366,7 +366,8 @@ export function isReadOnlyStoreRequest(input) {
 
 const herePattern = /^(?:(?:right |ight |over )?here(?: now)?|(?:right |exactly )?where (?:you are|youre|you started)(?: (?:parked|standing))?(?: (?:right |ight )?now)?|(?:beside|next to) (?:you|the cart)|your current (?:spot|position|location))$/;
 const multipleUnits = /^(?:(?:a |an |one |1 )?(?:case|box|pack|bundle) of |(?:0|[2-9]\d*|1\d+|zero|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|several|both|all|a (?:few|couple(?: of)?))\b)/;
-const asksForMultipleUnits = text => multipleUnits.test(text) && !/^(?:2(?: percent)?|two percent) milk$/.test(text);
+const asksForMultipleUnits = text => /\b(?:cartons|jugs|cases)\b/.test(text)
+  || (multipleUnits.test(text) && !/^(?:2(?: percent)?|two percent) milk$/.test(text));
 
 function oneItemOnly() {
   return reply("unsupported", "The cart can carry one item per trip. Tell me which single item to move.", { handled: true });

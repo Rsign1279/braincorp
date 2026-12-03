@@ -1,12 +1,12 @@
 import { AISLES, DEPARTMENTS, FIXTURES, FLOOR } from "./layout.js";
-import { createStoreMission, STORE_MISSIONS } from "./mission.js";
+import { createStoreInventory, createStoreMission, STORE_MISSIONS } from "./mission.js";
 import { createStoreScene } from "./scene.js";
 import { createCommandDesk } from "./command-desk.js";
 import { createAssistantOrb } from "./assistant-orb.js";
 import { interpretAssociateAction, validateAssistantIntent } from "./assistant-actions.js";
 import { createProviderAgent, AssistantProviderError } from "./provider-agent.js";
 import { createAssistantVoice } from "./assistant-voice.js";
-import { interpretStoreCommand, isReadOnlyStoreRequest, storeCommandHelp } from "./commands.js";
+import { interpretStoreCommand, isReadOnlyStoreRequest, STORE_COMMAND_ITEMS, storeCommandHelp } from "./commands.js";
 import { matchPitchQuestion } from "./pitch-guide.js";
 import { controlPitchRun, getPitchRun, requestPitchRun } from "./pitch-run.js";
 
@@ -89,6 +89,11 @@ function drawPlan(canvas, state) {
     ctx.arc(x, z, 4.5, 0, Math.PI * 2);
     ctx.stroke();
   }
+  ctx.fillStyle = "#a2ddf6";
+  for (const item of state.floorItems) {
+    const [x, z] = point(item.position);
+    ctx.fillRect(x - 2, z - 2, 4, 4);
+  }
   const [x, z] = point(state.position);
   ctx.fillStyle = "#a2f5c9";
   ctx.beginPath();
@@ -121,8 +126,8 @@ function download(blob, filename) {
 }
 
 function saveReport(state, wasCancelled = false) {
-  const { scenario, result, elapsed, visited, counters, checks, dialogue, payload, log, evidence, pathEvidence, mapRevision, inventory } = state;
-  const data = { mode: "simulation", scenario, result: wasCancelled ? "cancelled" : result, simulatedMs: Math.round(elapsed), visited, counters, checks, evidence, pathEvidence, mapRevision, inventory, dialogue, payload, log };
+  const { scenario, result, elapsed, visited, counters, checks, dialogue, payload, log, evidence, pathEvidence, mapRevision, inventory, floorItems, cargo } = state;
+  const data = { mode: "simulation", scenario, result: wasCancelled ? "cancelled" : result, simulatedMs: Math.round(elapsed), visited, counters, checks, evidence, pathEvidence, mapRevision, inventory, floorItems, cargo, dialogue, payload, log };
   download(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), `stocktrace-store-${scenario}.json`);
 }
 
@@ -256,7 +261,9 @@ export function buildStore() {
   const events = find(".ops-events");
   const dialogue = find(".ops-dialogue");
   const camButtons = [...root.querySelectorAll("[data-camera]")];
-  let mission = createStoreMission({ scenario: opt("mission").value });
+  let storeInventory = createStoreInventory();
+  let mission = createStoreMission({ scenario: opt("mission").value, storeInventory });
+  let lastItemId = null;
   let missionOptions = { scenario: opt("mission").value };
   let pending = null;
   let started = false;
@@ -319,23 +326,22 @@ export function buildStore() {
     const finished = typeof state.result === "string" ? state.result : state.result?.summary ?? state.result?.status;
     put("outcome", cancelled ? "Mission cancelled. The cart is holding position." : state.done ? (state.resultSummary || (finished === "complete" ? "Mission complete" : finished === "needs-review" ? "Review required" : finished)) : started ? state.phase : "Run a mission to see its evidence here.");
     put("drive-status", statusText(state.checks?.navigation, state.phaseKind === "hold" ? "Holding position" : state.elapsed ? "Simulating" : "Standing by"));
-    const activeStage = ({ briefing: "plan", travel: "control", shelf: "sense", path: "sense", hold: "predict", stock: "sense", dock: "control" })[state.phaseKind];
+    const activeStage = ({ briefing: "plan", travel: "control", shelf: "sense", path: "sense", hold: "predict", stock: "sense", dock: "control", pickup: "control", drop: "control" })[state.phaseKind];
     for (const el of root.querySelectorAll("[data-drive-stage]")) el.dataset.active = String(el.dataset.driveStage === activeStage);
     for (const el of root.querySelectorAll("[data-count]")) el.textContent = state.counters[el.dataset.count] ?? 0;
     const sensed = state.pathEvidence;
     put("path-sensor", sensed && state.counters.path ? (sensed.status === "occupied" ? `Occupied · ${sensed.rangeM} m` : statusText(sensed.status)) : "Standby");
     const inventory = state.inventory;
-    find(".ops-inventory").hidden = !inventory;
-    if (inventory) {
+    find(".ops-inventory").hidden = !inventory && !state.cargo;
+    if (state.cargo) {
+      put("item", state.cargo.label);
+      put("inventory", { staged: "Awaiting pickup at the service dock", carrying: "On the simulated cart", delivered: "Simulated delivery acknowledged", placed: "Placed on the floor" }[state.cargo.status]);
+    } else if (inventory) {
       put("item", inventory.item);
       const counts = [];
       if (Number.isFinite(inventory.shelf)) counts.push(`Shelf ${inventory.shelf} of ${inventory.expectedShelf} expected`);
       if (Number.isFinite(inventory.reserve)) counts.push(`Reserve ${inventory.reserve}`);
       put("inventory", counts.join(" · ") || "Awaiting a count");
-    } else if (state.cargo) {
-      find(".ops-inventory").hidden = false;
-      put("item", state.cargo.label);
-      put("inventory", { staged: "Awaiting pickup at the service dock", carrying: "On the simulated cart", delivered: "Simulated delivery acknowledged" }[state.cargo.status]);
     }
     put("npu", hardwareStages[state.hardware.npu] ?? statusText(state.hardware.npu));
     put("grounding", hardwareStages[state.hardware.grounding] ?? statusText(state.hardware.grounding));
@@ -364,7 +370,7 @@ export function buildStore() {
         speakReply(item.text);
       }
     }
-    const nextMap = [state.position, state.route, state.trail.length, state.obstacle, state.focus];
+    const nextMap = [state.position, state.route, state.trail.length, state.obstacle, state.focus, state.floorItems];
     if (!map.hidden && (!mapState || nextMap.some((part, i) => part !== mapState[i]))) {
       mapState = nextMap;
       drawPlan(map, state);
@@ -393,7 +399,7 @@ export function buildStore() {
   }
 
   function prepare(options, autostart = false, requested = false) {
-    const nextMission = createStoreMission(options);
+    const nextMission = createStoreMission({ ...options, storeInventory });
     voice.stop();
     spoken.clear();
     mission = nextMission;
@@ -410,6 +416,8 @@ export function buildStore() {
 
   function reset() {
     pending = null;
+    lastItemId = null;
+    storeInventory = createStoreInventory();
     desk.cancelRequest();
     prepare({ scenario: opt("mission").value });
   }
@@ -435,14 +443,16 @@ export function buildStore() {
     if (/\b(?:what (?:just )?happened|last (?:run|result)|pitch (?:result|status)|why did (?:the )?(?:last )?(?:run|demo) (?:hold|pass|fail))\b/i.test(text)) {
       return report && (pitchIsLast || /\bpitch\b/i.test(text)) ? pitchStatus(report) : currentStatus();
     }
+    const referredItem = storeInventory.carrying?.itemId ?? lastItemId;
     const result = interpretAssociateAction(text, pending) ?? interpretStoreCommand(
-      pending?.action === "associate" ? text.replace(/^(?:actually|instead|i meant)[,\s]+/i, "") : text, pending);
+      pending?.action === "associate" ? text.replace(/^(?:actually|instead|i meant)[,\s]+/i, "") : text, pending, referredItem);
     const pitch = matchPitchQuestion(text);
     if (pitch && (result.action === "unsupported" || (result.action === "clarify" && /^(?:what|why|when|where|how|can|is|does|would|did)\b/i.test(text)))) {
       return pitch.answer + (report && ["stale", "wrong-tote", "verification", "fresh-shelf", "partial"].includes(pitch.id) ? " " + pitchStatus(report) : "");
     }
     if (["status", "pause", "resume", "cancel"].includes(result.action) || result.mission === "restock"
-        || pending?.action === "associate" || result.pending?.action === "associate") return dispatch(result);
+        || pending?.action === "associate" || result.pending?.action === "associate"
+        || result.action === "place" || result.pending?.action === "place") return dispatch(result);
 
     const readOnly = isReadOnlyStoreRequest(text);
     const localDispatch = !readOnly && dispatchable.includes(result.action);
@@ -460,7 +470,7 @@ export function buildStore() {
       const reply = await agent.ask(text, {
         signal, history, pending: taskContext,
         context: {
-          mission: state.scenario, phase: state.phase, zoneId: state.focus?.id,
+          mission: state.scenario, phase: state.phase, zoneId: state.focus?.id, lastItemId: referredItem,
           status: currentStatus(), result: state.resultSummary || state.result, ...state.counters,
         },
       });
@@ -485,7 +495,7 @@ export function buildStore() {
     }
   }
 
-  const dispatchable = ["scan", "navigate", "handoff", "mission", "associate"];
+  const dispatchable = ["scan", "navigate", "handoff", "place", "mission", "associate"];
   function dispatch(result) {
     const report = getPitchRun();
     if (!dispatchable.includes(result.action)) pending = result.pending ?? null;
@@ -527,6 +537,7 @@ export function buildStore() {
       case "scan":
       case "navigate":
       case "handoff":
+      case "place":
       case "mission":
       case "associate":
         if (pitchIsLast && report && !report.done) return "The pitch proof is paused. Say “resume” to reopen it or “cancel” to start another task.";
@@ -588,6 +599,11 @@ export function buildStore() {
       mission.advance(dt * Number(opt("speed").value));
       if (mission.state.done) {
         running = false;
+        const { task, evidence } = mission.state;
+        if (["scan", "place"].includes(task?.type)) {
+          const verified = evidence.findLast(frame => frame.identified && frame.sku)?.sku.toLowerCase();
+          if (STORE_COMMAND_ITEMS[verified]?.zoneId) lastItemId = verified;
+        }
         refresh();
         if (fromChat) desk.outcome(currentStatus());
       }

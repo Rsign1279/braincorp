@@ -168,6 +168,7 @@ try {
   await page.addInitScript(installBrowserDoubles);
 
   const requests = [];
+  let groqRateLimited = false;
   const delayedRequest = deferred();
   let pendingResponse;
   await page.route("**/api/store-agent", async route => {
@@ -185,6 +186,10 @@ try {
       authorizedGroq: request.headers().authorization === `Bearer ${groqTestKey}`,
       hasCredentialInBody: [testKey, groqTestKey].some(key => request.postData()?.includes(key)),
     });
+    if (groqRateLimited) {
+      await route.fulfill({ status: 429, json: { code: "rate_limited" } });
+      return;
+    }
     if (body?.kind === "voice") {
       await route.fulfill({ status: 200, contentType: "audio/mpeg", body: Buffer.from("ID3 fixture") });
       return;
@@ -386,6 +391,22 @@ try {
   assert(!await controls(page).chat.textContent().then(content => content.includes(groqTestKey)));
   assert.equal(requests.length, groqFirstRequest + 2, "a key pasted into chat should never be sent");
   results.push("spoken Groq request dispatches the cart to the milk cooler, reports a verified count aloud, and answers a follow-up");
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  groqRateLimited = true;
+  const callsBeforePlacement = requests.length;
+  await send("go get some and put it on the floor");
+  await reply(page, /Where should I set a carton of milk down/i);
+  await send("milk");
+  await reply(page, /Where should I set a carton of milk down/i);
+  await send("where you are ight now");
+  await reply(page, /I’ll get a carton of milk and set it on the floor/i);
+  await reply(page, /I put one carton of milk on the floor beside the spot where I started/i);
+  assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "complete");
+  assert.equal(requests.length, callsBeforePlacement, "floor-placement clarification can finish without Groq");
+  await send("Check for milk");
+  await reply(page, /found 1 carton of milk in the cooler/i);
+  assert.equal(requests.length, callsBeforePlacement + 1, "one rate-limited request uses the verified local scan");
+  results.push("retains milk and resolves the location typo during a Groq rate limit, then scans one remaining carton");
 
   assert.deepEqual(errors, []);
   await page.close();

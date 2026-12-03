@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { capture } from "../web/autonomy/vision.js";
 import { AISLES, DEPARTMENTS, WAYPOINTS, floorContains } from "../web/store/layout.js";
-import { STORE_COMMAND_ITEMS, STORE_COMMAND_ZONES, createStoreMission } from "../web/store/mission.js";
+import { STORE_COMMAND_ITEMS, STORE_COMMAND_ZONES, createStoreInventory, createStoreMission } from "../web/store/mission.js";
 
 const distance = ([a, b], [x, z]) => Math.hypot(a - x, b - z);
 
@@ -151,4 +151,49 @@ test("associate exchanges acknowledge voice and phone requests without moving or
     assert.equal(state.dialogue[0].channel, channel === "voice" ? "voice" : "text");
   }
   assert.throws(() => createStoreMission({ task: { type: "associate", channel: "sms", text: "Hello" } }), /virtual channel/);
+});
+
+test("floor placement picks up verified shelf stock and returns to the accepted cart spot", () => {
+  const storeInventory = createStoreInventory();
+  const task = { type: "place", zoneId: "here", itemId: "milk" };
+  const mission = createStoreMission({ task, storeInventory });
+  const original = mission.state.position;
+  const first = mission.advance(1_000_000);
+  assert.equal(first.result, "complete");
+  assert.equal(first.cargo.status, "placed");
+  assert.equal(first.evidence[0].identified, true);
+  assert.equal(first.evidence[0].sku, "MILK");
+  assert.equal(first.evidence[0].visibleQty, 2);
+  assert.equal(first.floorItems.length, 1);
+  assert.equal(first.floorItems[0].itemId, "milk");
+  assert(floorContains(first.floorItems[0].position));
+  assert(distance(first.floorItems[0].position, original) < 2);
+  assert(distance(first.position, original) < .6);
+  assert.match(first.resultSummary, /put one carton of milk on the floor/);
+
+  const scan = createStoreMission({ task: { type: "scan", zoneId: "milk", itemId: "milk" }, storeInventory }).advance(1_000_000);
+  assert.equal(scan.inventory.shelf, 1);
+  assert.equal(scan.floorItems.length, 1);
+  const second = createStoreMission({ task, storeInventory }).advance(1_000_000);
+  assert.equal(second.result, "complete");
+  assert.equal(second.floorItems.length, 2);
+  assert(distance(...second.floorItems.map(item => item.position)) >= .45);
+  const empty = createStoreMission({ task, storeInventory }).advance(1_000_000);
+  assert.equal(empty.result, "needs-review");
+  assert.match(empty.resultSummary, /both facings are empty/i);
+  assert.equal(empty.floorItems.length, 2);
+});
+
+test("after an interrupted pickup the next placement finishes carrying the same item", () => {
+  const storeInventory = createStoreInventory();
+  const task = { type: "place", zoneId: "here", itemId: "milk" };
+  const pickup = createStoreMission({ task, storeInventory });
+  for (let step = 0; !storeInventory.carrying && step < 2000; step++) pickup.advance(100);
+  assert.equal(pickup.state.cargo?.status, "carrying");
+  assert.throws(() => createStoreMission({ task: { ...task, itemId: "rolled-oats" }, storeInventory }), /already carrying/i);
+  const continued = createStoreMission({ task, initialPosition: pickup.state.position, storeInventory }).advance(1_000_000);
+  assert.equal(continued.result, "complete");
+  assert.equal(continued.evidence.length, 0);
+  assert.equal(storeInventory.pickedByZone.get("milk"), 1);
+  assert.equal(storeInventory.carrying, null);
 });

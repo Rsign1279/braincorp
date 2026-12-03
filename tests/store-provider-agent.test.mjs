@@ -457,3 +457,27 @@ test("the deployed route uses its Groq secret for visitors and reveals only prov
   assert.equal(foreign.status, 403);
   assert.equal(upstream.mock.callCount(), 2);
 });
+
+test("the Groq schema accepts supported floor placement with the cart-position destination", async () => {
+  const placement = { ...fullProposal, action: "place", zoneId: "here", itemId: "milk" };
+  const response = await handleAgentRequest(request({
+    kind: "chat",
+    text: "Right where you are",
+    context: { lastItemId: "milk" },
+    pending: { action: "place", itemId: "milk" },
+  }, { Authorization: `Bearer ${groqKey}` }), {
+    fetchImpl(url, options) {
+      assert.equal(url, "https://api.groq.com/openai/v1/chat/completions");
+      const body = JSON.parse(options.body);
+      const schema = body.response_format.json_schema.schema;
+      assert(schema.properties.action.enum.includes("place"));
+      assert(schema.properties.zoneId.enum.includes("here"));
+      assert.deepEqual(JSON.parse(body.messages[1].content).simulator, {
+        lastItemId: "milk", pending: { action: "place", itemId: "milk", zoneId: null },
+      });
+      return groqOutput(placement);
+    },
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).intent, placement);
+});

@@ -1,4 +1,4 @@
-import { interpretStoreCommand } from "./commands.js";
+import { floorPlacementIntent, interpretStoreCommand } from "./commands.js";
 import { STORE_COMMAND_ITEMS, STORE_COMMAND_ZONES, STORE_MISSIONS } from "./mission.js";
 
 const channels = new Set(["voice", "text", "phone"]);
@@ -52,7 +52,7 @@ export function interpretAssociateAction(input, pending = null) {
   if (!awaiting) return null;
   const storeAction = interpretStoreCommand(source).action;
   if (Object.hasOwn(controls, storeAction)) return null;
-  if (correction.test(source) && ["scan", "navigate", "handoff", "mission"].includes(interpretStoreCommand(text).action)) return null;
+  if (correction.test(source) && ["scan", "navigate", "handoff", "place", "mission"].includes(interpretStoreCommand(text).action)) return null;
   return empty(source)
     ? proposal("clarify", "What should I tell Jordan?", { pending })
     : associateMessage(pending.channel, source);
@@ -95,6 +95,8 @@ export function validateAssistantIntent(intent, pending = null) {
     if (mission === "restock") return proposal("mission", "I’ll open the pitch restock demo.", { mission });
     return proposal("mission", `I’m starting ${STORE_MISSIONS[mission].label.toLowerCase()}.`, { mission });
   }
+
+  if (action === "place") return unused(intent, ["mission"]) ? floorPlacementIntent(itemId, zoneId) : null;
 
   if (["scan", "navigate", "handoff"].includes(action)) {
     if (!zones.has(zoneId) || !unused(intent, ["mission"]) || (itemId != null && !items.has(itemId))) return null;

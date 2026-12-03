@@ -4,7 +4,7 @@ import { AISLES, DEPARTMENTS } from "../web/store/layout.js";
 import { STORE_COMMAND_ITEMS as missionItems } from "../web/store/mission.js";
 import { interpretStoreCommand, isReadOnlyStoreRequest, storeCommandHelp, STORE_COMMAND_ITEMS } from "../web/store/commands.js";
 
-const command = (text, pending) => interpretStoreCommand(text, pending);
+const command = interpretStoreCommand;
 const intent = (text, pending) => {
   const { action, mission, zoneId, itemId } = command(text, pending);
   return Object.fromEntries(Object.entries({ action, mission, zoneId, itemId }).filter(([, value]) => value !== undefined));
@@ -131,4 +131,21 @@ test("explicit negations and examples never authorize a model-dispatched task", 
   for (const text of ["Would you check for milk?", "Tell Jordan don't block Aisle 8", "Tell me how many milk cartons are there"]) {
     assert.equal(isReadOnlyStoreRequest(text), false, text);
   }
+});
+
+test("floor pickup keeps the scanned product and accepts the current-position typo", () => {
+  const first = command("go get some and put it on the floor", null, "milk");
+  assert.equal(first.action, "clarify");
+  assert.match(first.message, /where.*a carton of milk/i);
+  const next = command("milk", first.pending);
+  assert.deepEqual(next.pending, { action: "place", itemId: "milk", zoneId: null });
+  assert.deepEqual(intent("where you are ight now", next.pending), { action: "place", zoneId: "here", itemId: "milk" });
+  assert.deepEqual(intent("Get a carton of milk and put it on the floor at Customer Service"), {
+    action: "place", zoneId: "customer-service", itemId: "milk",
+  });
+  const missing = command("Put some on the floor right here");
+  assert.equal(missing.action, "clarify");
+  assert.match(missing.message, /which product/i);
+  assert.deepEqual(intent("milk", missing.pending), { action: "place", zoneId: "here", itemId: "milk" });
+  assert.equal(isReadOnlyStoreRequest("Don't put milk on the floor"), true);
 });

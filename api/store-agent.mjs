@@ -1,5 +1,5 @@
 import { Readable } from "node:stream";
-import { STORE_COMMAND_ITEMS, STORE_COMMAND_ZONES } from "../web/store/mission.js";
+import { CURRENT_CART_SPOT, STORE_COMMAND_ITEMS, STORE_COMMAND_ZONES } from "../web/store/mission.js";
 import { assistantProviderNames, identifyAssistantProvider, isLoopbackHost, redactAssistantKeys } from "../web/store/assistant-provider.js";
 
 const CHAT_URLS = {
@@ -7,10 +7,10 @@ const CHAT_URLS = {
   groq: "https://api.groq.com/openai/v1/chat/completions",
 };
 const VOICE_URL = "https://api.x.ai/v1/tts";
-const ACTIONS = ["mission", "scan", "navigate", "handoff", "associate", "status", "help", "pause", "resume", "cancel", "clarify"];
+const ACTIONS = ["mission", "scan", "navigate", "handoff", "place", "associate", "status", "help", "pause", "resume", "cancel", "clarify"];
 const MISSIONS = ["sweep", "stock", "path", "assist", "restock"];
 const CHANNELS = ["voice", "text", "phone"];
-const ZONES = STORE_COMMAND_ZONES.map(zone => zone.id);
+const ZONES = [...STORE_COMMAND_ZONES.map(zone => zone.id), CURRENT_CART_SPOT];
 const ITEMS = STORE_COMMAND_ITEMS.map(item => item.id);
 const RESPONSE_KEYS = ["action", "mission", "zoneId", "itemId", "channel", "text", "message"];
 const NO_STORE = {
@@ -49,7 +49,8 @@ A request to go find an item and tell the user if it is there needs one scan wit
 For a stock question, use verified evidence in the simulator context if it answers the question. If the user asks for a fresh check or to go look, choose scan even if there is a prior result. Otherwise run the appropriate scan or clarify. Never invent counts, confirmations, a different product, or a task result.
 Mission IDs: sweep scans all mapped public stops; stock checks the oats shelf and simulated reserve inventory; path handles a blocked walkway;
 assist rehearses customer and associate coordination; restock plays the pitch demo and demonstrates blocked and verified handoffs.
-Use scan or navigate with a valid zone. Include the item ID when checking a known product. Use handoff with both a valid item and destination. If a requested pickup or delivery is missing the destination, ask one short question. If the request needs an unsupported sequence, explain what you can do and ask which task to run first.
+Use scan or navigate with a valid zone. Include the item ID when checking a known product. Use handoff with both a valid item and destination.
+Use place for an explicit request to pick up one known product from its shelf and leave it on the floor. Include the item ID and destination zone. Resolve “it” or “some” from the preceding conversation or simulator.lastItemId. For “right here” or “where you are right now,” use zoneId here with action place only. If a required detail is missing, ask only for that detail. For other unsupported sequences, explain what you can do and ask which task to run first.
 For an explicit request to tell a coworker something, choose associate, channel voice/text/phone and the requested message in text (1–180 characters).
 Phone is an in-store simulated notification. Never supply contact details or propose a real phone call, text or delivery.
 Use clarify when a required reference or task is ambiguous. Set all fields besides action and message to null and ask for the missing value.
@@ -119,12 +120,13 @@ function safeContext(context, pending) {
     }
     if (MISSIONS.includes(context.mission)) state.mission = context.mission;
     if (ZONES.includes(context.zoneId)) state.zoneId = context.zoneId;
+    if (ITEMS.includes(context.lastItemId)) state.lastItemId = context.lastItemId;
     for (const name of ["shelves", "path", "stock", "handoffs", "replans"]) {
       const value = context[name];
       if (Number.isSafeInteger(value) && value >= 0 && value <= 10000) state[name] = value;
     }
   }
-  if (record(pending) && ["handoff", "navigate", "scan"].includes(pending.action)) {
+  if (record(pending) && ["handoff", "place", "navigate", "scan"].includes(pending.action)) {
     state.pending = {
       action: pending.action,
       itemId: ITEMS.includes(pending.itemId) ? pending.itemId : null,

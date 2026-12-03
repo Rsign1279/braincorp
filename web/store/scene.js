@@ -194,7 +194,14 @@ async function cartVisual(parent, shadeMaterial) {
   piece(sample, box, material(0xbda674), [.14, .13, .115], [0, .065, 0]);
   piece(sample, box, material(0xddd6b0), [.04, .132, .116], [0, .065, 0]);
   piece(sample, box, material(0xf4ecda), [.078, .04, .002], [.002, .078, .059]);
-  return { group, pivots, lens, lensMount, lamp, scannerHead, sample, modelSource };
+  const milkSample = new T.Group();
+  milkSample.visible = false;
+  milkSample.position.copy(sample.position);
+  anchor.add(milkSample);
+  piece(milkSample, box, material(0xf0f5eb), [.12, .15, .12], [0, .075, 0]);
+  piece(milkSample, box, material(0x2c81a8), [.122, .066, .122], [0, .062, 0]);
+  piece(milkSample, cylinder, material(0x2c81a8), [.04, .024, .04], [0, .161, 0]);
+  return { group, pivots, lens, lensMount, lamp, scannerHead, sample, milkSample, modelSource };
 }
 
 function actor(scene, shadeMaterial, role) {
@@ -453,6 +460,9 @@ export async function createStoreScene(canvas) {
   const deliveredSample = robot.sample.clone();
   deliveredSample.visible = false;
   scene.add(deliveredSample);
+  const floorSamples = new T.Group();
+  scene.add(floorSamples);
+  let visibleFloorItems;
   const ring = addMarker(group, mint, .65, .585, .93);
   const pulse = addMarker(group, mint, .88, .852, .85);
   const pin = addMarkLabel(group);
@@ -614,7 +624,21 @@ export async function createStoreScene(canvas) {
     const pitchError = pitch - robot.scannerHead.rotation.x;
     const headMoving = Math.abs(pitchError) > .001;
     robot.scannerHead.rotation.x += newPose || !headMoving ? pitchError : pitchError * (1 - Math.exp(-step * 12));
-    robot.sample.visible = state.cargo?.status === "carrying";
+    const carrying = state.cargo?.status === "carrying";
+    robot.milkSample.visible = carrying && state.cargo.itemId === "milk";
+    robot.sample.visible = carrying && state.cargo.itemId !== "milk";
+    if (state.floorItems !== visibleFloorItems) {
+      visibleFloorItems = state.floorItems;
+      floorSamples.clear();
+      for (const item of visibleFloorItems ?? []) {
+        const sample = (item.itemId === "milk" ? robot.milkSample : robot.sample).clone();
+        sample.traverse(object => object.layers.set(0));
+        sample.visible = true;
+        sample.scale.setScalar(2);
+        sample.position.set(item.position[0], .018, item.position[1]);
+        floorSamples.add(sample);
+      }
+    }
     const recipient = state.actors?.coworker;
     deliveredSample.visible = state.cargo?.status === "delivered" && Boolean(recipient);
     if (deliveredSample.visible) deliveredSample.position.set(recipient.position[0] - .22, .02, recipient.position[1] + .22);

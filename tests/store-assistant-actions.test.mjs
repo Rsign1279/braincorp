@@ -103,3 +103,13 @@ test("read-only model replies discard incidental action parameters", () => {
     assert.equal(result.zoneId, undefined);
   }
 });
+
+test("only floor placement can target the cart’s current position, for a mapped shelf product", () => {
+  const place = validateAssistantIntent({ action: "place", zoneId: "here", itemId: "milk" });
+  assert.equal(place?.action, "place");
+  assert.equal(place?.zoneId, "here");
+  for (const action of ["scan", "navigate", "handoff"]) {
+    assert.equal(validateAssistantIntent({ action, zoneId: "here" }), null);
+  }
+  assert.equal(validateAssistantIntent({ action: "place", zoneId: "here", itemId: "cereal" }), null);
+});

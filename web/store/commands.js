@@ -1,5 +1,5 @@
 import { AISLES, DEPARTMENTS } from "./layout.js";
-import { STORE_COMMAND_ITEMS as missionItems, STORE_COMMAND_ZONES } from "./mission.js";
+import { CURRENT_CART_SPOT, STORE_COMMAND_ITEMS as missionItems, STORE_COMMAND_ZONES } from "./mission.js";
 
 export const storeCommandHelp = [
   "Scan the whole store",
@@ -9,6 +9,7 @@ export const storeCommandHelp = [
   "Check reserve stock for oats",
   "Find rechargeable AA batteries",
   "Check if the milk is in stock",
+  "Get milk and put it on the floor right here",
   "Drop off oats at Customer Service",
   "Assist a customer",
   "Run the pitch restock demo",
@@ -146,7 +147,39 @@ function scanItem(raw, source = "") {
 export function isReadOnlyStoreRequest(input) {
   const text = normalize(input).replace(/^(?:hey |ok |okay )?stock\s?trace\s+/, "").replace(/^please /, "");
   return /^(?:what (?:would|could) happen|what if|suppose|hypothetically|(?:show me|explain) how to|repeat|quote)\b/.test(text)
-    || /^(?:(?:could|would|can|will) you )?(?:dont|do not|never|i dont want you to|i do not want you to) (?:actually )?(?:go|move|drive|navigate|check|scan|find|get|fetch|deliver|bring|take|contact|message|notify|run|start)\b/.test(text);
+    || /^(?:(?:could|would|can|will) you )?(?:dont|do not|never|i dont want you to|i do not want you to) (?:actually )?(?:go|move|drive|navigate|check|scan|find|get|fetch|deliver|bring|take|put|set|place|leave|contact|message|notify|run|start)\b/.test(text);
+}
+
+function placementZone(raw) {
+  const text = bare(raw.replace(/^(?:at|by|in|to)\s+/, ""));
+  if (/^(?:(?:right |ight )?here(?: now)?|where (?:you are|youre)(?: parked)?(?: (?:right |ight )?now)?|your current (?:spot|position|location))$/.test(text)) {
+    return CURRENT_CART_SPOT;
+  }
+  const matches = destination(raw);
+  return matches.length === 1 ? matches[0].id : null;
+}
+
+function placeOnFloor(rawItem, rawZone, { previous, lastItemId } = {}) {
+  const reference = /^(?:some|it|them|one|the item|that|this)$/.test(rawItem);
+  const chosenItem = rawItem
+    ? itemId(rawItem) ?? (reference ? previous?.itemId ?? lastItemId : null)
+    : previous?.itemId;
+  const item = STORE_COMMAND_ITEMS[chosenItem]?.zoneId ? chosenItem : null;
+  const zone = rawZone ? placementZone(rawZone) : previous?.zoneId ?? null;
+  const pending = { action: "place", itemId: item, zoneId: zone };
+  if (!item) return reply("clarify", "Which product should I pick up from the shelf?", { pending });
+  const label = item === "milk" ? "a carton of milk" : `one unit of ${STORE_COMMAND_ITEMS[item].label}`;
+  if (!zone) return reply("clarify", `Where should I set ${label} down? Say “right here” or name a mapped aisle or department.`, { pending });
+  return floorPlacementIntent(item, zone);
+}
+
+export function floorPlacementIntent(itemId, zoneId) {
+  const item = STORE_COMMAND_ITEMS[itemId];
+  const zone = byZoneId.get(zoneId);
+  if (!item?.zoneId || (!zone && zoneId !== CURRENT_CART_SPOT)) return null;
+  const label = itemId === "milk" ? "a carton of milk" : `one unit of ${item.label}`;
+  const spot = zone ? `at ${zoneLabel(zone)}` : "beside the spot where I’m parked";
+  return reply("place", `I’ll get ${label} and set it on the floor ${spot}.`, { itemId, zoneId });
 }
 
 function delivery(text, previous = {}) {
@@ -198,7 +231,7 @@ const missions = [
   ["restock", /^(?:(?:run|start|play|show) (?:me )?(?:the )?(?:pitch |standard )?restock(?: demo| mission)?|pitch(?: restock)? demo|restock demo)$/, "Opening the pitch restock demo."],
 ];
 
-export function interpretStoreCommand(input, pending = null) {
+export function interpretStoreCommand(input, pending = null, lastItemId = null) {
   const text = normalize(input)
     .replace(/^(?:hey |ok |okay )?stock\s?trace\s+/, "")
     .replace(/^(?:(?:can|could|would|will) you\s+)?(?:please\s+)?/, "")
@@ -220,6 +253,12 @@ export function interpretStoreCommand(input, pending = null) {
 
   for (const [mission, pattern, message] of missions) {
     if (pattern.test(text)) return reply("mission", message, { mission });
+  }
+
+  const floorRequest = /^(?:go )?(?:get|grab|pick up|fetch|collect) (.+?) (?:and|then) (?:put|set|place|leave) (?:it|them|some) (?:on|onto) (?:the )?floor(?: (.+))?$/.exec(text)
+    ?? /^(?:put|set|place|leave) (.+?) (?:on|onto) (?:the )?floor(?: (.+))?$/.exec(text);
+  if (floorRequest) {
+    return placeOnFloor(floorRequest[1], floorRequest[2] ?? "", { lastItemId });
   }
 
   const drop = /^(?:drop\s*off|deliver|bring|hand\s*off|take)(?:\s+(.+))?$/.exec(text);
@@ -252,6 +291,10 @@ export function interpretStoreCommand(input, pending = null) {
     return scanItem(place) ?? forZone("scan", place);
   }
 
+  if (pending?.action === "place" && !isReadOnlyStoreRequest(input)) {
+    const productReply = itemId(text);
+    return placeOnFloor(productReply ? text : "", productReply ? "" : text, { previous: pending, lastItemId });
+  }
   if (pending?.action === "handoff") return delivery(text, pending);
   if (pending?.action === "scan" && STORE_COMMAND_ITEMS[pending.itemId]) {
     return scanItem(STORE_COMMAND_ITEMS[pending.itemId].label, text);

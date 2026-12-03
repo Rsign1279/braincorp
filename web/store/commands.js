@@ -514,8 +514,12 @@ function pilotRequest(input, text, pending, lastItemId) {
   }
   if (!matched && /^(?:(?:go|move|navigate|scan|check|find|inspect|put|place|return|show|take|drop|tell|notify|run|search|help|where|what|how)\b)/.test(text)) return null;
   const policy = PILOT_OPERATIONS[operation];
-  if (policy.qty && /(?:[-+−–—]\s*\d+|\b(?:negative|minus)\s+\d+|\b\d+\s*[.,/]\s*\d+)\s+(?:units?|cases?|items?|cartons?|totes?|packs?)\b/i.test(String(input))) {
-    return reply("clarify", "Give me a positive whole number of units before I move stock.", { pending });
+  if (policy.qty) {
+    const fractional = /(?:[-+−–—]\s*\d+|\b(?:negative|minus)\s+\d+|\b\d+\s*[.,/]\s*\d+|\b\d+e[+-]?\d+)\s+(?:units?|cases?|items?|cartons?|totes?|packs?)\b/i;
+    const differentMeasure = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|half|a)\s+(?:dozens?|hundred|thousand|kg|kilograms?|grams?|lbs?|pounds?|ounces?|litres?|liters?|cases?|totes?)\b/i;
+    if (fractional.test(String(input)) || differentMeasure.test(text)) {
+      return reply("clarify", "Give me a positive whole number of sellable units before I move stock.", { pending });
+    }
   }
   const zones = new Map();
   const allLocations = operation === "find-stock" &&
@@ -556,7 +560,7 @@ function pilotRequest(input, text, pending, lastItemId) {
     }
   }
   const references = policy.ref ? [...new Set((String(input).toUpperCase().match(/\b(?:SHIP(?:MENT)?|TOTE|PALLET|CART|JACK|EQUIP(?:MENT)?|ORDER|LOT|MLK|OAT|RECALL|HOLD|TASK|REQUEST|HAZARD|DAMAGE|INCIDENT|WALK|GLASS|EXIT|FIX|STAGE|WORK|BIN|O|PO|CHK|GO|CASE|ALERT|REQ|SUPPLY|MISPLACED|REPLAY|DISP|SIGN|ACCESS|SPILL)-(?:[A-Z0-9]+)(?:-[A-Z0-9]+){0,2}\b/g) ?? []))] : [];
-  const rawQuantity = policy.qty && /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:units?|cases?|items?|cartons?|totes?|packs?)\b/.exec(text)?.[1];
+  const rawQuantity = policy.qty && /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:units?|items?|cartons?|packs?)\b/.exec(text)?.[1];
   const qty = rawQuantity ? /^\d+$/.test(rawQuantity) ? Number(rawQuantity) : cardinal.indexOf(rawQuantity) + 1 : null;
   if (!matched && !products.size && !zones.size && !references.length && !qty) return null;
   const same = draft?.operation === operation ? draft : {};
@@ -642,10 +646,10 @@ export function interpretStoreCommand(input, pending = null, lastItemId = null, 
   if (exactSku && !Object.hasOwn(STORE_COMMAND_ITEMS, exactSku)) {
     return reply("unsupported", "That exact SKU isn’t in the simulator’s catalog.", { handled: true, pending });
   }
-  if (/^(?:let me )?(?:take over|manual hold|manual takeover)(?: (?:the |of the )?(?:cart|robot|steering|controls?))?$/.test(text)) {
+  if (/^(?:let me |i (?:need|want) to )?(?:take over|manual hold|manual takeover)(?: (?:the |of the )?(?:cart|robot|steering|controls?))?$/.test(text)) {
     return reply("takeover", "Holding position for you.", { pending });
   }
-  const reroute = /^(?:re ?route|change (?:the |my )?(?:route|destination)) (?:the (?:cart|robot) )?(?:to|towards?) (.+)$/.exec(text);
+  const reroute = /^(?:re ?route|change (?:the |my )?(?:route|destination)) (?:(?:the (?:cart|robot)|it) )?(?:to|towards?) (.+)$/.exec(text);
   if (reroute) {
     const locations = destination(reroute[1]);
     return locations.length === 1 ? reply("reroute", "I’ll replan to the requested stop.", { zoneId: locations[0].id })

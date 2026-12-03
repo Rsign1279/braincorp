@@ -322,6 +322,13 @@ const naturalRequests = [
   ["Could you see if we have any extra oats anywhere in the back?", { action: "pilot", operation: "find-stock", itemId: "rolled-oats", zoneId: "stockroom" }],
   ["Before I go, tell me what is pending for the next shift", { action: "pilot", operation: "shift-summary" }],
   ["Find everything we’re still waiting to bring out from receiving, including pallets", { action: "pilot", operation: "waiting-stock", zoneId: "dock" }],
+  ["Could you reroute it to Toys?", { action: "reroute", zoneId: "toys" }],
+  ["I need to take over the robot now", { action: "takeover" }],
+  ["Restock 1e2 units of oats", { action: "clarify" }],
+  ["Restock 3 dozen units of oats", { action: "clarify" }],
+  ["Restock 3 kg of oats", { action: "clarify" }],
+  ["Restock 2 cases of oats", { action: "clarify" }],
+  ["Restock 3 cartons of oats", { action: "pilot", operation: "restock-stock", qty: 3 }],
 ];
 
 for (const [phrase, expected] of naturalRequests) {

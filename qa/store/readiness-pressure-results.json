@@ -9,16 +9,16 @@
     "liveStore": false
   },
   "operations": 72,
-  "cases": 1594,
-  "passed": 1594,
+  "cases": 1601,
+  "passed": 1601,
   "failed": 0,
   "assertionScore": 100,
   "simulatedMs": 43371201,
-  "wallMs": 24302,
+  "wallMs": 29338,
   "endurance": {
     "targetSimulatedMs": 10800000,
     "elapsedSimulatedMs": 11209383,
-    "wallMs": 5748,
+    "wallMs": 7755,
     "missions": 37,
     "byScenario": {
       "sweep": 8,
@@ -29,7 +29,7 @@
     }
   },
   "pressure": {
-    "cases": 198,
+    "cases": 205,
     "failures": [],
     "scenarios": [
       {
@@ -1018,6 +1018,41 @@
         "passed": true
       },
       {
+        "area": "plain English",
+        "case": "Could you reroute it to Toys?",
+        "passed": true
+      },
+      {
+        "area": "plain English",
+        "case": "I need to take over the robot now",
+        "passed": true
+      },
+      {
+        "area": "plain English",
+        "case": "Restock 1e2 units of oats",
+        "passed": true
+      },
+      {
+        "area": "plain English",
+        "case": "Restock 3 dozen units of oats",
+        "passed": true
+      },
+      {
+        "area": "plain English",
+        "case": "Restock 3 kg of oats",
+        "passed": true
+      },
+      {
+        "area": "plain English",
+        "case": "Restock 2 cases of oats",
+        "passed": true
+      },
+      {
+        "area": "plain English",
+        "case": "Restock 3 cartons of oats",
+        "passed": true
+      },
+      {
         "area": "endurance",
         "case": "one cart and ledger run for three accelerated simulated hours",
         "passed": true
@@ -1065,7 +1100,7 @@
     "failed": 0,
     "simulatedMs": 26238669,
     "failures": [],
-    "wallMs": 14871,
+    "wallMs": 16273,
     "simulationAssertionScore": 100,
     "categories": {
       "legacy commands": {

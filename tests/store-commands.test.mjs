@@ -78,6 +78,18 @@ test("keeps the known half of a handoff while asking for the missing half", () =
   assert.match(command("Drop it off").message, /what.*and where/i);
 });
 
+test("a current-position request clears the previous delivery destination", () => {
+  const previous = command("Bring something to Customer Service").pending;
+  assert.equal(previous.zoneId, "customer-service");
+  for (const text of ["Bring milk here", "Bring me milk right here"]) {
+    const reply = command(text, previous);
+    assert.equal(reply.action, "clarify", text);
+    assert.equal(reply.pending.zoneId, null, text);
+    assert.match(reply.message, /floor drop here/i);
+    assert.deepEqual(intent("Put it on the floor here", reply.pending), { action: "place", itemId: "milk", zoneId: "here" });
+  }
+});
+
 test("lets a clarification correct either the intended item or destination", () => {
   const ambiguous = command("Drop off oats at the men’s department");
   assert.equal(ambiguous.action, "clarify");
@@ -213,6 +225,9 @@ test("pickup wording, floor location and item count cannot silently change what 
   for (const text of [
     "Put a case of milk on the floor here",
     "Put zero cartons of milk on the floor here",
+    "Bring -1 carton of milk to Customer Service",
+    "Put −1 carton of milk on the floor here",
+    "Get minus one carton of milk and put it on the floor beside the cart",
     "Deliver two cartons of milk to Customer Service",
     "Get milk from Aisle 8 and put it on the floor here",
     "Put milk on a shelf in Electronics",
@@ -246,6 +261,16 @@ test("quoted, hypothetical and negative instructions never start a task or move 
     "What happens when you scan the milk shelf?",
     "What does StockTrace do when it scans a shelf?",
     "What are your limits in this sandbox?",
+    "Where is Electronics?",
+    "Can you tell me where aisle 8 is?",
+    "Which way is Electronics?",
+    "Are you able to go to Electronics?",
+    "I don’t want the cart to move",
+    "Would you mind not moving?",
+    "You shouldn’t scan aisle 8",
+    "The phrase ‘Go to Electronics’ is an example",
+    "Where would you go to check the milk?",
+    "You can go to Electronics, but only after I say start.",
     "If you were to scan Aisle 8",
     "Could you tell me why you would move to Electronics?",
     "Scan aisle 8; do not do it yet",
@@ -257,6 +282,9 @@ test("quoted, hypothetical and negative instructions never start a task or move 
   assert.equal(command("Can you pause it?").action, "pause");
   assert.equal(command("Resume the cart").action, "resume");
   assert.equal(command("Stop what you're doing").action, "cancel");
+  assert.equal(command("Can you stop moving?").action, "cancel");
+  assert.equal(command("Freeze").action, "cancel");
+  assert.deepEqual(intent("Where is the milk?"), { action: "scan", itemId: "milk", zoneId: "milk" });
   assert.deepEqual(intent("Never mind, go to Electronics"), { action: "navigate", zoneId: "electronics" });
   for (const text of ["Scan aisle -1", "Scan aisle –1", "Go to aisle－１", "Scan aisle -①"]) {
     assert.equal(command(text).action, "clarify", text);

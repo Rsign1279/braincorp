@@ -42,7 +42,10 @@ export function createAssistantVoice(agent, onSpeaking, browser = globalThis, on
         worker.removeEventListener("error", fail);
         complete(value);
       }
-      function cancel() { settle(reject, signal.reason); }
+      function cancel() {
+        worker.postMessage({ id, cancel: true });
+        settle(reject, signal.reason);
+      }
       function fail() {
         worker.terminate();
         localWorker = undefined;

@@ -43,11 +43,22 @@ try {
   await send("Cancel");
   await answer(/mission cancelled/i);
 
+  await send("Go to the entrance");
+  await answer(/which one.*west entrance or east entrance/i);
+  propose = () => ({ intent: { action: "navigate", zoneId: "entrance-east" }, message: "I’ll choose the East entrance." });
+  await send("I don’t know");
+  await answer(/which one.*west entrance or east entrance/i);
+  assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "cancelled");
+  assert.equal(requests.at(-1).pending.action, "navigate");
+  await send("Cancel");
+  await answer(/request cleared/i);
+  const callsBeforeClarification = requests.length;
+
   await send("Tell Jordan");
   await answer(/what should i tell Jordan/i);
   await send("Scan aisle 4");
   await answer(/scanning aisle 4/i);
-  assert.equal(requests.length, 0);
+  assert.equal(requests.length, callsBeforeClarification);
   await send("Cancel");
   await answer(/mission cancelled/i);
 
@@ -58,8 +69,8 @@ try {
   await answer(/my name is stocktrace/i);
   await send("East entrance");
   await answer(/navigating to east entrance/i);
-  assert.equal(requests.length, 1);
-  assert.equal(requests[0].pending.action, "navigate");
+  assert.equal(requests.length, callsBeforeClarification + 1);
+  assert.equal(requests.at(-1).pending.action, "navigate");
   await send("Cancel");
   await answer(/mission cancelled/i);
 
@@ -92,7 +103,16 @@ try {
   await page.locator('[data-action="close-telemetry"]').click();
   propose = () => ({ intent: { action: "navigate", zoneId: "electronics" }, message: "I’ll navigate." });
   await send("Survey where the televisions are displayed");
+  await answer(/do you want me to drive to electronics.*confirm/i);
+  assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "cancelled");
+  await send("No");
+  await answer(/keep the cart where it is/i);
+  await send("Survey where the televisions are displayed");
+  await answer(/do you want me to drive to electronics.*confirm/i);
+  const beforeConfirmation = requests.length;
+  await send("Yes");
   await answer(/arrived at electronics/i);
+  assert.equal(requests.length, beforeConfirmation, "confirmation dispatches the displayed task without asking the provider again");
   assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "complete");
 
   await send("Get milk from Electronics and check if it’s there");
@@ -104,7 +124,7 @@ try {
   assert.equal(requests.at(-1).context.lastItemId, null);
 
   assert.deepEqual(errors, []);
-  console.log("Passed dispatch checks for local precedence, follow-ups, negation, late provider replies, valid provider routing, and wrong-item evidence.");
+  console.log("Passed dispatch checks for local precedence, ambiguous follow-ups, negation, late provider replies, explicit confirmation, and wrong-item evidence.");
 } finally {
   await browser.close();
 }

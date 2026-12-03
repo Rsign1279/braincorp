@@ -3,12 +3,57 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { setImmediate as settleEvents } from "node:timers/promises";
 import { SerialProtocol, CradleSimulator } from "../firmware/host/serialProtocol.mjs";
 import { createLineFramer } from "../app/lib/serial-framing.mjs";
 import { createSerialSession } from "../app/lib/serial-session.mjs";
+import { createCartSerialClient } from "../app/lib/web-serial.mjs";
 
 const ino = readFileSync(new URL("../firmware/stocktrace_cradle/stocktrace_cradle.ino", import.meta.url), "utf8");
 const enc = new TextEncoder();
+
+test("pipeline: an old port disconnect cannot close its replacement", async t => {
+  class Port extends EventTarget {
+    closeCount = 0;
+    async open() {
+      this.readable = new ReadableStream({
+        start: controller => controller.enqueue(enc.encode('{"t":"hello","fw":"0.1.0"}\n')),
+      });
+    }
+    async close() { this.closeCount++; }
+  }
+  const oldPort = new Port();
+  const newPort = new Port();
+  const available = [oldPort, newPort];
+  const navigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { serial: { requestPort: async () => available.shift() } },
+  });
+  t.after(() => {
+    if (navigator) Object.defineProperty(globalThis, "navigator", navigator);
+    else delete globalThis.navigator;
+  });
+  const client = createCartSerialClient();
+  try {
+    await client.connect();
+    await settleEvents();
+    assert.equal(client.session.getState().status, "live");
+    await client.disconnect();
+    await client.connect();
+    await settleEvents();
+    oldPort.dispatchEvent(new Event("disconnect"));
+    await settleEvents();
+    assert.equal(client.session.getState().status, "live");
+    assert.equal(newPort.closeCount, 0);
+    newPort.dispatchEvent(new Event("disconnect"));
+    await settleEvents();
+    assert.equal(client.session.getState().status, "disconnected");
+    assert.equal(newPort.closeCount, 1);
+  } finally {
+    await client.disconnect();
+  }
+});
 
 function settle(sim, bay, g, n = SerialProtocol.STABLE_SAMPLES) {
   const out = [];

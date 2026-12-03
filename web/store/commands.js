@@ -186,13 +186,18 @@ export function isReadOnlyStoreRequest(input) {
   const openingQuote = raw.search(/["'“‘]/);
   const prefix = openingQuote >= 0 ? normalize(raw.slice(0, openingQuote)) : null;
   const quoted = prefix === "" || prefix && /^(?:(?:(?:hey|ok|okay) )?stock\s?trace |(?:actually|please|(?:can|could|would|will) you) )+$/.test(`${prefix} `);
-  return Boolean(quoted)
+  const asksLocation = /^(?:where (?:is|are)|tell me where)\b/.test(text)
+    && !/^(?:where are you|where is (?:the )?(?:cart|robot))$/.test(text)
+    && !itemId(stockSubject(text)?.product ?? "");
+  return Boolean(quoted) || asksLocation
     || /^(?:what (?:would|could|will) happen|what happens|what if|if (?:i|you|the cart)|(?:would|can|could) (?:the cart|stocktrace)|is (?:the cart|stocktrace) allowed|suppose|imagine|hypothetically|(?:just )?(?:repeat|quote|say)|i (?:said|did not say)|for example|without (?:moving|doing))\b/.test(text)
     || (/^what (?:do|does|are|is|can)\b/.test(text) && !/^(?:what can you do|what are you doing|what can i (?:say|ask))$/.test(text))
     || /^(?:(?:show me|tell me|explain(?: to me)?|describe) )?(?:why|how\b(?! (?:many|much)\b))\b/.test(text)
     || /^(?:whats your (?:name|purpose)|who are you|tell me about (?:yourself|stocktrace)|(?:hello|hi|hey|thanks|thank you|good (?:morning|afternoon|evening))$)\b/.test(text)
+    || /^(?:where (?:would|should|could) you|which way|are you (?:able|allowed)|the (?:phrase|command|request)|mind not|you (?:shouldnt|mustnt|neednt)|i (?:dont|do not) want (?:the )?(?:cart|robot|stocktrace) to)\b/.test(text)
     || /^(?:dont|do not|never(?! mind$)|not|i (?:dont|do not) (?:want|need) you to|no need to|hold off)\b/.test(text)
     || /\bbut (?:dont|do not|never) (?:actually )?(?:do it|start|run it|move|execute)\b/.test(text)
+    || /\b(?:only )?after (?:i|we) (?:say|confirm|tell you|give you)\b/.test(text)
     || /[;,]\s*(?:don['’]t|do not|never) (?:actually )?(?:do it|start|run it|move|execute)\b/i.test(raw);
 }
 
@@ -261,7 +266,7 @@ function delivery(text, previous = {}, lastItemId) {
   const statedDestination = choicesFor(address ? address[1] : text, previous.choices);
   const statedItem = itemId(rawItem);
   const omittedItem = !rawItem || itemReference.test(rawItem);
-  if (address || statedDestination.length) zone = statedDestination.length === 1 ? statedDestination[0].id : null;
+  if (address || statedDestination.length || here) zone = statedDestination.length === 1 ? statedDestination[0].id : null;
   if (statedItem) item = statedItem;
   else if (itemReference.test(rawItem) && rawItem !== "something") item ??= lastItemId;
   else if (!omittedItem && (address || !statedDestination.length)) item = null;
@@ -272,7 +277,7 @@ function delivery(text, previous = {}, lastItemId) {
     });
   }
 
-  const choices = statedDestination.length > 1 ? statedDestination.map(value => value.id) : previous.choices;
+  const choices = statedDestination.length > 1 ? statedDestination.map(value => value.id) : here ? null : previous.choices;
   const pending = { action: "handoff", itemId: item ?? null, zoneId: zone ?? null, ...(choices && { choices }) };
   if (here && item) {
     return reply("clarify", `For a floor drop here, say “Put ${STORE_COMMAND_ITEMS[item].label} on the floor here.” For a handoff, name a mapped stop.`, { pending });
@@ -365,10 +370,12 @@ export function interpretStoreCommand(input, pending = null, lastItemId = null) 
     }
   }
   if (/^(?:pause|hold|wait) (?:there|on|for (?:a|one) (?:second|moment))$/.test(text)) return reply("pause", "Pausing the cart.", { pending });
-  if (/^stop what (?:youre|you are) doing$/.test(text)) {
+  if (/^(?:freeze|stop (?:moving|for now|what (?:youre|you are) doing))$/.test(text)) {
     return reply("cancel", "Canceling the current request.");
   }
   const signedText = String(input ?? "").normalize("NFKD");
+  const signedItem = /\b(?:get|grab|fetch|pick up|collect|bring|take|deliver|drop(?: off)?|put|set|place|leave)\s+(?:me\s+)?(?:[-−–—]\s*|(?:minus|negative)\s+)(?:\d+|one|two|three)\b/i;
+  if (signedItem.test(signedText)) return oneItemOnly();
   if (/\b(?:aisle|isle)(?:\s+[-−–—]|[−–—]|-(?!\d{2}\b))\s*\d/i.test(signedText)
       || ["scan", "navigate", "place", "handoff"].includes(pending?.action) && /^\s*[-−–—]\s*\d/.test(signedText)) {
     return reply("clarify", "Aisle numbers run from 1 to 14. Which aisle should I use?", { pending });

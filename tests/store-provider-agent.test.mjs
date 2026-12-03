@@ -5,9 +5,12 @@ import deploymentAgent, { handleAgentRequest, handleNodeRequest } from "../api/s
 import { createProviderAgent, AssistantProviderError } from "../web/store/provider-agent.js";
 
 const origin = "https://stocktrace.example";
-const wav = new Uint8Array(46);
-wav.set(Buffer.from("RIFF"), 0);
-wav.set(Buffer.from("WAVE"), 8);
+const wav = Uint8Array.from(Buffer.from(
+  "524946462600000057415645" + // RIFF/WAVE container
+  "666d74201000000001000100c05d000080bb000002001000" + // 24 kHz mono PCM
+  "64617461020000000100", // One sample
+  "hex",
+));
 const path = "/api/store-agent";
 const key = "xai-mock-provider-key-012345";
 const authorization = `Bearer ${key}`;
@@ -197,6 +200,14 @@ test("shared Groq key generates WAV speech through the fixed Troy voice", async 
   assert.equal(response.headers.get("content-type"), "audio/wav");
   assert.equal(response.headers.get("cache-control"), "private, no-store");
   assert.deepEqual(new Uint8Array(await response.arrayBuffer()), wav);
+});
+
+test("Groq WAV validation rejects a header without playable samples", async () => {
+  const response = await handleAgentRequest(request({ kind: "voice", text: "Ready." }, {
+    Authorization: `Bearer ${groqKey}`,
+  }), { fetchImpl: () => new Response(wav.slice(0, -2)) });
+  assert.equal(response.status, 502);
+  assert.equal((await response.json()).code, "invalid_audio");
 });
 
 test("Groq model terms trigger a specific voice fallback without exposing the provider body", async () => {

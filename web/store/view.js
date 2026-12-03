@@ -3,7 +3,7 @@ import { createStoreInventory, createStoreMission, STORE_MISSIONS } from "./miss
 import { createStoreScene } from "./scene.js";
 import { createCommandDesk } from "./command-desk.js";
 import { createAssistantOrb } from "./assistant-orb.js";
-import { interpretAssociateAction, validateAssistantIntent } from "./assistant-actions.js";
+import { describeAssistantIntent, interpretAssociateAction, validateAssistantIntent } from "./assistant-actions.js";
 import { createProviderAgent, AssistantProviderError } from "./provider-agent.js";
 import { createAssistantVoice } from "./assistant-voice.js";
 import { interpretStoreCommand, isReadOnlyStoreRequest, STORE_COMMAND_ITEMS, storeCommandHelp } from "./commands.js";
@@ -266,6 +266,7 @@ export function buildStore() {
   let lastItemId = null;
   let missionOptions = { scenario: opt("mission").value };
   let pending = null;
+  let proposedCommand = null;
   let started = false;
   let cancelled = false;
   let fromChat = false;
@@ -416,6 +417,7 @@ export function buildStore() {
 
   function reset() {
     pending = null;
+    proposedCommand = null;
     lastItemId = null;
     storeInventory = createStoreInventory();
     desk.cancelRequest();
@@ -440,6 +442,14 @@ export function buildStore() {
 
   async function command(text, { signal, history } = {}) {
     if (signal?.aborted) return;
+    const previousProposal = proposedCommand;
+    proposedCommand = null;
+    if (previousProposal && /^(?:yes(?:[, ]+please|[, ]+go ahead)?|confirm|go ahead|do it)[.!?]*$/i.test(text.trim())) {
+      return dispatch(previousProposal);
+    }
+    if (previousProposal && /^(?:no(?:[, ]+thanks)?|nope|not now)[.!?]*$/i.test(text.trim())) {
+      return "I’ll keep the cart where it is.";
+    }
     const report = getPitchRun();
     const associate = interpretAssociateAction(text, pending);
     const readOnly = !associate?.explicit && isReadOnlyStoreRequest(text);
@@ -462,12 +472,13 @@ export function buildStore() {
     if (associate?.action === "clarify" || (!readOnly && (result.action !== "unsupported" || result.handled))) return dispatch(result);
 
     const idleReply = "No new task started. Tell me when you want me to run it.";
+    const taskContext = pending;
+    const localReply = taskContext?.prompt ?? result.message;
     if (!agent.configured) await providerStatus;
     if (signal?.aborted) return;
-    if (!agent.configured) return readOnly ? idleReply : result.message;
+    if (!agent.configured) return readOnly ? idleReply : localReply;
 
     const { state } = mission;
-    const taskContext = pending;
     try {
       const reply = await agent.ask(text, {
         signal, history, pending: taskContext,
@@ -478,14 +489,18 @@ export function buildStore() {
       });
       if (signal?.aborted) return;
       const intent = validateAssistantIntent(reply.intent, taskContext);
-      if (!intent) return readOnly ? idleReply : result.message;
+      if (!intent) return readOnly ? idleReply : localReply;
+      if (taskContext?.prompt && intent.action === "clarify") return taskContext.prompt;
       if (["help", "clarify"].includes(intent.action)) return { text: reply.message || intent.message, provider: true };
       if (readOnly) return intent.action === "status" ? currentStatus() : idleReply;
-      return { text: dispatch(intent), provider: true };
+      if (intent.action === "status") return dispatch(intent);
+      if (taskContext?.prompt) return taskContext.prompt;
+      proposedCommand = intent;
+      return { text: `Do you want me to ${describeAssistantIntent(intent)}? Say “yes” to confirm.`, provider: true };
     } catch (error) {
       if (signal?.aborted) return;
       const reason = error instanceof AssistantProviderError ? error.message : "The assistant provider couldn’t respond.";
-      return `${reason} ${readOnly ? idleReply : result.message}`;
+      return `${reason} ${readOnly ? idleReply : localReply}`;
     }
   }
 
@@ -493,6 +508,7 @@ export function buildStore() {
   function dispatch(result) {
     const report = getPitchRun();
     if (!dispatchable.includes(result.action)) pending = result.pending ?? null;
+    if (result.action === "clarify" && pending) pending = { ...pending, prompt: result.message };
     switch (result.action) {
       case "help":
         return "I can run mapped store tasks and answer questions about the pitch. Try: " + storeCommandHelp.join(" · ");
@@ -629,6 +645,7 @@ export function buildStore() {
 
   action("play").addEventListener("click", () => {
     pending = null;
+    proposedCommand = null;
     desk.cancelRequest();
     if (mission.state.done || cancelled) {
       const options = missionOptions.task ? { task: missionOptions.task, ...safePose() } : missionOptions;
@@ -719,6 +736,7 @@ export function buildStore() {
     animation = null;
     lastTick = 0;
     desk.pause();
+    proposedCommand = null;
     orb.pause();
     voice.stop();
     root.classList.remove("ops-expanded");

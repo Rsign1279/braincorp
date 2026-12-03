@@ -64,6 +64,7 @@ test("a missing identity or a different sample cannot complete the requested ite
   assert.equal(wrong.evidence[0].sku, "RECHARGEABLE-AA");
   assert.equal(wrong.checks.evidence, "blocked");
   assert.equal(wrong.inventory, null);
+  assert.match(wrong.observation, /did not identify Whole Grain Oats/i);
   const incomplete = createStoreMission({
     task: { ...task, itemId: "rechargeable-aa" },
     captureFrame: labels => capture([null, ...labels.slice(1)]),

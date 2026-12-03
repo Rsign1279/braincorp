@@ -487,7 +487,7 @@ export function createStoreMission({
       if (phaseKind === "stock") state.counters.stock++;
       else state.counters.shelves++;
       if (!state.visited.includes(target.id)) state.visited.push(target.id);
-      record(state.observation, "evidence", "good");
+      record(item ? `${state.observation} (${item.label})` : state.observation, "evidence", "good");
       checked(result);
     });
   }
@@ -686,7 +686,8 @@ export function createStoreMission({
       drive(target, () => scan(target, observedItem, evidence => {
         if (item && item.sku !== observedItem?.sku) {
           state.checks.evidence = "blocked";
-          finish(`The QR evidence at ${zoneLabel} did not identify ${item.label}.`, "needs-review");
+          state.observation = `The QR evidence at ${zoneLabel} did not identify ${item.label}.`;
+          finish(state.observation, "needs-review");
           return;
         }
         if (observedItem) {

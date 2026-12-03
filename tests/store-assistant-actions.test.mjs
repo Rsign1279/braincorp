@@ -65,6 +65,15 @@ test("associate parsing does not reinterpret other commands, negation, or unknow
   for (const input of ["Scan the store", "Don't tell Jordan to reorder", "Message Charlie about oats", "Message Jordan@example.com about oats", "Email customer@example.com"]) {
     assert.equal(interpretAssociateAction(input), null, input);
   }
+  for (const input of [
+    "Text my coworker Alex: Ready.", "Text Jordan Smith: Ready.", "Text Jordan on their real phone: Ready.",
+    "Tell Jordan via SMS: Ready.", "Tell Jordan on WhatsApp: Ready.", "Tell Jordan at 202-555-0100: Ready.",
+  ]) {
+    const result = interpretAssociateAction(input);
+    assert.equal(result?.action, "unsupported", input);
+    assert.equal(result.handled, true, input);
+  }
+  assert.equal(interpretAssociateAction("Tell Jordan: Don’t block Aisle 8.").text, "Don’t block Aisle 8.");
 });
 
 test("model intent validates every configured zone and item against mission metadata", () => {

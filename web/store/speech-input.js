@@ -25,6 +25,8 @@ export function createSpeechInput({
   const supported = Boolean(Recognition) && browser.isSecureContext !== false;
   let status = supported ? "idle" : "unsupported";
   let active = null;
+  const setTimer = (browser.setTimeout ?? globalThis.setTimeout).bind(browser);
+  const clearTimer = (browser.clearTimeout ?? globalThis.clearTimeout).bind(browser);
 
   function update(state, message) {
     status = state;
@@ -33,6 +35,7 @@ export function createSpeechInput({
 
   function release(session, abort = false) {
     active = null;
+    clearTimer(session.transitionTimer);
     for (const handler of handlers) session.recognition[handler] = null;
     if (abort) {
       try {
@@ -41,6 +44,16 @@ export function createSpeechInput({
         // A browser can end the session before it delivers its last callback.
       }
     }
+  }
+
+  function watchTransition(session, delay, message) {
+    clearTimer(session.transitionTimer);
+    session.transitionTimer = setTimer(() => {
+      if (active !== session) return;
+      release(session, true);
+      update("error", message);
+    }, delay);
+    session.transitionTimer?.unref?.();
   }
 
   function start() {
@@ -65,7 +78,10 @@ export function createSpeechInput({
     const session = { recognition, heard: false };
     active = session;
     recognition.onstart = () => {
-      if (active === session && status === "starting") update("listening", "Listening. Speak your request.");
+      if (active === session && status === "starting") {
+        clearTimer(session.transitionTimer);
+        update("listening", "Listening. Speak your request.");
+      }
     };
     const activity = hearing => {
       if (active === session && status === "listening") onActivity(hearing);
@@ -96,6 +112,7 @@ export function createSpeechInput({
     };
     update("starting", "Opening the browser microphone…");
     if (active !== session) return false;
+    watchTransition(session, 12_000, "The microphone did not start. Try again or type your request here.");
     try {
       recognition.start();
       return true;
@@ -113,6 +130,7 @@ export function createSpeechInput({
     if (!session || status === "stopping") return false;
     update("stopping", "Finishing transcription…");
     if (active !== session) return false;
+    watchTransition(session, 4_000, "The browser did not finish transcription. Try again or type your request here.");
     try {
       session.recognition.stop();
       return true;

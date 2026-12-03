@@ -323,6 +323,9 @@ try {
   assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "cancelled");
 
   await send(promptProposal);
+  await reply(page, /do you want me to drive to household chemicals.*confirm/i);
+  assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "cancelled");
+  await send("Yes");
   await reply(page, /heading to household chemicals/i);
   assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "pending");
   await send("Cancel");
@@ -352,7 +355,7 @@ try {
     const values = [localStorage, sessionStorage].flatMap(storage => Object.values(storage));
     return [...values, document.cookie, document.body.innerText].some(value => value.includes(keyValue));
   }, testKey), false, "key stays out of persisted storage and visible text");
-  results.push("Grok dispatches valid tasks automatically and rejects invalid, negated, and stale responses without exposing credentials");
+  results.push("Grok waits for confirmation of inferred tasks and rejects invalid, negated, and stale responses without exposing credentials");
 
   await connect();
   await settings.click();

@@ -28,6 +28,7 @@ export function createCartSerialClient(hooks = {}) {
   let port = null;
   let reader = null;
   let timer = null;
+  let onPortDisconnect = null;
   let stopping = false;
 
   function notify() {
@@ -51,30 +52,35 @@ export function createCartSerialClient(hooks = {}) {
   }
 
   async function stopPort() {
+    const closingPort = port;
+    const closingReader = reader;
+    if (onPortDisconnect) closingPort?.removeEventListener?.("disconnect", onPortDisconnect);
+    onPortDisconnect = null;
+    reader = null;
     if (timer) {
       clearInterval(timer);
       timer = null;
     }
     try {
-      await reader?.cancel();
+      await closingReader?.cancel();
     } catch {
       /* already closed */
     }
     try {
-      reader?.releaseLock();
+      closingReader?.releaseLock();
     } catch {
       /* already released */
     }
-    reader = null;
     try {
-      await port?.close();
+      await closingPort?.close();
     } catch {
       /* already closed */
     }
-    port = null;
+    if (port === closingPort) port = null;
   }
 
   async function disconnect(reason = SERIAL_DISCONNECTED) {
+    const disconnectingPort = port;
     const prior = session.getState().status;
     if (prior === "disconnected" && !port) return session.getState();
     stopping = true;
@@ -82,19 +88,21 @@ export function createCartSerialClient(hooks = {}) {
     notify();
     await stopPort();
     if (prior === "live") await hooks.onDisconnect?.(reason);
-    stopping = false;
+    if (!port || port === disconnectingPort) stopping = false;
     return session.getState();
   }
 
-  async function readLoop() {
+  async function readLoop(connectedPort) {
     const decoder = new TextDecoder();
     try {
-      reader = port.readable.getReader();
+      const connectedReader = connectedPort.readable.getReader();
+      reader = connectedReader;
       for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
+        const { value, done } = await connectedReader.read();
+        if (done || port !== connectedPort || stopping) break;
         const results = session.pushChunk(decoder.decode(value, { stream: true }));
         for (const r of results) {
+          if (port !== connectedPort || stopping) break;
           if (!r.ok) continue;
           if (r.hello) await hooks.onHello?.(r);
           else if (r.event) await hooks.onEvent?.(r.event);
@@ -103,7 +111,7 @@ export function createCartSerialClient(hooks = {}) {
     } catch {
       /* read aborted or device unplugged */
     }
-    if (!stopping && session.getState().status !== "disconnected" && session.getState().status !== "timed-out") {
+    if (port === connectedPort && !stopping && session.getState().status !== "disconnected" && session.getState().status !== "timed-out") {
       await disconnect(SERIAL_DISCONNECTED);
     }
   }
@@ -127,10 +135,11 @@ export function createCartSerialClient(hooks = {}) {
         disconnect(HELLO_TIMEOUT_MESSAGE);
       }
     }, 200);
-    port.addEventListener?.("disconnect", () => {
-      if (!stopping) disconnect(SERIAL_DISCONNECTED);
-    });
-    readLoop();
+    onPortDisconnect = () => {
+      if (port === next && !stopping) disconnect(SERIAL_DISCONNECTED);
+    };
+    next.addEventListener?.("disconnect", onPortDisconnect);
+    readLoop(next);
     return { ok: true, waiting: true };
   }
 

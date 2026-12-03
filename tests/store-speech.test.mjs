@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createSpeechInput } from "../web/store/speech-input.js";
 
-function fixture({ prefixed = false, secure = true, startError, stopError } = {}) {
+function fixture({ prefixed = false, secure = true, startError, stopError, timers } = {}) {
   const instances = [];
   const states = [];
   const drafts = [];
@@ -26,7 +26,7 @@ function fixture({ prefixed = false, secure = true, startError, stopError } = {}
       this.onend?.();
     }
   }
-  const browser = { isSecureContext: secure, navigator: { language: "en-GB" } };
+  const browser = { isSecureContext: secure, navigator: { language: "en-GB" }, ...timers };
   browser[prefixed ? "webkitSpeechRecognition" : "SpeechRecognition"] = Recognition;
   const input = createSpeechInput({
     browser,
@@ -96,6 +96,30 @@ test("cancel aborts, unbinds handlers, and ignores events from an earlier sessio
   instances[1].onstart();
   instances[1].onresult({ results: [result("fresh draft")] });
   assert.deepEqual(drafts, ["fresh draft"]);
+});
+
+test("missing browser lifecycle callbacks release the microphone and allow retry", () => {
+  const pending = new Map();
+  const { input, instances, states } = fixture({ timers: {
+    setTimeout(callback, delay) { pending.set(delay, callback); return delay; },
+    clearTimeout(delay) { pending.delete(delay); },
+  } });
+  input.start();
+  pending.get(12_000)();
+  assert.equal(instances[0].aborted, true);
+  assert.equal(input.status, "error");
+  assert.match(states.at(-1).message, /did not start/i);
+  assert.equal(input.start(), true);
+  instances[1].onstart();
+  assert.equal(pending.has(12_000), false);
+  input.stop();
+  pending.get(4_000)();
+  assert.equal(instances[1].aborted, true);
+  assert.equal(input.status, "error");
+  assert.match(states.at(-1).message, /did not finish transcription/i);
+  assert.equal(input.start(), true);
+  input.cancel();
+  assert.equal(pending.size, 0);
 });
 
 test("unsupported or insecure browsers keep the typing fallback available", () => {

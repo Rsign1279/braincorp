@@ -46,7 +46,7 @@ const INTENT_FORMAT = {
 
 const SYSTEM = `You are StockTrace, a conversational operator for a full-store simulation. Keep spoken replies natural and brief.
 Every route, employee, message, inventory count and hardware signal in this system is simulated.
-For a direct task in the current request, choose one action. The simulator validates and runs it, then reports its observed result.
+For a direct task in the current request, propose one action. The simulator asks the operator to confirm an inferred action before it runs and reports its observed result.
 Use help for ordinary chat, explanations, negations, quoted commands and hypothetical examples. Those must not run actions. Use status for a request about current progress.
 Interpret polite, indirect phrasing as a direct task when the user clearly wants it done. For a follow-up, resolve references from the request, recent conversation and pending clarification. Never restart an old task just because it appears in the history.
 Use the catalog to find an item's exact home zone when the user gives a product and only a general area such as "the aisle."
@@ -255,9 +255,27 @@ function isMp3(bytes) {
 }
 
 function isWav(bytes) {
-  return bytes?.length >= 44 &&
-    bytes[0] === 82 && bytes[1] === 73 && bytes[2] === 70 && bytes[3] === 70 &&
-    bytes[8] === 87 && bytes[9] === 65 && bytes[10] === 86 && bytes[11] === 69;
+  if (!bytes || bytes.length < 44) return false;
+  const wave = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (wave.getUint32(0) !== 0x52494646 || wave.getUint32(8) !== 0x57415645) return false;
+  let blockAlign = 0;
+  for (let offset = 12; offset + 8 <= bytes.length;) {
+    const id = wave.getUint32(offset);
+    const size = wave.getUint32(offset + 4, true);
+    const start = offset + 8;
+    if (id === 0x64617461) {
+      const length = size === 0xffffffff ? bytes.length - start : size;
+      return blockAlign > 0 && length >= blockAlign && length <= bytes.length - start && length % blockAlign === 0;
+    }
+    if (size > bytes.length - start) return false;
+    if (id === 0x666d7420 && size >= 16) {
+      const format = wave.getUint16(start, true);
+      if (![1, 3, 0xfffe].includes(format) || !wave.getUint16(start + 2, true) || !wave.getUint32(start + 4, true)) return false;
+      blockAlign = wave.getUint16(start + 12, true);
+    }
+    offset = start + size + (size % 2);
+  }
+  return false;
 }
 
 export async function handleAgentRequest(request, { fetchImpl = fetch, serverGroqKey } = {}) {

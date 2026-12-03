@@ -26,6 +26,20 @@ function associateMessage(channel, text, explicit = false) {
   return proposal("associate", instruction, { channel, text, ...(explicit && { explicit: true }) });
 }
 
+export function describeAssistantIntent(intent) {
+  const zone = zones.get(intent.zoneId);
+  const label = items.get(intent.itemId);
+  switch (intent.action) {
+    case "navigate": return `drive to ${zone}`;
+    case "scan": return label ? `check ${zone} for ${label}` : `scan ${zone}`;
+    case "handoff": return `deliver a sample of ${label} to ${zone}`;
+    case "place": return `set down one ${intent.itemId === "milk" ? "carton of milk" : "unit of " + label} on the floor ${zone ? "at " + zone : "beside the cart"}`;
+    case "mission": return intent.mission === "restock" ? "open the pitch restock demo" : `run ${STORE_MISSIONS[intent.mission].label.toLowerCase()}`;
+    case "associate": return `send Jordan a simulated ${intent.channel} message saying “${intent.text}”`;
+    default: return `${intent.action} the current task`;
+  }
+}
+
 const greeting = /^(?:(?:hey|ok|okay)\s+)?stock\s?trace(?:\s*[,;:]\s*|\s+)/i;
 const politeRequest = /^(?:(?:can|could|would|will) you\s+)?(?:please\s+)?/i;
 const correction = /^(?:actually|instead|i meant|no)(?:\s*[,;:]\s*|\s+)/i;
@@ -48,6 +62,11 @@ export function interpretAssociateAction(input, pending = null) {
     const channel = /^(?:message|text|notify|send)\b/.test(verb) ? "phone" : "voice";
     const payload = (match[2] ?? "").trim();
     const addressedPayload = match[2] && /[,:—]\s*$/.test(text.slice(0, -match[2].length));
+    if (!addressedPayload && (/^[A-Z][\w'-]*(?: [A-Z][\w'-]*){0,2}\s*:/.test(payload)
+        || /^(?:on|at|via|using|to)\b[^:,.]{0,60}\b(?:(?:real|actual|personal)\s+(?:phone|number|email)|sms|whatsapp|phone number|email)\b/i.test(payload)
+        || /^(?:at|on|to)\s+\+?\(?\d[\d(). -]{5,}\d\b/.test(payload))) {
+      return proposal("unsupported", "I can reach the virtual associate Jordan inside the simulation. Address the message to Jordan and tell me what to say.", { handled: true, pending });
+    }
     if (/^and\s/i.test(payload)) return proposal("clarify", "I can take one instruction at a time. What should I tell Jordan?", { pending: { action: "associate", channel } });
     return empty(payload)
       ? proposal("clarify", "What should I tell Jordan? To send words that sound like a cart command, start with ‘Say:’. Say Cancel to clear the message.", { pending: { action: "associate", channel } })

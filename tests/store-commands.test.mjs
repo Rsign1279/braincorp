@@ -22,6 +22,14 @@ test("pilot wording honors the requested scope and yields to explicit controls",
   assert.equal(command("Keep going on the mission").action, "resume");
   assert.equal(command("Find milk, never mind").action, "cancel");
   assert.equal(command("Take damaged stock to claims").action, "unsupported");
+  assert.equal(command("Check SKU MILK").itemId, "milk");
+  assert.equal(command("Find product 012345678905").handled, true);
+  assert.equal(command("Cycle count in the milk cooler").zoneId, "milk");
+  assert.equal(command("Cycle count in the milk cooler").itemId, null);
+  assert.equal(command("Cycle count in Area 51").action, "clarify");
+  assert.equal(command("the second stop", command("Go to Electronics then Toys").pending).zoneId, "toys");
+  assert.notEqual(command("the first one", command("Go where my coworker is").pending).action, "navigate");
+  assert.equal(command("Find this item across the store", null, "milk").itemId, "milk");
   for (const quantity of ["-1", "−2", "negative 2", "2.5", "1/2"]) {
     assert.equal(command(`Restock ${quantity} units of oats`).action, "clarify");
   }

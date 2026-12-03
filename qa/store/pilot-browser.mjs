@@ -29,7 +29,15 @@ try {
   await page.route("**/web/voice-worker.js", route => route.fulfill({
     contentType: "text/javascript", body: "self.onmessage = ({data}) => self.postMessage({id: data.id, failed: true});",
   }));
-  await page.route("**/api/store-agent", route => route.fulfill({ json: { provider: null } }));
+  await page.route("**/api/store-agent", route => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { provider: null } });
+    const request = route.request().postDataJSON();
+    if (request.kind === "voice") return route.fulfill({ status: 502 });
+    assert.match(request.text, /blue freight thing/i);
+    return route.fulfill({ headers: { "X-StockTrace-Provider": "grok" }, json: {
+      message: "Proposed tote lookup.", intent: { action: "pilot", operation: "locate-container", ref: "TOTE-101" },
+    } });
+  });
   await page.goto(new URL("#store", base).href);
   await page.getByRole("heading", { name: "Store operations" }).waitFor();
   await page.getByRole("button", { name: "Mission controls" }).click();
@@ -81,8 +89,16 @@ try {
     await page.locator('[data-action="close-telemetry"]').click();
   }
   await run("Check the milk cooler temperature", { status: "needs-review", pattern: /°C.*associate/i });
+  await page.getByRole("button", { name: "Provider settings" }).click();
+  await page.getByLabel("API key", { exact: true }).fill("xai-synthetic-browser-test-123456");
+  await page.getByRole("button", { name: "Use key", exact: true }).click();
+  await input.fill("Could you track that blue freight thing for me?");
+  await input.press("Enter");
+  await latest.filter({ hasText: /do you want me to trace.*TOTE-101.*confirm/i }).waitFor();
+  assert.equal(await ops.getAttribute("data-result"), "needs-review");
+  await run("Yes", { status: "complete", pattern: /TOTE-101.*(?:dock|verified)/i });
   assert.deepEqual(errors, []);
-  console.log("Live browser verified workflow examples, exception evidence and export, order pick and stage, reserve restock, and a cold-chain review.");
+  console.log("Live browser verified workflow examples, scripted dictation, exception evidence and export, order pick and stage, reserve restock, and a confirmed model proposal.");
 } finally {
   await browser.close();
 }

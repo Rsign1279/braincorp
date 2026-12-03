@@ -299,9 +299,9 @@ function resolveInventory({ subject }, lastItemId, context, previous) {
 function choicesFor(text, choices = []) {
   const matches = destination(text);
   if (matches.length) return matches;
-  const choice = bareZone(text).replace(/\s+(?:one|option)$/, "");
+  const choice = bareZone(text).replace(/\s+(?:one|option|stop)$/, "");
   const index = ordinal.indexOf(choice);
-  if (index >= 0 && choices[index]) return [byZoneId.get(choices[index])];
+  if (index >= 0) return choices[index] ? [byZoneId.get(choices[index])] : [];
   const candidates = choices.map(id => byZoneId.get(id)).filter(Boolean);
   if (choice === "last") return candidates.slice(-1);
   const byName = candidates.filter(zone => normalize(zone.id).split(" ").includes(choice));
@@ -508,27 +508,32 @@ function pilotRequest(input, text, pending, lastItemId) {
   if (policy.qty && /(?:[-+−–—]\s*\d+|\b(?:negative|minus)\s+\d+|\b\d+\s*[.,/]\s*\d+)\s+(?:units?|cases?|items?|cartons?|totes?|packs?)\b/i.test(String(input))) {
     return reply("clarify", "Give me a positive whole number of units before I move stock.", { pending });
   }
-  const words = text.split(" ");
+  const zones = new Map();
+  let unknownZone = false;
+  const productText = policy.zone ? text.replace(/\b(at|in|to|inside|from|by|near) (.+?)(?= (?:at|in|to|inside|from|by|near|for|with|and)\b|$)/g, (clause, preposition, segment) => {
+    const matches = destination(segment);
+    for (const zone of matches) zones.set(zone.id, zone);
+    const generalScope = /^(?:the )?(?:whole |entire )?(?:store|all locations|all aisles|quarantine|hold|hold area)$/.test(segment);
+    if (!matches.length && /^(?:at|in|inside|near)$/.test(preposition) && !generalScope) {
+      unknownZone = true;
+    }
+    return matches.length ? " " : clause;
+  }) : text;
+  if (policy.zone) {
+    const answeringItem = draft && !matched && policy.item === "required" && !draft.itemId && itemId(text);
+    const bareStop = draft && !matched && !answeringItem ? text : /\b(?:aisle|isle) (?:\d{1,2}|[a-z]+)\b/.exec(text)?.[0];
+    for (const zone of bareStop ? destination(bareStop) : []) zones.set(zone.id, zone);
+  }
+  const words = productText.trim().split(/\s+/);
   const products = new Set();
-  if (policy.item) {
+  if (policy.item && (matched || !zones.size || draft.itemId === null && draft.zoneId !== null)) {
     for (let start = 0; start < words.length; start++) {
       for (let end = Math.min(words.length, start + 7); end > start; end--) {
         const id = itemIndex.get(words.slice(start, end).join(" "));
         if (id) { products.add(id); start = end - 1; break; }
       }
     }
-    if (!products.size && lastItemId && /\b(?:same (?:item|product)|that (?:item|product)|it)\b/.test(text)) products.add(lastItemId);
-  }
-  const zones = new Map();
-  if (policy.zone) {
-    const segments = draft && !matched ? [text] : [];
-    segments.push(...[...text.matchAll(/\b(?:at|in|to|inside|from|by|near) (.+?)(?= (?:at|in|to|inside|from|by|near|for|with|and)\b|$)/g)].map(match => match[1]));
-    const aisle = /\b(?:aisle|isle) (?:\d{1,2}|[a-z]+)\b/.exec(text);
-    if (aisle) segments.push(aisle[0]);
-    for (const segment of segments) {
-      if (products.has(itemIndex.get(segment)) && !/^(?:the )?milk$/.test(segment)) continue;
-      for (const zone of destination(segment)) zones.set(zone.id, zone);
-    }
+    if (!products.size && lastItemId && /\b(?:(?:same|that|this) (?:item|product)|it)\b/.test(text)) products.add(lastItemId);
   }
   const references = policy.ref ? [...new Set((String(input).toUpperCase().match(/\b(?:SHIP(?:MENT)?|TOTE|PALLET|CART|JACK|EQUIP(?:MENT)?|ORDER|LOT|MLK|OAT|RECALL|HOLD|TASK|REQUEST|HAZARD|DAMAGE|INCIDENT|WALK|GLASS|EXIT|FIX|STAGE|WORK|BIN|O|PO|CHK|GO|CASE|ALERT|REQ)-(?:[A-Z0-9]+)(?:-[A-Z0-9]+){0,2}\b/g) ?? []))] : [];
   const rawQuantity = policy.qty && /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:units?|cases?|items?|cartons?|totes?|packs?)\b/.exec(text)?.[1];
@@ -543,7 +548,7 @@ function pilotRequest(input, text, pending, lastItemId) {
   if (products.size > 1) return clarify("Which exact product should I use?", { ...args, itemId: null });
   if (zones.size > 1) return clarify(`Which mapped stop should I use? ${[...zones.values()].map(zoneLabel).join(" or ")}.`, { ...args, zoneId: null });
   if (references.length > 1) return clarify("Which single reference should I use?", { ...args, ref: null });
-  if (policy.zone && !zones.size && /\b(?:at|in|inside|near) (?:area|zone|aisle|stop|bay|department)\b/.test(text)) {
+  if (unknownZone) {
     return clarify("I couldn’t match that location. Which mapped aisle or department should I use?", { ...args, zoneId: null });
   }
   if (policy.item === "required" && !args.itemId) return clarify("Which exact product should I check?");
@@ -602,6 +607,9 @@ export function interpretStoreCommand(input, pending = null, lastItemId = null, 
 
   if (!text) return reply("clarify", "Type or say a command. Try “Scan aisle 8” or “Help.”", { pending });
   if (isReadOnlyStoreRequest(input)) return reply("unsupported", "I’ll keep the cart where it is.", { pending });
+  if (/^(?:find|check|scan|look up) (?:the )?(?:upc|gtin|barcode|product|sku) \d{8,14}$/.test(text)) {
+    return reply("unsupported", "That numeric barcode isn’t in the simulator’s catalog. Give me a product name or a registered StockTrace SKU.", { handled: true, pending });
+  }
   if (/[,.;!–—]\s*(?:never mind|nevermind|scratch that)[.!?]*\s*$/i.test(String(input))) return reply("cancel", "Canceling the current request.");
   if (/^(?:help|commands|what can you do|what (?:can|should) i (?:say|ask)|show (?:me )?(?:the )?commands)$/.test(text)) {
     return reply("help", "Try an example command to dispatch a store mission. You can also say pause, resume, or cancel.", { pending });
@@ -745,7 +753,18 @@ export function interpretStoreCommand(input, pending = null, lastItemId = null, 
   if (get) return placeOnFloor(get[1] ?? "", "", { previous: previousPlacement, lastItemId });
 
   const move = /^(?:(?:go|move|drive|navigate|head|return)(?: back)?|take me|bring me|route me|visit)(?:\s+(?:(?:over|down) )?(?:(?:to|toward|towards)\s+)?(.+))?$/.exec(text);
-  if (move) return forZone("navigate", move[1] ?? "", pending?.action === "navigate" ? pending : undefined);
+  if (move) {
+    const itinerary = move[1] && !destination(move[1]).length ? move[1].split(/ (?:and then|then|and) (?:to )?/) : null;
+    if (itinerary?.length > 1) {
+      const stops = itinerary.map(stop => destination(stop));
+      if (stops.every(matches => matches.length === 1)) {
+        const choices = [...new Set(stops.map(matches => matches[0].id))];
+        if (choices.length > 1) return reply("clarify", "Which stop should I go to first?", { pending: { action: "navigate", choices } });
+        return forZone("navigate", normalize(choices[0]));
+      }
+    }
+    return forZone("navigate", move[1] ?? "", pending?.action === "navigate" ? pending : undefined);
+  }
 
   const find = /^(?:(?:find|locate|search for|look for|check for)|where can i find)(?:\s+(.+))?$/.exec(text);
   if (find) {

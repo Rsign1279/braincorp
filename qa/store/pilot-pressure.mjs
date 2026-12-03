@@ -239,6 +239,10 @@ async function pilotCampaign() {
     ["Head to aisle 8, then check the milk cooler", "clarify"],
     ["Restock -1 units of oats", "clarify"],
     ["Restock 2.5 units of oats", "clarify"],
+    ["Check SKU MILK", "pilot", "find-stock", "milk"],
+    ["Look up SKU 2-PERCENT-MILK", "pilot", "find-stock", "2-percent-milk"],
+    ["Check UPC 012345678905", "unsupported"],
+    ["Find product 012345678905", "unsupported"],
   ];
   for (const [phrase, action, operation, itemId] of reviewRegressions) {
     for (const wording of variants(phrase)) {
@@ -247,8 +251,18 @@ async function pilotCampaign() {
         assert.equal(intent.action, action);
         assert.equal(intent.operation, operation);
         if (itemId) assert.equal(intent.itemId, itemId);
+        if (action === "unsupported") assert.match(intent.message, /numeric barcode/);
       }, operation);
     }
+  }
+  for (const wording of ["Go to Electronics then Toys", "Head to Electronics then Toys", "Navigate to Electronics then Toys"]) {
+    check("reviewer-found language regressions", `${wording} · ordinal follow-up`, () => {
+      const choice = interpretStoreCommand(wording);
+      assert.equal(choice.action, "clarify");
+      assert.deepEqual(choice.pending?.choices, ["electronics", "toys"]);
+      assert.equal(interpretStoreCommand("the first one", choice.pending).zoneId, "electronics");
+      assert.equal(interpretStoreCommand("the second stop", choice.pending).zoneId, "toys");
+    });
   }
 }
 

@@ -34,12 +34,12 @@
       ]
     }
   ],
-  "cases": 916,
-  "passed": 916,
+  "cases": 931,
+  "passed": 931,
   "failed": 0,
   "simulatedMs": 19740115,
   "failures": [],
-  "wallMs": 14093,
+  "wallMs": 11667,
   "simulationAssertionScore": 100,
   "categories": {
     "legacy commands": {
@@ -83,8 +83,8 @@
       "failed": 0
     },
     "reviewer-found language regressions": {
-      "cases": 21,
-      "passed": 21,
+      "cases": 36,
+      "passed": 36,
       "failed": 0
     },
     "pilot workflow outcomes": {
@@ -95,8 +95,8 @@
   },
   "operations": {
     "find-stock": {
-      "cases": 30,
-      "passed": 30,
+      "cases": 36,
+      "passed": 36,
       "failed": 0,
       "missionOutcomes": {
         "complete": 3,

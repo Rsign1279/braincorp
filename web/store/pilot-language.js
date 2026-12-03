@@ -21,7 +21,7 @@ const rules = [
   ["restock-stock", /^(?:restock|replenish)\b/],
   ["cycle-count", /^(?:run|do|perform|start|repeat)?\s*(?:a |the )?(?:cycle count|recount)\b/],
   ["reconcile-stock", /^(?:reconcile|compare|match|investigate)\b.*\b(?:stock|inventory|counts?|system balance)\b/],
-  ["find-stock", /^(?:find|locate|look|search|track down|check|count|scan|show)\b.*\b(?:across|throughout|everywhere|all (?:locations|displays)|every (?:display|location)|endcaps?|all stock locations|barcode for|st sku)\b/],
+  ["find-stock", /^(?:find|locate|look|search|track down|check|count|scan|show)\b.*\b(?:across|throughout|everywhere|all (?:locations|displays)|every (?:display|location)|endcaps?|all stock locations|barcode for|st sku)\b|^(?:check|find|scan|look up) (?:the )?sku\b/],
   ["receiving-audit", /^(?:audit|inspect|check|verify|compare|find)\b.*\b(?:receiving|shipment|delivery manifest)\b/],
   ["receive-shipment", /^(?:receive|check in|accept)\b.*\b(?:shipment|ship|delivery)\b/],
   ["locate-container", /^(?:find|locate|track|show me|look for)\b.*\b(?:totes?|containers?|pallets?|equipment|carts?|pallet jacks?)\b/],

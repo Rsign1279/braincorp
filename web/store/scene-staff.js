@@ -89,13 +89,18 @@ export function createRetailStaff(scene, shadowMaterial, constrained) {
   shadow.instanceMatrix.setUsage(T.DynamicDrawUsage);
   shadow.frustumCulled = false;
   stage.add(shadow);
+  // A deliberately small procedural donor: no external model or texture license is
+  // involved. Shared low-poly primitives keep the crowd to a bounded set of draws,
+  // while the per-person proportions, hair, skin and clothing colours prevent the
+  // scene from reading as a row of identical mannequins.
   const geometry = {
     box: new T.BoxGeometry(),
     head: new T.SphereGeometry(.5, 12, 8),
     body: new T.CapsuleGeometry(.5, .6, 5, 12),
-    limb: new T.CapsuleGeometry(.5, .8, 3, 7),
+    limb: new T.CapsuleGeometry(.5, .8, 4, 8),
+    neck: new T.CylinderGeometry(.5, .5, 1, 8),
   };
-  const models = Object.fromEntries(Object.entries({ box: 9, head: 7, body: 3, limb: 8 }).map(([shape, parts]) => {
+  const models = Object.fromEntries(Object.entries({ box: 20, head: 14, body: 4, limb: 12, neck: 1 }).map(([shape, parts]) => {
     const mesh = new T.InstancedMesh(geometry[shape], fabric, persons.length * parts);
     mesh.count = 0;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -111,20 +116,31 @@ export function createRetailStaff(scene, shadowMaterial, constrained) {
   const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   let initial = true, elapsed = 0;
 
+  const bodyType = [
+    { shoulder: .94, waist: .92, leg: 1.02, head: .98 },
+    { shoulder: 1.04, waist: 1.01, leg: .98, head: 1.02 },
+    { shoulder: .88, waist: .86, leg: 1.06, head: .96 },
+    { shoulder: 1.00, waist: .95, leg: 1.00, head: 1.00 },
+  ];
+
   function model(person, i, lens) {
     const { pos, yaw, cadence, sway } = person;
     const size = lens && Math.hypot(pos.x - lens.x, pos.z - lens.z) < .58 ? 0 : person.size;
+    const type = bodyType[i % bodyType.length];
     const s = Math.sin(yaw), c = Math.cos(yaw);
     const bounce = Math.sin(cadence * 2) * .018 * sway;
     const step = Math.sin(cadence) * sway;
+    // A barely perceptible counter-rotation keeps the chest from looking bolted to
+    // the hips while walking, without introducing expensive skeletal animation.
+    const torsoTwist = Math.sin(cadence) * sway * .026;
     const tone = skin[i % skin.length];
     const color = vest[i % vest.length];
-    const sleeve = i % 3 === 1 ? 0x93a9bd : i % 3 === 2 ? 0x172c4c : 0xe7eef0;
+    const sleeve = i % 3 === 1 ? 0x9fb6c5 : i % 3 === 2 ? 0x1b3150 : 0xe8edf0;
 
-    function part(shape, color, x, y, z, sx, sy, sz, pitch = 0, roll = 0) {
+    function part(shape, color, x, y, z, sx, sy, sz, pitch = 0, roll = 0, yawOffset = 0) {
       const mesh = models[shape];
       pose.position.set(pos.x + (x * c + z * s) * size, (y + bounce) * size, pos.z + (z * c - x * s) * size);
-      pose.rotation.set(pitch, yaw, roll, "YXZ");
+      pose.rotation.set(pitch, yaw + yawOffset, roll, "YXZ");
       pose.scale.set(sx * size, sy * size, sz * size);
       pose.updateMatrix();
       const n = mesh.count++;
@@ -133,31 +149,46 @@ export function createRetailStaff(scene, shadowMaterial, constrained) {
     }
 
     const trousers = denim[i % denim.length];
-    part("body", trousers, 0, .931, -.007, .352, .179, .228);
-    part("body", sleeve, 0, 1.308, 0, .411, .349, .246);
-    part("body", color, 0, 1.219, .016, .431, .335, .253);
-    part("box", 0xc5e4fb, 0, 1.236, .144, .014, .374, .012);
-    part("box", 0xffce48, .127, 1.363, .132, .080, .047, .014);
-    part("box", 0xf8f4e5, .143, 1.363, .142, .031, .022, .007);
-    part("box", color, -.10, 1.138, .145, .112, .093, .011);
-    part("head", tone, 0, 1.511, .012, .112, .128, .111);
-    part("head", tone, 0, 1.654, .028, .231, .298, .226);
-    part("head", hair[i % hair.length], 0, 1.758, .002, .235, .129, .253);
-    part("head", hair[i % hair.length], -.014, 1.676, -.069, .216, i % 3 ? .221 : .336, .124);
-    part("head", tone, -.108, 1.644, .015, .048, .072, .045);
-    part("head", tone, .108, 1.644, .015, .048, .072, .045);
+    const hairTone = hair[i % hair.length];
+    const scaleX = type.shoulder;
+    // Legs, belt and a fitted undershirt give the silhouette a grounded waist.
+    part("body", trousers, 0, .905, -.007, .345 * type.waist, .175, .226, 0, 0, torsoTwist * .55);
+    part("box", 0x121a29, 0, 1.105, .01, .355 * type.waist, .055, .232, 0, 0, torsoTwist);
+    part("body", sleeve, 0, 1.292, 0, .410 * scaleX, .320, .241, 0, 0, torsoTwist);
+    // Blue store vest: body, bright shoulder yoke, seam, and a small name badge.
+    part("body", color, 0, 1.215, .018, .432 * scaleX, .329, .253, 0, 0, torsoTwist);
+    part("box", 0x83bde1, 0, 1.226, .145, .014, .365, .012, 0, 0, torsoTwist);
+    part("box", 0x0a4f93, 0, 1.410, .048, .405 * scaleX, .025, .035, 0, 0, torsoTwist);
+    part("box", 0xffcf48, .127 * scaleX, 1.355, .132, .080, .047, .014, 0, 0, torsoTwist);
+    part("box", 0xf8f4e5, .143 * scaleX, 1.355, .142, .031, .022, .007, 0, 0, torsoTwist);
+    part("box", color, -.10 * scaleX, 1.138, .145, .112, .093, .011, 0, 0, torsoTwist);
+    // Neck, head, ears, nose and hair cap. These details remain readable in follow view.
+    part("neck", tone, 0, 1.505, .012, .105, .115, .105);
+    part("head", tone, 0, 1.655, .028, .231 * type.head, .298 * type.head, .226 * type.head);
+    part("head", hairTone, 0, 1.758, .002, .235 * type.head, .129 * type.head, .253 * type.head);
+    part("head", hairTone, -.014, 1.676, -.069, .216 * type.head, i % 3 ? .221 : .336, .124);
+    part("head", tone, -.108 * type.head, 1.644, .015, .048, .072, .045);
+    part("head", tone, .108 * type.head, 1.644, .015, .048, .072, .045);
+    // Soft light eye whites and tiny pupils avoid the uncanny all-dark facial marks
+    // while staying intentionally schematic at the store's camera distance.
+    for (const sign of [-1, 1]) {
+      part("box", 0xf8f4e9, sign * .043 * type.head, 1.675, .137, .031, .026, .010);
+      part("box", 0x29232a, sign * .043 * type.head, 1.675, .145, .012, .014, .006);
+    }
     part("head", tone, 0, 1.642, .139, .033, .045, .034);
+    part("box", 0x67313b, 0, 1.603, .140, .040, .012, .008);
 
     for (const sign of [-1, 1]) {
-      part("box", 0x302728, sign * .041, 1.675, .132, .025, .016, .016);
       const stride = step * sign;
       const forward = stride * .245;
       const lift = Math.max(0, Math.sin(cadence) * sign) * sway * .151;
-      part("limb", trousers, sign * .106, .708 + lift * .19, forward * .48, .162, .265, .165, -stride * .58);
-      part("limb", trousers, sign * .106, .338 + lift * .64, forward, .143, .245, .143, -stride * .47);
-      part("box", 0x25282e, sign * .106, .079 + lift, forward + .052, .162, .113, .253, -stride * .14);
-      part("limb", sleeve, sign * .253, 1.199, -forward * .36, .132, .180, .128, stride * .36, sign * .10);
-      part("limb", tone, sign * .269, .987, -forward * .68 + .025, .094, .169, .094, stride * .52, sign * .07);
+      part("limb", trousers, sign * .106 * type.waist, .708 + lift * .19, forward * .48, .162, .265, .165, -stride * .58);
+      part("limb", trousers, sign * .106 * type.waist, .338 + lift * .64, forward, .143, .245 * type.leg, .143, -stride * .47);
+      part("box", 0x20242b, sign * .106 * type.waist, .079 + lift, forward + .052, .162, .113, .253, -stride * .14);
+      // Counter-swinging arms and visible hands make the walk read as human.
+      part("limb", sleeve, sign * .253 * scaleX, 1.199, -forward * .36, .132, .180, .128, stride * .36, sign * .10);
+      part("limb", tone, sign * .269 * scaleX, .987, -forward * .68 + .025, .094, .169, .094, stride * .52, sign * .07);
+      part("head", tone, sign * .269 * scaleX, .865, -forward * .78 + .025, .075, .082, .075, stride * .32, sign * .07);
     }
     const matrix = pose.matrix.makeScale(1.20 * size, 1, .99 * size);
     matrix.setPosition(pos.x, .029, pos.z);

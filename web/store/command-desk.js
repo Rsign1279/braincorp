@@ -4,10 +4,11 @@ import { assistantProviderNames, redactAssistantKeys } from "./assistant-provide
 export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoice, speak, primeVoice = () => {} }) {
   panel.innerHTML = `
     <div class="ops-command-head">
-      <h3>Ask StockTrace</h3>
+      <h3><button class="ops-quiet ops-command-toggle" type="button" aria-expanded="true" aria-controls="ops-command-content">Ask StockTrace <i aria-hidden="true"></i></button></h3>
       <span data-command-status>Ready for a task</span>
       <button class="ops-quiet" type="button" data-settings>Provider settings</button>
     </div>
+    <div id="ops-command-content" class="ops-command-content">
     <div class="ops-chat" role="log" aria-label="Command conversation" aria-relevant="additions" tabindex="0"></div>
     <form class="ops-command-form">
       <label class="ops-sr" for="ops-command-input">Your message to StockTrace</label>
@@ -22,6 +23,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     </div>
     <p class="ops-speech-status" role="status"></p>
     <p class="ops-scope">Drive mapped routes, scan shelves, check inventory, return floor items, or contact virtual associates.</p>
+    </div>
     <dialog class="ops-settings" aria-labelledby="ops-settings-title">
       <form class="ops-key-form" autocomplete="off">
         <h3 id="ops-settings-title">Connect an AI provider</h3>
@@ -49,6 +51,14 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
   const speechStatus = find(".ops-speech-status");
   const dialog = find("dialog");
   const settings = find("[data-settings]");
+  const toggle = find(".ops-command-toggle");
+  const content = find(".ops-command-content");
+  toggle.addEventListener("click", () => {
+    content.hidden = !content.hidden;
+    if (content.hidden) speech.cancel();
+    panel.classList.toggle("ops-command-collapsed", content.hidden);
+    toggle.setAttribute("aria-expanded", String(!content.hidden));
+  });
   const keyForm = find(".ops-key-form");
   const key = keyForm.elements.key;
   const keyStatus = find(".ops-key-status");

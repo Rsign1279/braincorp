@@ -63,6 +63,12 @@ try {
 
   const chat = page.getByRole("log", { name: "Command conversation" });
   const input = page.getByRole("textbox", { name: "Your message to StockTrace" });
+  const chatToggle = page.getByRole("button", { name: "Ask StockTrace", exact: true });
+  await chatToggle.click();
+  assert.equal(await chatToggle.getAttribute("aria-expanded"), "false");
+  assert.equal(await input.isVisible(), false);
+  await chatToggle.press("Enter");
+  await input.waitFor();
   const latest = chat.locator('[data-sender="assistant"]:last-child p');
   async function ask(text) {
     await input.fill(text);
@@ -82,6 +88,7 @@ try {
 
   await ask("Get a carton of milk and put it on the floor right here.");
   await finished(/one carton of milk on the floor/i);
+  await page.locator(".ops-store-receipt").getByText(/floor drop recorded/i).waitFor();
   await ask("Check inventory for this exact type of milk.");
   await finished(/milk.*1 on the shelf/i);
 
@@ -93,6 +100,7 @@ try {
   await page.getByRole("button", { name: "Stop dictation" }).click();
   await chat.locator('[data-sender="voice"]').filter({ hasText: returnText }).waitFor();
   await finished(/put whole milk back.*shelf slot.*verified 2/i);
+  await page.locator(".ops-store-receipt").getByText(/original shelf slot verified/i).waitFor();
 
   await ask("Scan the shelf for that exact type of milk.");
   await finished(/found 2 cartons of milk/i);

@@ -233,6 +233,16 @@ body.fx[data-current-view="store"] .console #main {
 }
 .ops-command-head button, .ops-audio-controls > span { margin-left: auto; }
 .ops-command-head button { font-size: 12px; }
+.ops-command-content { display: contents; }
+.ops-command-content[hidden] { display: none; }
+.store-ops .ops-command-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 4px; color: var(--ops-white); font: inherit; }
+.ops-command-toggle i { width: 6px; height: 6px; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.ops-command-toggle[aria-expanded="false"] i { transform: rotate(225deg); }
+.ops-command.ops-command-collapsed { width: max-content; padding: 0; }
+.ops-command-collapsed .ops-command-head { display: flex; margin: 0; padding: 2px 8px; border: 0; }
+.ops-command-collapsed .ops-command-head > :not(h3) { display: none; }
+.ops-store-receipt { position: absolute; right: var(--hud-inset); bottom: 54px; max-width: 42%; padding: 7px 11px; background: #0c211cf2; color: #c9fbe0; border: 1px solid #559981; border-radius: 3px; font-size: 12px; }
+@media (max-width: 900px) { .ops-store-receipt { top: calc(var(--hud-inset) + 245px); bottom: auto; } }
 .ops-chat {
   flex: 0 1 auto; min-height: 44px; max-height: min(142px, 19dvh); margin: 0 0 8px;
   overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;

@@ -135,7 +135,7 @@ export function buildStore() {
   const root = document.createElement("section");
   root.className = "store-ops";
   root.innerHTML = `
-    <div class="ops-stage" data-camera-view="overview" aria-label="Full-store 3D simulation">
+    <div class="ops-stage" data-camera-view="follow" aria-label="Full-store 3D simulation">
       <canvas class="ops-world" tabindex="0" aria-label="Three-dimensional store. Drag to orbit, scroll to zoom, or use arrow keys to pan in Overview and Map."></canvas>
       <canvas class="ops-fallback-map" width="720" height="440" hidden aria-label="Route map with departments, cart, and planned route"></canvas>
       <div class="ops-shade" aria-hidden="true"></div>
@@ -146,7 +146,7 @@ export function buildStore() {
           <span class="ops-kicker">ST-01 <i></i> Walmart simulation</span>
           <h2>Store operations</h2>
           <div class="ops-tabs" role="group" aria-label="Camera view">
-            ${Object.entries(cameras).map(([key, name]) => `<button type="button" data-camera="${key}" aria-pressed="${key === "overview"}">${name}</button>`).join("")}
+            ${Object.entries(cameras).map(([key, name]) => `<button type="button" data-camera="${key}" aria-pressed="${key === "follow"}">${name}</button>`).join("")}
           </div>
         </header>
         <div class="ops-tools">
@@ -163,9 +163,10 @@ export function buildStore() {
           <div class="ops-focus"><span>Destination</span><b data-field="focus">Dispatch</b></div>
         </div>
         <div class="ops-viewport-foot">
-          <span data-field="camera-hint">Drag to orbit · Scroll to zoom</span>
+          <span data-field="camera-hint">Chase view · ST-01</span>
           <span data-field="model-source" hidden>Illustrated cart · CAD unavailable</span>
         </div>
+        <output class="ops-store-receipt" data-field="store-receipt" hidden></output>
       </div>
       <section class="ops-command" aria-label="StockTrace command console"></section>
     </div>
@@ -299,7 +300,7 @@ export function buildStore() {
   let lastPhase;
   let mapState;
   let shownInventoryReport;
-  let camera = "overview";
+  let camera = "follow";
   let cameraChosen = false;
   const spoken = new Set();
 
@@ -372,6 +373,15 @@ export function buildStore() {
     const sensed = state.pathEvidence;
     put("path-sensor", sensed && state.counters.path ? (sensed.status === "occupied" ? `Occupied · ${sensed.rangeM} m` : statusText(sensed.status)) : "Standby");
     const inventory = state.inventory;
+    const receipt = field("store-receipt");
+    const completedTransfer = !cancelled && state.done && state.result === "complete" && state.cargo;
+    const confirmation = completedTransfer && {
+      placed: "Floor drop recorded",
+      restored: inventory ? "Original shelf slot verified" : "",
+      delivered: "Associate handoff acknowledged",
+    }[state.cargo.status];
+    receipt.hidden = !confirmation;
+    if (confirmation) put("store-receipt", `${state.cargo.label} · ${confirmation}`);
     find(".ops-inventory").hidden = !inventory && !state.cargo;
     if (state.cargo) {
       put("item", state.cargo.label);

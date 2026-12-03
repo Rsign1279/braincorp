@@ -1,12 +1,15 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { PMREMGenerator } from "three";
 import { OBB } from "three/addons/math/OBB.js";
 import { AISLES, DEPARTMENTS, FIXTURES, FLOOR, WALLS, WAYPOINTS } from "./layout.js";
 import { buildFixtures, canvasTexture } from "./scene-fixtures.js";
 import { createProductSample } from "./scene-products.js";
 import { addRetailArchitecture, retailWallDepth, retailWallTop } from "./scene-retail.js";
 import { createRetailStaff } from "./scene-staff.js";
+import { sceneLighting as installSceneLighting } from "./scene-lighting.js";
 
 const mint = 0x8ff2c9;
 const gold = 0xffc478;
@@ -46,23 +49,6 @@ function piece(parent, geometry, finish, size, at) {
   mesh.receiveShadow = true;
   parent.add(mesh);
   return mesh;
-}
-
-function sceneLighting(scene, centerX, centerZ) {
-  scene.add(new T.HemisphereLight(0xe9f5ff, 0xa8a490, 2.04));
-  const sun = new T.DirectionalLight(0xfff4e1, 2.18);
-  sun.position.set(centerX - 32, 69, centerZ + 22);
-  sun.target.position.set(centerX, 0, centerZ);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { near: 1, far: 171, left: -77, right: 77, top: 67, bottom: -67 });
-  sun.shadow.bias = -.00018;
-  sun.shadow.normalBias = .11;
-  sun.shadow.radius = 2.5;
-  scene.add(sun, sun.target);
-  const fill = new T.DirectionalLight(0xbde3fa, .68);
-  fill.position.set(centerX + 24, 15, centerZ - 39);
-  scene.add(fill);
 }
 
 function groundAssets(scene, cx, cz) {
@@ -169,6 +155,20 @@ async function cartVisual(parent, shadeMaterial) {
     model.traverse(object => {
       if (!object.isMesh) return;
       object.receiveShadow = true;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const finish of materials) {
+        if (!finish) continue;
+        // Preserve the CAD mesh while giving the close-up hardware a readable
+        // industrial finish under the store rig.
+        if (/^(deck|tub|handle|platform|spacer)/i.test(object.name)) {
+          finish.roughness = Math.min(finish.roughness ?? .5, .42);
+          finish.metalness = Math.max(finish.metalness ?? 0, .48);
+        } else if (/^wheel_/i.test(object.name)) {
+          finish.roughness = Math.max(finish.roughness ?? .7, .82);
+        } else if (/^tote_/i.test(object.name)) {
+          finish.roughness = Math.max(finish.roughness ?? .7, .68);
+        }
+      }
       if (/^wheel_/.test(object.name) && object.geometry?.attributes.position) {
         object.geometry = object.geometry.clone();
         object.geometry.computeBoundingBox();
@@ -181,8 +181,15 @@ async function cartVisual(parent, shadeMaterial) {
   } catch {
     // A locally cached or remounted scene can still render a route with the fallback mesh.
   }
+
   const mast = material(0x425e58, { roughness: .39, metalness: .46 });
   piece(anchor, box, mast, [.068, .54, .055], [.04, .51, .28]);
+  const cablePath = new T.CatmullRomCurve3([
+    new T.Vector3(.09, .75, .251), new T.Vector3(.089, .68, .246),
+    new T.Vector3(.085, .35, .246), new T.Vector3(.065, .255, .209),
+  ]);
+  const cable = new T.Mesh(new T.TubeGeometry(cablePath, 12, .008, 6, false), material(0x252b2c, { roughness: .82 }));
+  anchor.add(cable);
   const scannerHead = new T.Group();
   scannerHead.position.set(.04, .797, .29);
   anchor.add(scannerHead);
@@ -545,7 +552,9 @@ export async function createStoreScene(canvas) {
   const budget = constrained ? 452_000 : 1_670_000;
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  // ACES keeps bright fluorescent panels and white packaging from clipping;
+  // the practical rig supplies the perceived brightness instead of exposure.
+  renderer.toneMappingExposure = constrained ? 1.00 : .98;
   renderer.shadowMap.enabled = !constrained;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -556,7 +565,19 @@ export async function createStoreScene(canvas) {
   const centerZ = fz + fd / 2;
   const scene = new T.Scene();
   scene.background = new T.Color(0x182838);
-  sceneLighting(scene, centerX, centerZ);
+  // A compact neutral retail environment gives the metal rails and cart a
+  // stable softbox reflection, without adding runtime lights or draw calls.
+  let environmentTexture = null;
+  if (!constrained) {
+    const pmrem = new PMREMGenerator(renderer);
+    const room = new RoomEnvironment();
+    environmentTexture = pmrem.fromScene(room, .04).texture;
+    room.dispose();
+    scene.environment = environmentTexture;
+    scene.environmentIntensity = .48;
+    pmrem.dispose();
+  }
+  const lighting = installSceneLighting(scene, FLOOR.bounds, constrained);
   const shadeMaterial = groundAssets(scene, centerX, centerZ);
   const furniture = buildFixtures(scene, constrained);
   const architecture = addRetailArchitecture(scene, constrained);
@@ -581,7 +602,7 @@ export async function createStoreScene(canvas) {
   map.position.set(centerX, 126, centerZ);
   map.up.set(0, 0, -1);
   map.lookAt(centerX, 0, centerZ);
-  const chase = new T.PerspectiveCamera(52, 1, .10, 240);
+  const chase = new T.PerspectiveCamera(58, 1, .10, 240);
   const onboard = new T.PerspectiveCamera(57, 1, .024, 240);
   for (const camera of [orbit, map, chase]) camera.layers.enable(cartLayer);
   const controls = new OrbitControls(orbit, canvas);
@@ -646,6 +667,7 @@ export async function createStoreScene(canvas) {
     if (!["overview", "map", "follow", "onboard"].includes(next) || mode === next) return;
     mode = next;
     architecture.setCamera(mode);
+    lighting.setCamera(mode);
     needsRedraw = true;
     controls.enabled = mode === "overview";
     planControls.enabled = mode === "map";
@@ -744,7 +766,7 @@ export async function createStoreScene(canvas) {
     ring.material.color.setHex(glow);
     if (state.focus?.position) {
       endpoint.position.set(state.focus.position[0], .022, state.focus.position[1]);
-      endpoint.visible = !state.done;
+      endpoint.visible = overview && !state.done;
     } else endpoint.visible = false;
 
     if (state.route !== lastRoute || state.to !== lastTo) {
@@ -805,13 +827,13 @@ export async function createStoreScene(canvas) {
       facing.set(Math.sin(angle), 0, Math.cos(angle));
       side.set(facing.z, 0, -facing.x);
       preferredEye.copy(group.position).addScaledVector(facing, -3.15).addScaledVector(side, .84);
-      preferredEye.y = 2.34;
+      preferredEye.y = 1.76;
       chaseSubject.set(group.position.x, .55, group.position.z);
       clearFollowBoom(preferredEye, chaseSubject);
       const moving = x !== tx || z !== tz;
       const lead = Math.min(moving ? 1.48 : 1, preferredEye.distanceTo(chaseSubject) * .43);
       preferredLook.copy(group.position).addScaledVector(facing, lead);
-      preferredLook.y = .79;
+      preferredLook.y = 1.29;
       cameraMoving = !followReady || chaseTarget.distanceToSquared(preferredEye) > .0002 ||
         chaseLook.distanceToSquared(preferredLook) > .0002;
       chaseTarget.lerp(preferredEye, followReady ? 1 - Math.exp(-step * (travel > .44 ? 11 : 6.8)) : 1);
@@ -825,6 +847,7 @@ export async function createStoreScene(canvas) {
       || state.focus !== previousFocus || travel > .0002 || Math.abs(a) > .002 || headMoving || (mode === "overview" && orbitMoving);
     const staffMoved = staff.update(step, mode, group.position, state.obstacle, mode === "onboard" ? camera.position : null);
     if (!initialized || changing || needsRedraw || cameraMoving || scenarioChanged || staffMoved || mediaRevision !== architecture.revision) {
+      lighting.update(camera);
       renderer.render(scene, camera);
       mediaRevision = architecture.revision;
       needsRedraw = false;
@@ -857,6 +880,7 @@ export async function createStoreScene(canvas) {
         }
       });
       for (const disposable of resources) disposable.dispose();
+      environmentTexture?.dispose();
       renderer.dispose();
     },
   };

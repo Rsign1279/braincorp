@@ -34,6 +34,9 @@ const wood = material(0xaa7b50, .78);
 const stock = material(0xba986a, .83);
 const paper = material(0xd2b479, .64);
 const glass = material(0x89b0c3, .30, .23);
+const coldCaseBack = material(0xa1a4a5, .45, .46);
+const coldCaseFascia = material(0x12613d, .29, .29);
+const coldCaseLight = new T.MeshBasicMaterial({ color: 0xfff9ea });
 const goalLum = new T.MeshBasicMaterial({ color: 0xe9f9ed });
 
 const colorMaterials = new Map();
@@ -62,6 +65,32 @@ export function canvasTexture(width, height, draw) {
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
   return map;
+}
+
+// Shared back-panel finish; the small texture keeps the many shelf bays cheap
+// while the repeated dimples read as perforated steel at store scale.
+let steelBackTexture;
+let steelBack;
+let brushedSteel;
+let coolerFrame;
+function ensureFixtureMaterials() {
+  if (steelBack) return;
+  steelBackTexture = canvasTexture(192, 192, ctx => {
+  ctx.fillStyle = "#53616a";
+  ctx.fillRect(0, 0, 192, 192);
+  ctx.fillStyle = "#ffffff16";
+  for (let y = 8; y < 192; y += 16) for (let x = 8; x < 192; x += 16) {
+    ctx.beginPath(); ctx.arc(x, y, 2.25, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.strokeStyle = "#1c2a3228";
+  ctx.lineWidth = 2;
+  for (let x = 0; x < 192; x += 32) ctx.strokeRect(x + .5, .5, 31, 191);
+  });
+  steelBackTexture.wrapS = steelBackTexture.wrapT = T.RepeatWrapping;
+  steelBackTexture.repeat.set(3, 2);
+  steelBack = new T.MeshStandardMaterial({ map: steelBackTexture, color: 0x8b969b, roughness: .61, metalness: .42 });
+  brushedSteel = material(0xaab5b9, .38, .66);
+  coolerFrame = material(0xdce5e6, .28, .45);
 }
 
 export function staticBatches(scene, constrained = false) {
@@ -320,8 +349,15 @@ function stockedRack(batch, styles, fixture, i, addFacing, signs, tracked) {
     batch.part(mat, a, b, c, p[0], y, p[1], turn, shape);
   };
   part(dark, w, .12, d * .96, 0, .06, 0);
-  part(cooler ? glass : body, w, tower - .17, .06, 0, tower / 2, 0);
-  part(tint, w, .16, d * .96, 0, tower - .08, 0);
+  part(cooler ? coldCaseBack : steelBack, w, tower - .17, .06, 0, tower / 2, 0);
+  // Heavy top fascia, toe-kick and bay uprights are characteristic of a
+  // polished big-box gondola and also give the rack a convincing silhouette.
+  part(cooler ? coolerFrame : brushedSteel, w, .13, d * .98, 0, tower - .08, 0);
+  if (cooler) for (const side of [-1, 1]) {
+    part(coldCaseFascia, w, .14, .067, 0, tower - .042, side * d * .48);
+    part(coldCaseLight, w - .16, .021, .028, 0, tower - .143, side * d * .438);
+  }
+  part(dark, w, .105, d * .96, 0, .115, 0);
   for (let j = 0; j <= bays; j++) {
     const u = (j / bays - .5) * (w - .12);
     for (const side of [-1, 1]) {
@@ -334,6 +370,7 @@ function stockedRack(batch, styles, fixture, i, addFacing, signs, tracked) {
       part(body, space - .035, .043, d * .88, u + space / 2, y, 0);
       for (const side of [-1, 1]) {
         part(cooler ? glass : trim, space - .026, .043, .061, u + space / 2, y - .013, side * d * .46);
+        part(cooler ? coolerFrame : brushedSteel, space - .045, .035, .035, u + space / 2, y + .016, side * (d * .465));
         part(tag, .122, .026, .011, u + space * .72, y - .014, side * (d * .46 + .041));
         for (let c = 0; c < 3; c++) {
           const column = u + space * (.19 + c * .3);
@@ -393,6 +430,13 @@ function stockedRack(batch, styles, fixture, i, addFacing, signs, tracked) {
       part(goalLum, w - .1, .037, .034, 0, tower - .18, side * d * .46);
       part(wire, w, .12, .081, 0, .085, side * d * .47);
       part(wire, w, .035, .07, 0, tower - .044, side * d * .48);
+      // Slim mullions and door handles make refrigerated cases read as cases,
+      // while keeping the product faces and their coordinates untouched.
+      for (let j = 1; j < bays; j++) {
+        const u = (j / bays - .5) * (w - .12);
+        part(coolerFrame, .027, tower - .28, .035, u, tower / 2, side * d * .486);
+        part(dark, .018, .41, .024, u + .055, 1.23, side * d * .498);
+      }
     }
   }
 }
@@ -406,6 +450,7 @@ function marketTable(batch, fixture, n) {
   batch.part(dark, width * .95, .12, depth * .88, x, .07, z, turn);
   batch.part(wood, width * .94, height, depth * .79, x, height / 2 + .08, z, turn);
   batch.part(tint, width, .11, depth * .94, x, height, z, turn);
+  batch.part(brushedSteel, width * .94, .035, depth * .82, x, .16, z, turn);
   const compartments = Math.min(11, Math.max(2, Math.round(width / .95)));
   const w = width / compartments;
   const vegetables = [0xbf6640, 0x659840, 0xdba53f, 0x567747, 0xcd784f, 0xc05847];
@@ -413,6 +458,10 @@ function marketTable(batch, fixture, n) {
   for (let i = 0; i < compartments; i++) {
     const center = (i - (compartments - 1) / 2) * w;
     const p = position(center, 0);
+    if (i) {
+      const divider = position(center - w / 2, 0);
+      batch.part(wood, .035, .22, depth * .72, divider[0], .98, divider[1], turn);
+    }
     if (garden) {
       for (let k = 0; k < 2; k++) {
         const q = position(center, (k - .5) * depth * .5);
@@ -443,12 +492,15 @@ function counters(batch, fixture, index) {
   batch.part(dark, width * .91, .119, depth * .91, x, .061, z, turn);
   batch.part(tint, width * .93, .82, depth * .88, x, .50, z, turn);
   batch.part(trim, width, .09, depth, x, .955, z, turn);
+  batch.part(brushedSteel, width * .91, .028, .045, x, .27, z - depth * .445, turn);
+  batch.part(brushedSteel, width * .91, .028, .045, x, .78, z - depth * .445, turn);
   if (c === "checkout") {
     const feed = position(0, -depth * .18);
     const scanner = position(-width * .26, -depth * .18);
     batch.part(rubber, width * .89, .02, depth * .31, feed[0], 1.004, feed[1], turn);
     batch.part(colorMaterial(0x406477), .30, .034, depth * .27, scanner[0], 1.023, scanner[1], turn);
     batch.part(goalLum, .18, .011, .14, scanner[0], 1.045, scanner[1], turn);
+    batch.part(brushedSteel, .055, .16, .055, scanner[0], 1.12, scanner[1], turn);
   }
   for (let i = 0; i < Math.min(10, Math.max(1, Math.round(width / 2.1))); i++) {
     const p = position(-width / 2 + (i + .55) * Math.min(2.1, width), 0);
@@ -467,6 +519,8 @@ function counters(batch, fixture, index) {
 function apparel(batch, fixture, index) {
   const { width, depth, position, turn } = localRect(fixture.rect);
   const [x, z] = position(0, 0);
+  batch.part(dark, width * .92, .09, depth * .82, x, .09, z, turn);
+  batch.part(brushedSteel, width * .94, .035, .045, x, 1.56, z, turn);
   batch.part(wire, width, .052, .052, x, 1.55, z, turn);
   for (const end of [-.45, .45]) {
     const p = position(end * width, 0);
@@ -481,6 +535,13 @@ function apparel(batch, fixture, index) {
     batch.part(surface, .123, length, .49, p[0], 1.48 - length / 2, p[1], turn);
     batch.part(surface, .081, .22, .65, p[0], 1.36, p[1], turn);
   }
+  if (fixture.category === "apparel") {
+    for (let k = 0; k < Math.max(1, Math.floor(width / 1.8)); k++) {
+      const p = position((k + .5) * width / Math.max(1, Math.floor(width / 1.8)) - width / 2, depth * .27);
+      batch.part(wood, .58, .035, .42, p[0], .18, p[1], turn);
+      batch.part(colorMaterial(0xb98668), .44, .16, .28, p[0], .28, p[1], turn, pot);
+    }
+  }
 }
 
 function electronicsIsland(batch, fixture) {
@@ -489,6 +550,7 @@ function electronicsIsland(batch, fixture) {
   batch.part(dark, width * .93, .13, depth * .89, x, .075, z, turn);
   batch.part(body, width * .88, .69, depth * .85, x, .472, z, turn);
   batch.part(trim, width, .075, depth, x, .843, z, turn);
+  batch.part(steelBack, width * .86, .04, depth * .76, x, .49, z, turn);
   const screens = Math.min(4, Math.max(1, Math.floor(width / 1.13)));
   for (let i = 0; i < screens; i++) {
     const line = width * ((i + .5) / screens - .5);
@@ -500,6 +562,7 @@ function electronicsIsland(batch, fixture) {
     batch.part(dark, .64, .43, .066, p[0], 1.228, p[1], turn);
     batch.part(display, .58, .37, .011, face[0], 1.235, face[1], turn);
     batch.part(goalLum, .19, .015, .01, face[0], 1.22, face[1] + .014, turn);
+    batch.part(brushedSteel, .62, .024, .025, p[0], .94, p[1], turn);
   }
 }
 
@@ -539,6 +602,7 @@ function pallets(batch, fixture, index, styles, signs) {
 }
 
 export function buildFixtures(scene, constrained) {
+  ensureFixtureMaterials();
   const batch = staticBatches(scene, constrained);
   floors(scene, batch);
   const signs = signage(scene);

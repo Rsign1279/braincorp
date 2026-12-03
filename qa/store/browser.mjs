@@ -31,6 +31,7 @@ try {
   page.on("pageerror", error => pageErrors.push(error.message));
   await page.goto(new URL("#store", base).href, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Store operations" }).waitFor();
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
   await page.waitForFunction(() => document.querySelector(".ops-world")?.width > 400);
   assert(await rendered(page.locator(".ops-world")), "Store overview produced varied pixels");
   await screenshot(page, "stocktrace-store-overview.png");

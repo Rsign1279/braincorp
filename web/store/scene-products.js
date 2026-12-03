@@ -2,6 +2,8 @@ import * as T from "three";
 
 const cube = new T.BoxGeometry();
 const cap = new T.CylinderGeometry(.5, .5, 1, 10);
+const handle = new T.TorusGeometry(.5, .11, 8, 16);
+const producePiece = new T.IcosahedronGeometry(.5, 1);
 const gable = new T.CylinderGeometry(.71, .71, .96, 4)
   .rotateY(Math.PI / 4)
   .rotateZ(Math.PI / 2);
@@ -16,6 +18,19 @@ export const MILK_PACKS = {
 const finishes = new Map();
 const packageColors = ["#1b62a3", "#797043", "#a0632d", "#123d54", "#922d32", "#287a69", "#6a465f"];
 const panel = new T.MeshStandardMaterial({ color: 0xf4f0e3, roughness: .76 });
+const clearPlastic = new T.MeshPhysicalMaterial({ color: 0xd8e9e9, roughness: .22, transmission: .12, transparent: true, opacity: .78 });
+
+// A small, deliberately opinionated package dictionary keeps the shelf readable at
+// a glance.  Unknown SKUs fall back to a paper carton, so new tracked products still
+// get a finished prop without another scene change.
+function packageProfile(id, label = "") {
+  const text = `${id} ${label}`.toLowerCase();
+  if (/milk|juice|water|oil|washer|fluid|tea/.test(text)) return { type: "jug" };
+  if (/beans|sauce|peas|chocolate|pasta|rice|oats|granola|crackers|mix|food|potting|soil/.test(text)) return { type: "bag" };
+  if (/battery|pads|cream|cotton|hardware|roller|balls|puzzle|storage|bin/.test(text)) return { type: "box" };
+  if (/bouquet|fresh|fillets|produce/.test(text)) return { type: "tray" };
+  return { type: "box" };
+}
 
 function codeFor(text) {
   let value = 29;
@@ -26,6 +41,7 @@ function codeFor(text) {
 function packagePrint(id, label) {
   if (finishes.has(id)) return finishes.get(id);
   const milk = MILK_PACKS[id];
+  const profile = packageProfile(id, label);
   const code = codeFor(id);
   const color = milk?.color ?? packageColors[code % packageColors.length];
   const light = milk?.light ?? "#f6efdc";
@@ -37,10 +53,15 @@ function packagePrint(id, label) {
   ctx.fillRect(0, 0, 256, 320);
   ctx.fillStyle = color;
   ctx.fillRect(0, 139, 256, 181);
+  // Narrow side rails and a printed seal make the front read as packaging rather
+  // than a floating colored rectangle when seen from the cart camera.
+  ctx.fillStyle = "#ffffff22";
+  ctx.fillRect(11, 145, 7, 164);
+  ctx.fillRect(238, 145, 7, 164);
   ctx.fillRect(0, 0, 256, 14);
   ctx.fillStyle = milk ? "#092d62" : "#193448";
   ctx.font = "bold 20px Arial";
-  ctx.fillText(milk ? "Great Value" : "MARKET SELECT", 17, 45, 220);
+  ctx.fillText(milk ? "Great Value" : profile.type === "jug" ? "MARKET SELECT" : "HARVEST MARKET", 17, 45, 220);
   ctx.fillStyle = color;
   ctx.font = "800 42px Arial";
   ctx.fillText(milk?.title ?? label, 17, 104, 221);
@@ -63,6 +84,29 @@ function packagePrint(id, label) {
     ctx.bezierCurveTo(211, 234, 191, 239, 150, 266);
     ctx.bezierCurveTo(91, 300, 50, 233, 0, 254);
     ctx.fill();
+  } else if (profile.type === "jug") {
+    ctx.fillStyle = "#ffffffb8";
+    ctx.beginPath();
+    ctx.ellipse(125, 216, 72, 48, -.16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.font = "900 17px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText(label.toUpperCase(), 125, 221, 124);
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#f8f7e9";
+    ctx.fillRect(31, 155, 194, 6);
+  } else if (profile.type === "bag") {
+    ctx.fillStyle = "#fffdf0c9";
+    ctx.beginPath();
+    ctx.moveTo(30, 165); ctx.lineTo(225, 165); ctx.lineTo(213, 273); ctx.lineTo(43, 273); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = color;
+    ctx.font = "900 18px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText(label.toUpperCase(), 127, 220, 155);
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#fffdf0";
+    ctx.fillRect(40, 166, 174, 5);
   } else {
     ctx.beginPath();
     ctx.ellipse(128, 206, 72, 39, -.4, 0, Math.PI * 2);
@@ -76,7 +120,7 @@ function packagePrint(id, label) {
   }
   ctx.fillStyle = "#fffdf1";
   ctx.font = "bold 12px Arial";
-  ctx.fillText(milk ? "1 QT  /  946 mL" : "ITEM LABEL", 17, 291);
+  ctx.fillText(milk ? "1 QT  /  946 mL" : profile.type === "jug" ? "FAMILY SIZE  ·  KEEP REFRIGERATED" : "ITEM LABEL  ·  QUALITY CHECKED", 17, 291, 216);
   ctx.fillStyle = "#f6f6ee";
   ctx.fillRect(173, 262, 65, 35);
   ctx.fillStyle = "#253444";
@@ -87,7 +131,7 @@ function packagePrint(id, label) {
   texture.colorSpace = T.SRGBColorSpace;
   texture.anisotropy = 4;
   const materials = {
-    panels: new T.MeshStandardMaterial({ color: light, roughness: .68 }),
+    panels: new T.MeshStandardMaterial({ color: light, roughness: profile.type === "jug" ? .44 : .68 }),
     trim: new T.MeshStandardMaterial({ color, roughness: .54 }),
     print: new T.MeshStandardMaterial({ map: texture, roughness: .67, polygonOffset: true, polygonOffsetFactor: -1 }),
   };
@@ -107,8 +151,9 @@ function box(group, geometry, material, extent, position, turn = 0) {
 export function createProductSample(id, label = "Sample") {
   const color = packagePrint(id, label);
   const milk = Boolean(MILK_PACKS[id]);
+  const profile = packageProfile(id, label);
   const group = new T.Group();
-  const [w, h, d] = milk ? [.233, .318, .176] : [.26, .292, .143];
+  const [w, h, d] = milk ? [.233, .318, .176] : profile.type === "jug" ? [.255, .315, .19] : profile.type === "bag" ? [.255, .28, .16] : profile.type === "tray" ? [.28, .19, .21] : [.26, .292, .143];
   box(group, cube, color.panels, [w, h, d], [0, h / 2, 0]);
   for (const sign of [-1, 1]) {
     box(group, card, color.print, [w, h, 1], [0, h / 2, sign * (d / 2 + .001)], sign < 0 ? Math.PI : 0);
@@ -117,8 +162,25 @@ export function createProductSample(id, label = "Sample") {
     box(group, gable, panel, [w * .98, .079, d], [0, h + .028, 0]);
     box(group, cube, color.trim, [w * .94, .023, .025], [0, h + .074, 0]);
     box(group, cap, color.trim, [.071, .026, .071], [.051, h + .054, .039]);
+  } else if (profile.type === "jug") {
+    // Molded shoulder, neck, cap and a proper offset handle.  The handle is
+    // intentionally dark and open so it silhouettes against the cooler back.
+    box(group, cube, color.trim, [w * .78, .045, d * .82], [0, h + .014, 0]);
+    box(group, cap, color.trim, [.058, .05, .058], [.045, h + .045, 0]);
+    box(group, handle, color.trim, [.12, .16, .12], [.112, h * .62, 0], Math.PI / 2);
+  } else if (profile.type === "bag") {
+    box(group, cube, color.trim, [w * .87, .018, d * .9], [0, h + .008, 0]);
+    box(group, cube, color.trim, [w * .76, .018, .018], [0, .018, d / 2 + .004]);
+  } else if (profile.type === "tray") {
+    box(group, cube, clearPlastic, [w * .92, .025, d * .88], [0, h + .015, 0]);
+    for (let i = -1; i <= 1; i++) box(group, producePiece, color.trim, [.075, .075, .075], [i * .082, h + .054, 0]);
   } else {
     box(group, cube, color.trim, [w * .88, .012, d * .88], [0, h + .005, 0]);
+    // A shallow blister/case insert gives electronics, health and toys a distinct
+    // silhouette while retaining the same shelf footprint.
+    if (/battery|pads|cream|roller|balls|puzzle|bin/.test(`${id} ${label}`.toLowerCase())) {
+      box(group, cube, clearPlastic, [w * .76, h * .38, d * .08], [0, h * .58, d / 2 + .006]);
+    }
   }
   return group;
 }

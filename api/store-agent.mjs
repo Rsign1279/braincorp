@@ -158,13 +158,15 @@ function parseJSON(value) {
 
 function parseIntent(output, key) {
   if (typeof output !== "string" || output.includes(key)) return null;
-  const intent = parseJSON(output);
-  if (!record(intent) || Object.keys(intent).length !== RESPONSE_KEYS.length ||
-    RESPONSE_KEYS.some(name => !Object.hasOwn(intent, name)) || !ACTIONS.includes(intent.action)) return null;
-  const message = plain(intent.message, 4096);
+  const parsed = parseJSON(output);
+  const intent = record(parsed?.stocktrace_intent) ? parsed.stocktrace_intent : parsed;
+  if (!record(intent) || !ACTIONS.includes(intent.action)) return null;
+  const passive = ["help", "status", "clarify"].includes(intent.action);
+  if (!passive && (Object.keys(intent).length !== RESPONSE_KEYS.length ||
+    RESPONSE_KEYS.some(name => !Object.hasOwn(intent, name)))) return null;
+  const message = plain(intent.message ?? (passive ? intent.text : null), 4096);
   if (!message || message !== redactAssistantKeys(message)) return null;
   const summary = message.length <= 360 ? message : `${message.slice(0, 359).trimEnd()}…`;
-  const passive = ["help", "status", "clarify"].includes(intent.action);
   const sanitized = passive
     ? { action: intent.action, mission: null, zoneId: null, itemId: null, channel: null, text: null, message: summary }
     : { ...intent, text: intent.text === null ? null : plain(intent.text, 180), message: summary };
@@ -289,11 +291,14 @@ export async function handleAgentRequest(request, { fetchImpl = fetch, serverGro
     const result = parseIntent(output, key);
     if (!result) {
       const choice = provider === "groq" ? data?.choices?.[0] : null;
+      const parsed = typeof output === "string" ? parseJSON(output) : null;
       console.warn("Store assistant returned an invalid proposal", {
         provider,
         completed: choice?.finish_reason === "stop" || data?.status === "completed",
         content: typeof output === "string",
-        structured: typeof output === "string" && record(parseJSON(output)),
+        structured: record(parsed),
+        action: ACTIONS.includes(parsed?.action) ? parsed.action : null,
+        knownFields: record(parsed) ? RESPONSE_KEYS.filter(name => Object.hasOwn(parsed, name)) : [],
       });
       return failure(502, "invalid_intent", `${label} returned an unusable proposal.`);
     }

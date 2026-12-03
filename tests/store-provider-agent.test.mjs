@@ -364,11 +364,17 @@ test("Groq output fields must match their action and describe a complete simulat
     { ...reply, zoneId: "electronics" },
     { ...reply, action: "clarify", itemId: "milk" },
     { ...reply, action: "status", mission: "sweep" },
+    { action: "help", message: reply.message },
+    { action: "help", text: reply.message },
   ]) {
     const response = await handleAgentRequest(request(undefined, authorization), { fetchImpl: () => groqOutput(intent) });
     assert.equal(response.status, 200, JSON.stringify(intent));
     assert.deepEqual((await response.json()).intent, { ...reply, action: intent.action });
   }
+  const wrapped = await handleAgentRequest(request(undefined, authorization), {
+    fetchImpl: () => groqOutput({ stocktrace_intent: { action: "help", message: reply.message } }),
+  });
+  assert.deepEqual((await wrapped.json()).intent, reply);
   const long = await handleAgentRequest(request(undefined, authorization), {
     fetchImpl: () => groqOutput({ ...reply, message: "I can navigate and verify shelf stock. ".repeat(12) }),
   });

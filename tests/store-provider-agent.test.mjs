@@ -199,6 +199,21 @@ test("shared Groq key generates WAV speech through the fixed Troy voice", async 
   assert.deepEqual(new Uint8Array(await response.arrayBuffer()), wav);
 });
 
+test("Groq model terms trigger a specific voice fallback without exposing the provider body", async () => {
+  const response = await handleAgentRequest(request({ kind: "voice", text: "Ready." }, {
+    Authorization: `Bearer ${groqKey}`,
+  }), {
+    fetchImpl: () => Response.json({
+      error: { code: "model_terms_required", message: `Unpublished provider detail ${groqKey}` },
+    }, { status: 400 }),
+  });
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), {
+    code: "voice_terms_required",
+    message: "Groq requires the account owner to enable Orpheus English.",
+  });
+});
+
 test("browser stores its key only in memory and sends voice through the same-origin proxy", async () => {
   const agent = createProviderAgent({
     fetchImpl(url, options) {

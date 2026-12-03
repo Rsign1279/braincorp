@@ -255,7 +255,7 @@ export function buildStore() {
   const voice = createAssistantVoice(agent, active => {
     voiceState = active;
     renderAssistant();
-  });
+  }, globalThis, preparing => desk.setVoicePreparing(preparing));
   const qr = find(".ops-evidence canvas");
   const stage = find(".ops-stage");
   const events = find(".ops-events");

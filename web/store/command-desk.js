@@ -55,6 +55,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
   let muted = false;
   let speakingAllowed = false;
   let voicePreferenceSet = false;
+  const preparingVoice = "Preparing the on-device voice. The first load may take a moment.";
   let speechState = "idle";
   let hearsSpeech = false;
   let active;
@@ -248,6 +249,10 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     },
     get listening() { return ["starting", "listening", "stopping"].includes(speech.status); },
     get voiceEnabled() { return speakingAllowed; },
+    setVoicePreparing(preparing) {
+      if (preparing) speechStatus.textContent = preparingVoice;
+      else if (speechStatus.textContent === preparingVoice) speechStatus.textContent = muted ? "Microphone muted. You can still type requests." : ready;
+    },
     setStatus(text) { if (status.textContent !== text) status.textContent = text; },
     cancelRequest: stopRequest,
     openSettings,

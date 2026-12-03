@@ -17,9 +17,70 @@ function speechParts(text, limit) {
 }
 
 /** Play natural provider audio, with browser speech available when the service is unavailable. */
-export function createAssistantVoice(agent, onSpeaking, browser = globalThis) {
+export function createAssistantVoice(agent, onSpeaking, browser = globalThis, onPreparing = () => {}) {
   let active;
   const pending = [];
+  let localWorker;
+  let localRequest = 0;
+  let localReady = false;
+  let groqTermsRequired = false;
+
+  function deviceAudio(text, signal) {
+    return new Promise((resolve, reject) => {
+      const worker = localWorker ??= new browser.Worker("/web/voice-worker.js", { type: "module" });
+      const id = ++localRequest;
+      const expire = browser.setTimeout(() => {
+        worker.terminate();
+        localWorker = undefined;
+        localReady = false;
+        settle(reject, new Error("Voice initialization timed out."));
+      }, 45000);
+      function settle(complete, value) {
+        browser.clearTimeout(expire);
+        signal.removeEventListener("abort", cancel);
+        worker.removeEventListener("message", message);
+        worker.removeEventListener("error", fail);
+        complete(value);
+      }
+      function cancel() { settle(reject, signal.reason); }
+      function fail() {
+        worker.terminate();
+        localWorker = undefined;
+        localReady = false;
+        settle(reject, new Error("On-device voice unavailable."));
+      }
+      function message(event) {
+        if (event.data?.id !== id) return;
+        if (event.data.audio instanceof browser.Blob) settle(resolve, event.data.audio);
+        else fail();
+      }
+      if (signal.aborted) return cancel();
+      signal.addEventListener("abort", cancel, { once: true });
+      worker.addEventListener("message", message);
+      worker.addEventListener("error", fail);
+      worker.postMessage({ id, text });
+    });
+  }
+
+  async function synthesize(text, session) {
+    const signal = session.controller.signal;
+    if (agent.provider !== "groq" || !groqTermsRequired) {
+      try {
+        return await agent.voice(text, { signal });
+      } catch (error) {
+        if (signal.aborted || agent.provider !== "groq" || !browser.Worker) throw error;
+        if (error.code === "voice_terms_required") groqTermsRequired = true;
+      }
+    }
+    if (!localReady) onPreparing(true);
+    try {
+      const audio = await deviceAudio(text, signal);
+      localReady = true;
+      return audio;
+    } finally {
+      if (active === session) onPreparing(false);
+    }
+  }
 
   function clearAudio(session) {
     if (session.audio) {
@@ -75,7 +136,7 @@ export function createAssistantVoice(agent, onSpeaking, browser = globalThis) {
   async function playSegment(parts, index, session) {
     let audio;
     try {
-      const blob = await agent.voice(parts[index], { signal: session.controller.signal });
+      const blob = await synthesize(parts[index], session);
       if (active !== session) return;
       session.url = browser.URL.createObjectURL(blob);
       audio = new browser.Audio(session.url);
@@ -123,6 +184,7 @@ export function createAssistantVoice(agent, onSpeaking, browser = globalThis) {
       active = undefined;
       dispose(session);
       if (session.utterance) browser.speechSynthesis?.cancel();
+      onPreparing(false);
       onSpeaking(false);
     },
   };

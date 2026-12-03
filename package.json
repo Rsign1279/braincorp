@@ -14,7 +14,9 @@
     "preview": "node scripts/serve-dist.mjs"
   },
   "dependencies": {
+    "@mintplex-labs/piper-tts-web": "1.0.5",
     "jsqr": "^1.4.0",
+    "onnxruntime-web": "1.18.0",
     "qrcode-generator": "^2.0.4",
     "three": "^0.170.0"
   },

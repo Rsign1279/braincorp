@@ -1,0 +1,18 @@
+StockTrace on-device speech
+
+Piper TTS Web v1.0.5 by Mintplex Labs (MIT)
+https://www.npmjs.com/package/@mintplex-labs/piper-tts-web/v/1.0.5
+
+ONNX Runtime Web v1.18.0 by Microsoft and contributors (MIT)
+https://www.npmjs.com/package/onnxruntime-web/v/1.18.0
+https://github.com/microsoft/onnxruntime
+
+The unmodified Piper Northern English male voice model is downloaded when needed.
+https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/northern_english_male/medium
+
+The model uses the OpenSLR 83 UK and Ireland English Dialect speech dataset by
+Isin Demirsahin, Oddur Kjartansson, Alexander Gutkin, and Clara Rivera.
+Copyright 2018, 2019 Google, Inc.
+Creative Commons Attribution-ShareAlike 4.0 International.
+https://www.openslr.org/83/
+https://creativecommons.org/licenses/by-sa/4.0/

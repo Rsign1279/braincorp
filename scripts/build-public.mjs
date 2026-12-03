@@ -111,7 +111,7 @@ async function transformIndex(html) {
 const nodeStubs = {
   name: "node-stubs",
   setup(b) {
-    b.onResolve({ filter: /^node:(fs|path|url)$/ }, () => ({ path: join(root, "web/node-stubs.js") }));
+    b.onResolve({ filter: /^(?:node:)?(fs|path|url)$/ }, () => ({ path: join(root, "web/node-stubs.js") }));
   },
 };
 
@@ -154,7 +154,10 @@ export async function buildPublic({ outDir = join(root, "dist"), quiet = false }
     ["node_modules/@fontsource-variable/atkinson-hyperlegible-next/LICENSE", "LICENSE-atkinson.txt"],
   ]) await cp(join(root, from), join(outDir, "web/fonts", to));
   await build({
-    entryPoints: { extras: join(root, "web/extras.js") },
+    entryPoints: {
+      extras: join(root, "web/extras.js"),
+      "voice-worker": join(root, "web/store/voice-worker.js"),
+    },
     outdir: join(outDir, "web"),
     chunkNames: "chunks/[name]-[hash]",
     bundle: true,
@@ -227,7 +230,7 @@ self.addEventListener("fetch", (e) => {
       return;
     }
     const versioned = url.pathname === "/web/${entryName}" || url.pathname.startsWith("/web/chunks/");
-    if (!versioned && (request.destination === "script" || request.destination === "style")) {
+    if (!versioned && (request.destination === "script" || request.destination === "style" || request.destination === "worker")) {
       e.respondWith(networkFirst(request));
       return;
     }

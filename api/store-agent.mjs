@@ -316,6 +316,9 @@ export async function handleAgentRequest(request, { fetchImpl = fetch, serverGro
         const error = bytes ? parseJSON(new TextDecoder().decode(bytes))?.error : null;
         const reason = /^[a-z][a-z0-9_-]{0,60}$/.test(error?.code ?? "") ? error.code : undefined;
         console.warn("Store assistant speech request failed", { provider, status: response.status, reason });
+        if (provider === "groq" && reason === "model_terms_required") {
+          return failure(403, "voice_terms_required", "Groq requires the account owner to enable Orpheus English.");
+        }
       } else await response.body?.cancel();
       return providerError(response.status, label);
     }

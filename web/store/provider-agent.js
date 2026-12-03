@@ -12,6 +12,7 @@ const FAILURE_TEXT = {
   invalid_intent: "returned an unusable proposal.",
   provider_error: "is currently unavailable.",
   disconnected: "The provider connection changed before this reply arrived.",
+  voice_terms_required: "Groq requires the account owner to enable Orpheus English.",
 };
 
 const labeledFailures = new Set(["key_rejected", "rate_limited", "timed_out", "invalid_audio", "invalid_intent", "provider_error"]);

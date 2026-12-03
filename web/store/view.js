@@ -126,8 +126,8 @@ function download(blob, filename) {
 }
 
 function saveReport(state, wasCancelled = false) {
-  const { scenario, result, elapsed, visited, counters, checks, dialogue, payload, log, evidence, pathEvidence, mapRevision, inventory, inventoryReport, floorItems, cargo } = state;
-  const data = { mode: "simulation", scenario, result: wasCancelled ? "cancelled" : result, simulatedMs: Math.round(elapsed), visited, counters, checks, evidence, pathEvidence, mapRevision, inventory, inventoryReport, floorItems, cargo, dialogue, payload, log };
+  const { scenario, result, elapsed, visited, counters, checks, dialogue, payload, log, evidence, pathEvidence, mapRevision, inventory, inventoryReport, floorItems, floorAudit, cargo } = state;
+  const data = { mode: "simulation", scenario, result: wasCancelled ? "cancelled" : result, simulatedMs: Math.round(elapsed), visited, counters, checks, evidence, pathEvidence, mapRevision, inventory, inventoryReport, floorItems, floorAudit, cargo, dialogue, payload, log };
   download(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), `stocktrace-store-${scenario}.json`);
 }
 
@@ -232,6 +232,9 @@ export function buildStore() {
           <div><dt>Reserve checks</dt><dd data-count="stock">0</dd></div>
           <div><dt>Handoffs</dt><dd data-count="handoffs">0</dd></div>
           <div><dt>Replans</dt><dd data-count="replans">0</dd></div>
+          <div data-floor-count hidden><dt>Floor stops checked</dt><dd data-count="floorZones">0</dd></div>
+          <div data-floor-count hidden><dt>Floor items found</dt><dd data-count="floorFound">0</dd></div>
+          <div data-floor-count hidden><dt>Returns verified</dt><dd data-count="floorReturned">0</dd></div>
         </dl>
         <div class="ops-feed">
           <div><h4>Event log</h4><ol class="ops-events"></ol></div>
@@ -354,6 +357,7 @@ export function buildStore() {
     put("map-version", `14 aisles · Rev ${state.mapRevision}`);
     put("clock", time(state.elapsed));
     put("summary", state.summary ?? STORE_MISSIONS[state.scenario]?.summary ?? "Requested store task");
+    opt("mission").disabled = started && !cancelled && !state.done;
     put("play", running ? "Pause" : state.done || cancelled ? "Run again" : started ? "Resume" : "Start mission");
     desk.setStatus(running ? state.phase : cancelled ? "Cancelled" : state.done ? state.result === "complete" ? "Task complete" : "Review required" : started ? "Paused" : "Ready for a task");
     action("play").dataset.running = String(running);
@@ -367,9 +371,10 @@ export function buildStore() {
     const finished = typeof state.result === "string" ? state.result : state.result?.summary ?? state.result?.status;
     put("outcome", cancelled ? "Mission cancelled. The cart is holding position." : state.done ? (state.resultSummary || (finished === "complete" ? "Mission complete" : finished === "needs-review" ? "Review required" : finished)) : started ? state.phase : "Run a mission to see its evidence here.");
     put("drive-status", statusText(state.checks?.navigation, state.phaseKind === "hold" ? "Holding position" : state.elapsed ? "Simulating" : "Standing by"));
-    const activeStage = ({ briefing: "plan", travel: "control", shelf: "sense", path: "sense", hold: "predict", stock: "sense", dock: "control", pickup: "control", drop: "control", restore: "control" })[state.phaseKind];
+    const activeStage = ({ briefing: "plan", travel: "control", shelf: "sense", path: "sense", floor: "sense", hold: "predict", stock: "sense", dock: "control", pickup: "control", drop: "control", restore: "control" })[state.phaseKind];
     for (const el of root.querySelectorAll("[data-drive-stage]")) el.dataset.active = String(el.dataset.driveStage === activeStage);
     for (const el of root.querySelectorAll("[data-count]")) el.textContent = state.counters[el.dataset.count] ?? 0;
+    for (const el of root.querySelectorAll("[data-floor-count]")) el.hidden = !state.floorAudit;
     const sensed = state.pathEvidence;
     put("path-sensor", sensed && state.counters.path ? (sensed.status === "occupied" ? `Occupied · ${sensed.rangeM} m` : statusText(sensed.status)) : "Standby");
     const inventory = state.inventory;
@@ -380,8 +385,10 @@ export function buildStore() {
       restored: inventory ? "Original shelf slot verified" : "",
       delivered: "Associate handoff acknowledged",
     }[state.cargo.status];
-    receipt.hidden = !confirmation;
-    if (confirmation) put("store-receipt", `${state.cargo.label} · ${confirmation}`);
+    const floorProgress = !cancelled && started && state.floorAudit
+      ? `${state.counters.floorZones}/${state.coverageTotal} floor stops · ${state.counters.floorFound} found · ${state.counters.floorReturned} returns verified` : "";
+    receipt.hidden = !confirmation && !floorProgress;
+    if (floorProgress || confirmation) put("store-receipt", floorProgress || `${state.cargo.label} · ${confirmation}`);
     find(".ops-inventory").hidden = !inventory && !state.cargo;
     if (state.cargo) {
       put("item", state.cargo.label);
@@ -755,7 +762,11 @@ export function buildStore() {
     raw.getContext("2d").putImageData(new ImageData(frame.data, frame.width, frame.height), 0, 0);
     raw.toBlob(blob => { if (blob) download(blob, `stocktrace-store-${scenario}-qr.png`); });
   });
-  opt("mission").addEventListener("change", reset);
+  opt("mission").addEventListener("change", () => {
+    pending = proposedCommand = null;
+    desk.cancelRequest();
+    prepare({ scenario: opt("mission").value, ...safePose() });
+  });
   opt("zone").addEventListener("change", () => {
     if (!scene) return;
     cameraChosen = true;

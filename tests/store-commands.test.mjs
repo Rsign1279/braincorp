@@ -10,6 +10,15 @@ const intent = (text, pending) => {
   return Object.fromEntries(Object.entries({ action, mission, zoneId, itemId }).filter(([, value]) => value !== undefined));
 };
 
+test("plain-language whole-store floor search and cleanup are distinct missions", () => {
+  assert.equal(command("Search the whole store for items on the ground").mission, "floor-search");
+  assert.equal(command("Check the entire store including the back room for dropped products").mission, "floor-search");
+  assert.equal(command("Search the whole store for items on the ground and pick them up and put them back where they belong").mission, "floor-recovery");
+  assert.equal(command("Pick up everything on the floor and return it to its original shelf").mission, "floor-recovery");
+  assert.equal(command("Search the whole store for items on the ground and put them back in Electronics").mission, undefined);
+  assert.equal(command("Don't search the whole store for items on the ground").mission, undefined);
+});
+
 test("maps natural-language dispatches to the existing store and pitch missions", () => {
   const request = [
     ["Hey, StockTrace, could you scan the entire store please?", "sweep"],

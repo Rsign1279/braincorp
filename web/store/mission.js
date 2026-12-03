@@ -6,6 +6,8 @@ export { createStoreInventory, findFloorReturn } from "./inventory.js";
 
 export const STORE_MISSIONS = {
   sweep: { label: "Full-store sweep", summary: "Scan the 14 grocery aisles and every public department." },
+  "floor-search": { label: "Search store floors", summary: "Patrol mapped aisles, departments, and the stockroom for items on the floor." },
+  "floor-recovery": { label: "Search and return floor items", summary: "Search the store and stockroom, then return items with verified shelf origins one at a time." },
   stock: { label: "Find reserve stock", summary: "Compare an empty shelf with a reserve-bin count and alert the floor team." },
   path: { label: "Pathway patrol", summary: "Sense an occupied cross-aisle, yield, and build a clear route." },
   assist: { label: "Customer assistance", summary: "Confirm an item location, ask a coworker for help, and close the loop with the customer." },
@@ -289,14 +291,15 @@ function resolveCommand(task, position, inventory) {
     if (zoneId !== null) throw new Error("A floor item can only be returned to its recorded shelf.");
     const placed = findFloorReturn(inventory, { itemId, placementId: task.placementId });
     const target = commandTargets.get(placed.originZoneId);
-    if (!target || !Number.isInteger(placed.originSlot) || placed.originSlot < 1 || placed.originSlot > SHELF_CAPACITY) {
+    const originItem = productLocations.find(row => row.itemId === placed.itemId && row.target.id === placed.originZoneId)?.item;
+    if (!target || !originItem || !Number.isInteger(placed.originSlot) || placed.originSlot < 1 || placed.originSlot > SHELF_CAPACITY) {
       throw new Error("The floor item has no recorded shelf of origin.");
     }
     if (inventory.carrying && inventory.carrying.placementId !== placed.placementId) {
       throw new Error(`The cart is already carrying ${inventory.carrying.label}. Finish handling that item first.`);
     }
     return {
-      target, item: commandItems.get(placed.itemId), placed,
+      target, item: originItem, placed,
       summary: `Return ${placed.label} to ${placed.originZoneLabel}, slot ${placed.originSlot}.`,
       task: { type, zoneId: target.id, zoneLabel: commandZoneLabel(target), itemId: placed.itemId, itemLabel: placed.label, placementId: placed.placementId },
     };
@@ -372,6 +375,7 @@ export function createStoreMission({
   const position = initialPosition === undefined ? dockPosition : [...initialPosition];
   const command = task === undefined ? null : resolveCommand(task, position, storeInventory);
   const activeScenario = command ? "command" : scenario;
+  const floorMission = !command && ["floor-search", "floor-recovery"].includes(scenario);
   const destination = command?.target ?? dock;
   const taskSummary = command?.summary ?? STORE_MISSIONS[scenario].summary;
   let cargo = null;
@@ -395,9 +399,10 @@ export function createStoreMission({
       coworker: activeScenario === "assist" || activeScenario === "stock" ? associate : null,
     },
     checks: { evidence: "waiting", navigation: "waiting", communication: "waiting" },
-    counters: { shelves: 0, path: 0, stock: 0, handoffs: 0, replans: 0 },
+    counters: { shelves: 0, path: 0, stock: 0, handoffs: 0, replans: 0, floorZones: 0, floorFound: 0, floorReturned: 0 },
+    floorAudit: floorMission ? { found: [], returned: [], skippedStops: [], leftForReview: [] } : null,
     coverageTotal: command ? command.task.type === "return" ? 2 : Number(["scan", "place"].includes(command.task.type))
-      : scenario === "sweep" ? publicTargets.length : (scenario === "path" ? 0 : 1),
+      : floorMission ? commandTargets.size : scenario === "sweep" ? publicTargets.length : (scenario === "path" ? 0 : 1),
     hardware: { mode: "simulated", npu: "ready", grounding: "idle", servoUs: 1500 },
     inventory: null, inventoryReport: null, payload: null, dialogue: [], log: [],
     floorItems: storeInventory.floorItems, shelfVacancies: storeInventory.shelfVacancies, cargo, transfer: null,
@@ -406,6 +411,19 @@ export function createStoreMission({
   let nextAction;
   let eventId = 0;
   let lastPathAt = 0;
+
+  function observeFloor() {
+    if (!state.floorAudit) return;
+    for (const item of storeInventory.floorItems) {
+      if (distance(state.position, item.position) > 3.5 || !clearStaticSegment(state.position, item.position)
+          || state.floorAudit.found.some(row => row.placementId === item.placementId)) continue;
+      const zone = commandTargets.get(item.zoneId);
+      state.floorAudit.found.push({ placementId: item.placementId, label: item.label, zoneId: zone?.id ?? null, position: [...item.position] });
+      state.counters.floorFound++;
+      state.observation = `Floor item sighted · ${item.label}`;
+      record(`${state.observation}${zone ? ` at ${commandZoneLabel(zone)}` : ""} (${item.placementId}).`, "path", "good");
+    }
+  }
 
   function record(text, channel = "mission", tone = "") {
     state.log.unshift({ id: ++eventId, at: state.elapsed, text, channel, tone });
@@ -472,6 +490,7 @@ export function createStoreMission({
         state.travelled += stride;
         state.position = to;
         state.trail.push(to);
+        if (phaseKind === "floor") observeFloor();
         if (state.elapsed - lastPathAt >= 2800) checkPath();
         index++;
         next();
@@ -480,11 +499,12 @@ export function createStoreMission({
     next();
   }
 
-  function drive(target, arrived, phaseKind = "travel") {
+  function drive(target, arrived, phaseKind = "travel", onBlocked) {
     focus(target);
     const route = planStoreRoute(state.position, target.approach, state.obstacle ? [state.obstacle] : [], storeInventory.floorItems.map(item => item.position));
     if (!route) {
       state.checks.navigation = "blocked";
+      if (onBlocked) return onBlocked();
       return finish(`No clear route to ${targetName(target)}. Cart stopped.`, "needs-review");
     }
     const phase = phaseKind === "dock" ? "Return to service dock" : `Navigate to ${targetName(target)}`;
@@ -585,6 +605,92 @@ export function createStoreMission({
       drive(target, () => scan(target, sweepItem(target), next));
     }
     next();
+  }
+
+  function floorPatrol() {
+    const recovering = scenario === "floor-recovery";
+    const audit = state.floorAudit;
+    const stops = [...commandTargets.values()];
+    const pending = [];
+    let inventoryHold = false;
+
+    function summarize() {
+      const checked = `Checked ${state.counters.floorZones} of ${state.coverageTotal} mapped stops, ${state.visited.includes(reserve.id) ? "including the stockroom" : "without reaching the stockroom"}.`;
+      const found = ` I spotted ${audit.found.length} floor ${audit.found.length === 1 ? "item" : "items"}.`;
+      const examples = audit.found.slice(0, 3).map(({ label, zoneId }) => zoneId ? `${label} at ${commandZoneLabel(commandTargets.get(zoneId))}` : label);
+      const restored = recovering ? ` I returned ${audit.returned.length} and verified their original shelf slots.`
+        : examples.length ? ` I left ${examples.join(", ")}${audit.found.length > examples.length ? ", and the other items," : ""} in place.` : "";
+      const review = audit.leftForReview.length ? ` ${audit.leftForReview.length} ${audit.leftForReview.length === 1 ? "item needs" : "items need"} associate review.` : "";
+      const cargo = inventoryHold ? " The cart is already carrying an item with no verifiable shelf return." : "";
+      finish(checked + found + restored + review + cargo, audit.skippedStops.length || audit.leftForReview.length || inventoryHold ? "needs-review" : "complete");
+    }
+
+    function restore(next) {
+      const returned = next.placed;
+      runReturn(next, () => {
+        audit.returned.push({ placementId: returned.placementId, originZoneId: returned.originZoneId, originSlot: returned.originSlot });
+        state.counters.floorReturned++;
+        recoverNext();
+      }, reason => {
+        if (storeInventory.carrying) return finish(`${reason} ${audit.returned.length} earlier returns were verified.`, "needs-review");
+        audit.leftForReview.push({ placementId: returned.placementId, reason });
+        record(reason, "evidence", "warn");
+        recoverNext();
+      }, true);
+    }
+
+    function recoverNext() {
+      if (!pending.length || inventoryHold) return summarize();
+      pending.sort((a, b) => distance(state.position, a.position) - distance(state.position, b.position));
+      const { placementId } = pending.shift();
+      let job;
+      try {
+        job = resolveCommand({ type: "return", placementId }, state.position, storeInventory);
+        const { originZoneId, itemId, originSlot } = job.placed;
+        if (occupiedShelfSlots(storeInventory, originZoneId, itemId).includes(originSlot)) {
+          throw new Error("The recorded shelf slot is already occupied.");
+        }
+      } catch (error) {
+        audit.leftForReview.push({ placementId, reason: error.message });
+        record(`Left ${placementId} in place. ${error.message}`, "evidence", "warn");
+        return recoverNext();
+      }
+      restore(job);
+    }
+
+    function visit() {
+      if (!stops.length) {
+        if (!recovering) return summarize();
+        pending.push(...audit.found);
+        if (storeInventory.carrying) {
+          const { placementId } = storeInventory.carrying;
+          let job;
+          try {
+            if (!placementId) throw new Error("No tracked placement.");
+            job = resolveCommand({ type: "return", placementId }, state.position, storeInventory);
+          } catch {
+            inventoryHold = true;
+            return summarize();
+          }
+          return restore(job);
+        }
+        return recoverNext();
+      }
+      stops.sort((a, b) => distance(state.position, a.approach) - distance(state.position, b.approach));
+      const target = stops.shift();
+      drive(target, () => wait(`Search floor at ${targetName(target)}`, "floor", 675, () => {
+        state.counters.floorZones++;
+        state.visited.push(target.id);
+        observeFloor();
+        visit();
+      }), "floor", () => {
+        audit.skippedStops.push(target.id);
+        record(`No clear route to ${targetName(target)}. This stop was skipped.`, "path", "warn");
+        visit();
+      });
+    }
+    observeFloor();
+    visit();
   }
 
   function stock() {
@@ -714,7 +820,7 @@ export function createStoreMission({
     }));
   }
 
-  function runReturn({ placed, target, item }) {
+  function runReturn({ placed, target, item }, onReturned, skipped, verifyFloor = false) {
     const { placementId, itemId, originSlot } = placed;
     const location = `${commandZoneLabel(target)}, shelf slot ${originSlot}`;
 
@@ -740,7 +846,8 @@ export function createStoreMission({
               return finish(verificationFailure, "needs-review");
             }
             state.inventory = { item: item.label, shelf: evidence.visibleQty, expectedShelf: SHELF_CAPACITY, reserve: null };
-            finish(`I put ${item.label} back at ${location}. I verified ${evidence.visibleQty} on the shelf.`);
+            if (onReturned) onReturned();
+            else finish(`I put ${item.label} back at ${location}. I verified ${evidence.visibleQty} on the shelf.`);
           }, { verificationFailure });
         }, { itemId, label: item.label, originZoneId: target.id, originSlot });
       });
@@ -751,12 +858,21 @@ export function createStoreMission({
     if (storeInventory.carrying?.placementId === placementId) return goToShelf();
     const approach = placed.pickupPosition ??
       adjacentFreePosition(placed.position, face(placed.position, state.position), storeInventory.floorItems);
-    if (!approach) return finish("I couldn’t find a clear approach to the item on the floor.", "needs-review");
+    const blocked = `I couldn’t find a clear approach to ${item.label} on the floor.`;
+    if (!approach) return skipped ? skipped(blocked) : finish(blocked, "needs-review");
     drive(atWaypoint(placementId, `${item.label} on the floor`, approach), () => {
       state.heading = face(state.position, placed.position);
       wait("Pick up the matching item from the floor", "pickup", 980, () => {
         const floorItem = storeInventory.floorItems.find(floor => floor.placementId === placementId);
         if (!floorItem || storeInventory.carrying) return finish("The floor pickup could not be reconciled with the inventory.", "needs-review");
+        if (verifyFloor) {
+          const labels = [`ST:LOC:${placementId.toUpperCase()}`, `ST:SKU:${item.sku}`];
+          const visible = distance(state.position, floorItem.position) <= 2 && clearStaticSegment(state.position, floorItem.position);
+          if (visible) state.frame = captureFrame(labels);
+          const identified = visible && labels.every((label, index) => state.frame.detections.some(hit => hit.index === index && hit.value === label));
+          state.evidence.push({ kind: "floor", placementId, sku: item.sku, identified });
+          if (!identified) return skipped(`I couldn’t verify ${placementId} at the pickup point. I left it in place.`);
+        }
         storeInventory.floorItems = storeInventory.floorItems.filter(floor => floor !== floorItem);
         state.floorItems = storeInventory.floorItems;
         state.cargo = storeInventory.carrying = { ...floorItem, status: "carrying", pickedUpAt: state.elapsed };
@@ -764,7 +880,7 @@ export function createStoreMission({
         record(`Picked up ${item.label} for return to ${location}.`, "shelf", "good");
         goToShelf();
       }, { itemId, label: item.label, fromFloor: placed.position, originZoneId: target.id, originSlot });
-    });
+    }, "travel", skipped ? () => skipped(blocked) : undefined);
   }
 
   function runInventory({ task: { itemId, zoneId }, item }) {
@@ -905,7 +1021,7 @@ export function createStoreMission({
     else drive(dock, pickUp, "dock");
   }
 
-  const execute = { sweep, stock, path: patrol, assist };
+  const execute = { sweep, stock, path: patrol, assist, "floor-search": floorPatrol, "floor-recovery": floorPatrol };
   wait(command ? "Prepare store command" : "Load floor plan and mission", "briefing", 950, () => {
     record(taskSummary);
     if (command) runCommand();

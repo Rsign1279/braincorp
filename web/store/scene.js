@@ -323,22 +323,23 @@ function addSweep(scene) {
   scene.add(beam);
   return {
     update(group, kind, phase, arc, target) {
-      field.visible = ["path", "shelf", "stock", "hold"].includes(kind);
+      const ground = ["floor", "path", "hold"].includes(kind);
+      field.visible = ground || kind === "shelf" || kind === "stock";
       beam.visible = field.visible;
       if (!field.visible) return;
       const base = group.position;
       const heading = group.rotation.y;
-      const max = kind === "path" || kind === "hold" ? Math.min(3.8, arc ?? 3.8) : kind === "stock" ? 2.82 : 3.9;
+      const max = kind === "floor" ? 3.5 : ground ? Math.min(3.8, arc ?? 3.8) : kind === "stock" ? 2.82 : 3.9;
       let bearing = heading;
-      if (kind !== "path" && kind !== "hold" && target) {
+      if (!ground && target) {
         const dx = target[0] - base.x;
         const dz = target[1] - base.z;
         if (Math.hypot(dx, dz) > .2) bearing = Math.atan2(dx, dz);
       }
       const left = bearing - .29;
       const right = bearing + .29;
-      const x = base.x, z = base.z, y = kind === "path" || kind === "hold" ? .034 : .75;
-      const startY = kind === "path" || kind === "hold" ? .035 : .78;
+      const x = base.x, z = base.z, y = ground ? .034 : .75;
+      const startY = ground ? .035 : .78;
       const p = geometry.attributes.position;
       p.setXYZ(0, x, startY, z);
       p.setXYZ(1, x + Math.sin(left) * max, y, z + Math.cos(left) * max);
@@ -752,7 +753,7 @@ export async function createStoreScene(canvas) {
     const glow = phase === "hold" ? gold : mint;
     robot.lamp.emissive.setHex(glow);
     robot.lamp.emissiveIntensity = phase === "hold" ? .6 + Math.sin(elapsed * 6.5) * .3 : phase === "travel" ? .44 : .95;
-    robot.lens.emissiveIntensity = phase === "path" || phase === "shelf" || phase === "stock" ? 1.3 : .37;
+    robot.lens.emissiveIntensity = ["floor", "path", "shelf", "stock"].includes(phase) ? 1.3 : .37;
     const overview = mode === "overview" || mode === "map";
     ring.visible = overview;
     pulse.visible = overview;

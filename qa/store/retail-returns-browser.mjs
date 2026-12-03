@@ -74,15 +74,15 @@ try {
     await input.fill(text);
     await input.press("Enter");
   }
-  async function answer(pattern) {
+  async function answer(pattern, timeout = 45_000) {
     try {
-      await latest.filter({ hasText: pattern }).waitFor({ timeout: 45_000 });
+      await latest.filter({ hasText: pattern }).waitFor({ timeout });
     } catch (error) {
       throw new Error(`Expected ${pattern}. Chat: ${await chat.innerText()}. Browser errors: ${errors.join(", ")}`, { cause: error });
     }
   }
-  async function finished(pattern) {
-    await answer(pattern);
+  async function finished(pattern, timeout) {
+    await answer(pattern, timeout);
     assert.equal(await page.locator(".store-ops").getAttribute("data-result"), "complete");
   }
 
@@ -135,8 +135,17 @@ try {
   await ask("Yes.");
   await finished(/jordan acknowledged the simulated voice message/i);
   assert.equal(posts.length, 1, "associate voice stays within the simulation");
+  await ask("Put milk on the floor at Electronics.");
+  await finished(/put one carton of milk on the floor at electronics/i);
+  await ask("Put oats on the floor in the stockroom.");
+  await finished(/put one unit of whole grain oats on the floor at reserve stockroom/i);
+  await ask("Search the whole store for items on the ground and put them back where they belong.");
+  await answer(/search the mapped store and stockroom/i);
+  await finished(/including the stockroom.*spotted 2 floor items.*returned 2.*verified/i, 180_000);
+  assert.equal(await page.locator('[data-count="floorReturned"]').textContent(), "2");
+  assert.equal(posts.length, 1, "the floor-recovery sweep runs without a provider");
   assert.deepEqual(errors, []);
-  console.log("Verified dictated exact return, per-SKU counts and shelf scan, full inventory report, permission refusal, and confirmed Grok proposal.");
+  console.log("Verified directed returns, inventory, confirmed Grok proposal, and mapped floor patrol with two original-slot returns.");
 } finally {
   await browser.close();
 }

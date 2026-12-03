@@ -3,6 +3,8 @@ import { CURRENT_CART_SPOT, STORE_COMMAND_ITEMS as missionItems, STORE_COMMAND_Z
 
 export const storeCommandHelp = [
   "Scan the whole store",
+  "Search the whole store for items on the ground",
+  "Search the whole store for floor items and put them back where they belong",
   "Scan aisle eight",
   "Go to Electronics",
   "Patrol the pathway",
@@ -466,11 +468,29 @@ function reserve({ product, source }) {
 }
 
 const missions = [
-  ["sweep", /^(?:(?:run|start|do) (?:the |a )?(?:full store |store )?sweep|(?:go )?(?:scan|sweep) (?:the )?(?:(?:whole|entire|full) store|store|all (?:the )?(?:shelves|aisles)|every (?:aisle|shelf|department)|everything)|sweep)$/, "Starting the full-store sweep."],
+  ["sweep", /^(?:(?:run|start|do) (?:the |a )?(?:full store |store )?sweep|(?:go )?(?:scan|sweep|search) (?:the )?(?:(?:whole|entire|full) store|store|all (?:the )?(?:shelves|aisles)|every (?:aisle|shelf|department)|everything)|sweep)$/, "Starting the full-store sweep."],
   ["path", /^(?:(?:run|start) (?:the )?(?:path|pathway) patrol|(?:patrol|scan|check) (?:(?:all )?the |all )?(?:path|paths|pathway|pathways|walkway|walkways|corridor|corridors)|pathway patrol)$/, "Starting the pathway patrol."],
   ["assist", /^(?:(?:run|start) (?:the )?customer (?:assist|assistance|demo)|(?:assist|help) (?:a|the) customer|customer (?:assist|assistance|demo))$/, "Starting the simulated customer assistance mission."],
   ["restock", /^(?:(?:run|start|play|show) (?:me )?(?:the )?(?:pitch |standard )?restock(?: demo| mission)?|pitch(?: restock)? demo|restock demo)$/, "Opening the pitch restock demo."],
 ];
+
+const floorObjects = /^(?:(?:any |all |the |every )?(?:items?|products?|stock|stuff|anything|everything) (?:you find )?(?:on|off) (?:the )?(?:floor|ground)|(?:any |all |the |every )?(?:dropped|floor|fallen) (?:items?|products?|stock))$/;
+const floorReturnClause = /^(?:pick (?:them|it) up and )?(?:(?:return|restore) (?:them|it|each(?: item)?|what you find)(?: to (?:the |its |their )?(?:original |correct |right )?(?:shelves|shelf|slots|aisles|(?:place|places) they belong))?|put (?:them|it|each(?: item)?|what you find)(?: right)? back(?: (?:where (?:they|it) belong(?:s)?|(?:on|in|onto|to) (?:their |its |the )?(?:original |right |correct )?(?:shelves|shelf|slots|aisles)))?)$/;
+
+function floorPatrolCommand(text) {
+  if (/^(?:(?:(?:run|start|do) (?:a |the )?)?(?:store )?floor (?:recovery|cleanup)|clean up (?:the )?(?:(?:whole|entire) )?(?:store|store floors))$/.test(text)) return "floor-recovery";
+  const compound = /^(.+?) (?:and then|then|and) ((?:pick|put|return|restore|take|move|bring|throw|discard)\b.+)$/.exec(text);
+  const request = compound?.[1] ?? text;
+  const followup = compound?.[2];
+  const search = /^(?:go and )?(?:search|scan|check|inspect|patrol|sweep|look (?:through|around)) (?:the )?(?:(?:whole|entire|full) store|store(?: wide)?|all (?:the )?(?:store )?aisles|every (?:aisle|department))(?: (?:and|including) (?:the )?(?:back ?room|stock ?room))? for (.+)$/.exec(request);
+  const pickup = /^(?:go and )?(?:pick up|collect|recover|return) (.+)$/.exec(request);
+  if (search && floorObjects.test(search[1])) {
+    if (!followup) return "floor-search";
+    if (floorReturnClause.test(followup)) return "floor-recovery";
+  }
+  if (pickup && floorObjects.test(pickup[1]) && (followup ? floorReturnClause.test(followup) : /^(?:recover|return)\b/.test(request))) return "floor-recovery";
+  return null;
+}
 
 function floorClause(text) {
   const body = /^(?:put|set|place|leave|drop(?: off)?)\s+(.+)$/.exec(text)?.[1];
@@ -548,6 +568,11 @@ export function interpretStoreCommand(input, pending = null, lastItemId = null, 
       : /^(?:scan|check|inspect|look in)\b/.test(text) ? { action: "scan" } : null;
     return reply("clarify", "Aisle numbers run from 1 to 14. Which aisle should I use?", { pending: pending ?? action });
   }
+
+  const floorMission = floorPatrolCommand(text);
+  if (floorMission) return reply("mission", floorMission === "floor-search"
+    ? "I’ll search the mapped store and stockroom for floor items and report what I see."
+    : "I’ll search the mapped store and stockroom, then return any floor items I can verify.", { mission: floorMission });
 
   for (const [mission, pattern, message] of missions) {
     if (pattern.test(text)) return reply("mission", message, { mission });

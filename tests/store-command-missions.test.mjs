@@ -6,6 +6,46 @@ import { STORE_COMMAND_ITEMS, STORE_COMMAND_ZONES, createStoreInventory, createS
 
 const distance = ([a, b], [x, z]) => Math.hypot(a - x, b - z);
 
+test("floor patrol finds items in different departments and the stockroom, then verifies exact returns", () => {
+  const storeInventory = createStoreInventory();
+  const run = options => createStoreMission({ ...options, storeInventory }).advance(3_600_000);
+  run({ task: { type: "place", itemId: "2-percent-milk", zoneId: "electronics" } });
+  run({ task: { type: "place", itemId: "rolled-oats", zoneId: "stockroom" } });
+  const original = storeInventory.floorItems;
+  const search = run({ scenario: "floor-search" });
+  assert.equal(search.result, "complete");
+  assert.equal(search.counters.floorZones, STORE_COMMAND_ZONES.length);
+  assert(search.visited.includes("stockroom"));
+  assert.equal(search.counters.floorFound, 2);
+  assert.deepEqual(search.floorAudit.returned, []);
+  assert.equal(storeInventory.floorItems, original);
+
+  const recovery = run({ scenario: "floor-recovery" });
+  assert.equal(recovery.result, "complete");
+  assert.equal(recovery.counters.floorReturned, 2);
+  for (const { placementId, originZoneId, originSlot } of original) {
+    assert(recovery.floorAudit.returned.some(row => row.placementId === placementId && row.originZoneId === originZoneId && row.originSlot === originSlot));
+    assert(recovery.evidence.some(frame => frame.kind === "floor" && frame.identified && frame.placementId === placementId));
+  }
+  assert.deepEqual(storeInventory.floorItems, []);
+  assert.deepEqual(storeInventory.shelfVacancies, []);
+});
+
+test("floor recovery leaves unknown and unreadable items in place", () => {
+  const storeInventory = createStoreInventory();
+  const run = options => createStoreMission({ ...options, storeInventory }).advance(3_600_000);
+  run({ task: { type: "place", itemId: "milk", zoneId: "electronics" } });
+  run({ task: { type: "place", itemId: "rolled-oats", zoneId: "stockroom" } });
+  storeInventory.floorItems = storeInventory.floorItems.map(item => item.itemId === "milk" ? { ...item, originSlot: null } : item);
+  const recovery = run({ scenario: "floor-recovery", captureFrame: labels => capture(labels, { occluded: labels[0].startsWith("ST:LOC:FLOOR-") }) });
+  assert.equal(recovery.result, "needs-review");
+  assert.equal(recovery.counters.floorFound, 2);
+  assert.equal(recovery.counters.floorReturned, 0);
+  assert.equal(recovery.floorAudit.leftForReview.length, 2);
+  assert.equal(storeInventory.floorItems.length, 2);
+  assert.equal(storeInventory.carrying, null);
+});
+
 test("command catalogs identify every named zone and use canonical sample item IDs", () => {
   const zoneIds = STORE_COMMAND_ZONES.map(zone => zone.id);
   assert.equal(new Set(zoneIds).size, zoneIds.length);

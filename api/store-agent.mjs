@@ -13,7 +13,7 @@ const VOICE_URLS = {
   groq: "https://api.groq.com/openai/v1/audio/speech",
 };
 const ACTIONS = ["mission", "scan", "navigate", "handoff", "place", "return", "inventory", "associate", "status", "help", "pause", "resume", "cancel", "clarify", "unsupported"];
-const MISSIONS = ["sweep", "stock", "path", "assist", "restock"];
+const MISSIONS = ["sweep", "floor-search", "floor-recovery", "stock", "path", "assist", "restock"];
 const CHANNELS = ["voice", "text", "phone"];
 const ZONES = [...STORE_COMMAND_ZONES.map(zone => zone.id), CURRENT_CART_SPOT];
 const ITEMS = STORE_COMMAND_ITEMS.map(item => item.id);
@@ -55,6 +55,7 @@ Use the catalog to find an item's exact home zone when the user gives a product 
 A request to go find an item and tell the user if it is there needs one scan with its itemId and zoneId. Scan already navigates. For example, "get the milk from the aisle and check if it's there" needs action scan, zoneId milk, itemId milk.
 For a stock question, use verified evidence in the simulator context if it answers the question. If the user asks for a fresh check or to go look, choose scan even if there is a prior result. Otherwise run the appropriate scan or clarify. Never invent counts, confirmations, a different product, or a task result.
 Mission IDs: sweep scans all mapped public stops; stock checks the oats shelf and simulated reserve inventory; path handles a blocked walkway;
+floor-search searches the mapped store and stockroom for floor objects and leaves them in place; floor-recovery does the same patrol and returns items one at a time only when their identity and recorded original shelf slot can be verified. Select floor-recovery only when the user asks to pick up, recover, or return the floor items.
 assist rehearses customer and associate coordination; restock plays the pitch demo and demonstrates blocked and verified handoffs.
 Use scan or navigate with a valid zone. Include the item ID when checking a known product. Use handoff with both a valid item and destination.
 Use place for an explicit request to pick up one known product from its shelf and leave it on the floor. Include the item ID and destination zone. Resolve “it” or “some” from the preceding conversation or simulator.lastItemId. For “right here” or “where you are right now,” use zoneId here with action place only. If a required detail is missing, ask only for that detail. For other unsupported sequences, explain what you can do and ask which task to run first.
@@ -163,7 +164,7 @@ function safeContext(context, pending) {
         || carrying?.placementId === context.lastPlacedId)) {
       state.lastPlacedId = context.lastPlacedId;
     }
-    for (const name of ["shelves", "path", "stock", "handoffs", "replans"]) {
+    for (const name of ["shelves", "path", "stock", "handoffs", "replans", "floorZones", "floorFound", "floorReturned"]) {
       const value = context[name];
       if (Number.isSafeInteger(value) && value >= 0 && value <= 10000) state[name] = value;
     }

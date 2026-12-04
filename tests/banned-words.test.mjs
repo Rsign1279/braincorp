@@ -100,7 +100,7 @@ test("index.html is at the root of the build and loads the site, linking only th
     assert.ok(html.includes(part), `index.html is missing ${part}`);
   }
   const links = [...html.matchAll(/href="(#[^"]*)"/g)].map((m) => m[1]);
-  assert.deepEqual([...new Set(links)].sort(), ["#", "#hardware", "#store"]);
+  assert.deepEqual([...new Set(links)].sort(), ["#hardware", "#home", "#store"]);
   for (const gone of ["/app/", "/web/extras", "/web/theme.css", "/web/autonomy.css"]) {
     assert.equal(html.includes(gone), false, `index.html still references ${gone}`);
   }

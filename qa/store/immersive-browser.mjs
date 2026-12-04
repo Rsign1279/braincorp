@@ -324,7 +324,7 @@ try {
   await reply(page, /scan.*aisle 8/i);
   await send("Cancel");
   await reply(page, /mission cancelled/i);
-  const settings = page.getByRole("button", { name: "Provider settings", exact: true });
+  const settings = page.getByRole("button", { name: "Assistant settings", exact: true });
   const dialog = page.locator(".ops-settings");
   const key = dialog.getByLabel("API key");
   async function connect(credential = testKey) {
@@ -334,7 +334,7 @@ try {
     await dialog.getByRole("button", { name: "Use key", exact: true }).click();
     await dialog.waitFor({ state: "hidden" });
     assert.equal(await key.inputValue(), "", "using the key clears the form field");
-    assert.match(await page.locator("[data-connection]").textContent(), /OpenAI enabled/);
+    assert.match(await page.locator("[data-connection]").textContent(), /Assistant connected/);
   }
   await connect();
   const spokenBeforeProvider = await page.evaluate(() => window.__immersiveActivity.spoken.length);
@@ -477,11 +477,11 @@ try {
 
   providerFailure = { status: 429, json: { code: "rate_limited" } };
   await send(promptUnavailable);
-  await reply(page, /OpenAI is rate limited/i);
+  await reply(page, /The assistant is busy/i);
   assert.equal(requests.length, callsBeforeNavigation + 1, "the conversational fixture actually entered the rate-limited provider");
   providerFailure = { status: 502, json: { code: "provider_error" } };
   await send(promptUnavailable);
-  await reply(page, /OpenAI is currently unavailable/i);
+  await reply(page, /The assistant is currently unavailable/i);
   assert.equal(requests.length, callsBeforeNavigation + 2, "conversational requests report an unavailable provider");
   const callsBeforePlacement = requests.length;
   await send("go get some and put it on the floor");

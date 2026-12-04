@@ -18,6 +18,20 @@ const world = (plan, options = {}) => createStoreMission({ task: { type: "world"
 const run = (plan, options = {}) => world(plan, options).advance(3_600_000);
 const salesLocation = () => getWorldLocations(iceCream).find(row => row.kind === "shelf");
 
+test("compound requests reach planning before a locally recognizable prefix can truncate them", () => {
+  for (const request of [
+    "Count every item in reserve, then head to Electronics.",
+    "Scan for chocolate ice cream and scan the back room.",
+    "Go to Garden Center. Check for whole milk.",
+    "Check for milk before you visit Electronics.",
+  ]) {
+    assert.equal(interpretWorldRequest(request)?.outcome, "complex", request);
+  }
+  assert.equal(interpretWorldRequest("Could you go and check for chocolate ice cream?")?.outcome, "plan");
+  assert.deepEqual(interpretWorldRequest("Check chocolate ice cream; if the freezer is empty then check the back room.")?.plan.steps,
+    fallbackPlan.steps.slice(0, 2));
+});
+
 test("model plans validate all parameters before driving or ticking", () => {
   assert.deepEqual(validateWorldPlan(fallbackPlan, { zones }), fallbackPlan);
   for (const plan of [

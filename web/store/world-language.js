@@ -27,6 +27,22 @@ function cleanRequest(input) {
     .replace(readVerb, "").replace(/[.!?\\]+$/, "").trim();
 }
 
+export function isWorldSequence(input) {
+  const text = cleanRequest(input);
+  const steps = text.matchAll(/(?:[.!?;]\s+|\b(?:then|after that|before you|after you|and)\s+)(?:please\s+)?(check|scan|inspect|count|visit|go|head|drive|navigate|take|move|return|send|notify|tell|ask|find|look|restock|replenish)\b/g);
+  for (const step of steps) {
+    const remainder = text.slice(step.index + step[0].length);
+    const prior = text.slice(0, step.index);
+    if (/^(?:go|come)\s+$/.test(prior) && /^and\s/.test(step[0])) continue;
+    if (step[1] === "return" && /\b(?:floor|ground)\b/.test(prior) &&
+        /^\s+(?:them|each(?: item)?|what you find)\b/.test(remainder)) continue;
+    if (["check", "scan", "look"].includes(step[1]) && branch.test(prior.split(/[.!?;]/).at(-1)) &&
+        /^\s+(?:(?:in|inside) )?(?:the )?(?:back\s*room|stock\s*room|reserve)\b/.test(remainder)) continue;
+    return true;
+  }
+  return false;
+}
+
 export function isWorldLocationQuestion(input) {
   const request = cleanRequest(input);
   return /^(?:where (?:can i find|is|are|do you keep)|which aisle (?:has|is|carries)|tell me where|look up)\b/.test(request)
@@ -100,6 +116,7 @@ function resolveProductReply(name, pending) {
 
 export function interpretWorldRequest(input, { lastItemId = null, pendingProduct = null, allowBareProduct = true } = {}) {
   const text = cleanRequest(input).replace(/^(?:and then|then|now|also) (?=check|find|scan|look|count|go|see)/, "");
+  if (isWorldSequence(text)) return { outcome: "complex" };
   const lastProduct = lastItemId && WORLD_PRODUCTS.find(row => row.id === lastItemId);
   const reserveFollowUp = /^(?:what about|how about|and|check) (?:in |the )?(?:the )?(?:reserve(?: stock| bins?)?|back\s*room|stock\s*room)$/.test(text) ||
     /^(?:is|are) (?:it|they|that one|the same item) (?:in|out) (?:the )?(?:back|stock\s*room|reserve)$/.test(text) ||
@@ -157,9 +174,6 @@ export function interpretWorldRequest(input, { lastItemId = null, pendingProduct
   const rawProduct = productWords(subject);
   if (!rawProduct || /^(?:the )?(?:aisle|shelves?|floor|bay|stockroom|reserve|door|cooler|condition|store|inventory|route|order|tote|checkpoint)(?:\b|$)/.test(rawProduct)
       || /^(?:\d{8,14}|(?:barcode|sku|gtin|upc)\s+.+)$/.test(rawProduct)) return null;
-  if (/\b(?:then (?:go|head|drive|move|return|send|ask|check (?:for|whether))|and (?:go|head|drive|move|return|send|ask))\b/.test(text)) {
-    return { outcome: "complex" };
-  }
   const referenced = followUp.test(rawProduct) && WORLD_PRODUCTS.find(row => row.id === lastItemId);
   const resolved = referenced ? { status: "found", product: referenced } : resolveWorldProduct(rawProduct);
   if (resolved.status === "unknown") {

@@ -56,7 +56,7 @@ try {
   });
   await page.goto(new URL("#store", base).href);
   await page.getByRole("heading", { name: "Store operations" }).waitFor();
-  await page.getByText("OpenAI · server key", { exact: true }).waitFor();
+  await page.getByText("Assistant connected", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Mission controls" }).click();
   await page.getByLabel("Speed").selectOption("12");
   await page.locator('[data-action="close-telemetry"]').click();

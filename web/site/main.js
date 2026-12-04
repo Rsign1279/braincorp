@@ -81,7 +81,7 @@ function swap(next, focusHeading, revision) {
 
 function route() {
   const hash = location.hash.slice(1);
-  const next = Object.hasOwn(routes, hash) ? hash : "home";
+  const next = hash === "home" ? "home" : Object.hasOwn(routes, hash) ? hash : "store";
   const focusHeading = focusNext;
   focusNext = false;
   if (next === current && body.dataset.ready && !transition) return;

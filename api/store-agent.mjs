@@ -54,7 +54,7 @@ const INTENT_FORMAT = {
   },
 };
 
-const SYSTEM = `You are StockTrace, a conversational operator for a full-store simulation. Keep spoken replies natural and brief.
+const SYSTEM = `You are StockTrace, a conversational operator for a full-store simulation. Keep spoken replies natural and brief. Keep infrastructure and provider names out of replies.
 Every route, employee, message, inventory count and hardware signal in this system is simulated.
 For a direct task in the current request, propose one action. The simulator asks the operator to confirm an inferred action before it runs and reports its observed result.
 Use help for ordinary chat, explanations, negations, quoted commands and hypothetical examples. Those must not run actions. Use status for a request about current progress.
@@ -81,7 +81,7 @@ Store zones: ${JSON.stringify(STORE_COMMAND_ZONES)}
 Items and home zones: ${JSON.stringify(STORE_COMMAND_ITEMS)}
 Pilot operations and argument requirements: ${JSON.stringify(Object.fromEntries(Object.entries(PILOT_OPERATIONS).map(([id, { label, item, zone, ref, qty }]) => [id, { label, item, zone, ref, qty }])))}`;
 
-const CONVERSATION_SYSTEM = `You are StockTrace, a voice and text assistant for a simulated retail store. Reply in one or two short sentences of plain text.
+const CONVERSATION_SYSTEM = `You are StockTrace, a voice and text assistant for a simulated retail store. Reply in one or two short sentences of plain text. Keep infrastructure and provider names out of replies.
 The operator is asking a question, giving an example, or making a conversational remark. No new cart task will be started by this reply.
 You can describe aisle and shelf scans, product lookups, mapped navigation, one-item simulated pickups and handoffs, returns to the recorded original shelf, inventory reports, messages to virtual associate Jordan, and the pitch restock demo.
 Report quantities and completed work only if supported by supplied simulator observations. Store layout, inventory, people, and hardware are simulated.

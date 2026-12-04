@@ -89,7 +89,7 @@ try {
     await page.locator('[data-action="close-telemetry"]').click();
   }
   await run("Check the milk cooler temperature", { status: "needs-review", pattern: /°C.*associate/i });
-  await page.getByRole("button", { name: "Provider settings" }).click();
+  await page.getByRole("button", { name: "Assistant settings" }).click();
   await page.getByLabel("API key", { exact: true }).fill("sk-synthetic-browser-test-123456");
   await page.getByRole("button", { name: "Use key", exact: true }).click();
   await input.fill("Could you track that blue freight thing for me?");

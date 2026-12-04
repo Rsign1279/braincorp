@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
   <title>StockTrace</title>
   <meta name="description" content="StockTrace closes a restock only when the QR code, the weight on the cart and a fresh look at the shelf agree. Explore the store operations simulation and the cart hardware.">
   <meta name="theme-color" content="#0c0e0d">
@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="/web/hardware.css">
 </head>
 <body data-route="home" data-head="ink">
-  <script>document.body.dataset.route = { "#store": "store", "#hardware": "hardware" }[location.hash] || "home";</script>
+  <script>document.body.dataset.route = location.hash === "#home" ? "home" : location.hash === "#hardware" ? "hardware" : "store";</script>
   <div class="app-splash" role="status">
     <div class="app-splash-content">
       <div class="app-splash-orb" aria-hidden="true"><span class="app-splash-core"></span></div>
@@ -50,9 +50,10 @@
   <div class="lens" aria-hidden="true"></div>
   <div id="app">
     <header class="site-head">
-      <a class="brand" href="#" aria-label="StockTrace home">StockTrace<span class="brand-mark" aria-hidden="true"></span></a>
+      <a class="brand" href="#home" aria-label="StockTrace project overview">StockTrace<span class="brand-mark" aria-hidden="true"></span></a>
       <nav class="site-nav" id="site-nav" aria-label="Sections">
-        <a href="#store" data-route="store">Store operations</a>
+        <a href="#store" data-route="store" aria-label="Store operations">Demo</a>
+        <a href="#home" data-route="home">Project</a>
         <a href="#hardware" data-route="hardware">Hardware</a>
       </nav>
     </header>

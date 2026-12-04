@@ -14,7 +14,7 @@ const browser = await chromium.launch({
 
 async function open(viewport, hasTouch = false) {
   const page = await browser.newPage({ viewport, hasTouch, serviceWorkers: "block", reducedMotion: "reduce" });
-  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await page.goto(hasTouch ? new URL(".", url).href : url, { waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { name: "Store operations" }).waitFor();
   await page.waitForFunction(() => document.querySelector(".ops-world")?.width > 300, null, { timeout: 75_000 });
   await page.getByRole("button", { name: "Mission controls", exact: true }).click();
@@ -83,23 +83,34 @@ try {
   await desktop.close();
 
   const mobile = await open({ width: 390, height: 760 }, true);
-  const mobileActivity = mobile.getByRole("region", { name: "Mission activity" });
-  const mobileTasks = mobileActivity.getByRole("toolbar", { name: "Quick tasks" });
-  const mobileScroll = mobileActivity.getByRole("slider", { name: "Scroll quick tasks" });
-  const toggle = mobile.getByRole("button", { name: "Ask StockTrace" });
+  const mobileTasks = mobile.getByRole("toolbar", { name: "Quick tasks" });
+  const mobileScroll = mobile.getByRole("slider", { name: "Scroll quick tasks" });
+  const dock = mobile.getByRole("group", { name: "Demo controls" });
+  const toggle = dock.getByRole("button", { name: /^(Ask|View result)$/ });
+  assert.equal(new URL(mobile.url()).hash, "");
+  assert.equal(await mobile.getByRole("button", { name: "Follow", exact: true }).getAttribute("aria-pressed"), "true");
+  assert(await mobile.getByRole("link", { name: "Project", exact: true }).isVisible());
+  assert(await mobile.getByRole("link", { name: "Hardware", exact: true }).isVisible());
   assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+  assert.equal(await mobileTasks.isVisible(), false);
   const stage = await mobile.locator(".ops-stage").boundingBox();
-  const panel = await mobileActivity.boundingBox();
-  assert(panel.height < stage.height * .32 && panel.x + panel.width <= stage.x + stage.width);
+  const panel = await mobile.locator(".ops-readouts").boundingBox();
+  assert(panel.height < 45 && panel.x + panel.width <= stage.x + stage.width);
   if (output) await mobile.screenshot({ path: join(output, "quick-tasks-mobile.png") });
+  await dock.getByRole("button", { name: "Run demo" }).tap();
+  await dock.getByRole("button", { name: "View result" }).waitFor({ timeout: 90_000 });
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+  await dock.getByRole("button", { name: "Tasks", exact: true }).tap();
   const mobileRail = await mobileScroll.boundingBox();
   await mobileScroll.tap({ position: { x: mobileRail.width / 2, y: mobileRail.height - 9 } });
   assert(Number(await mobileScroll.inputValue()) > 95);
   assert(await mobileTasks.evaluate(el => el.scrollTop > 0));
   await mobileScroll.press("Home");
   await mobileTasks.getByRole("button", { name: "Find chocolate ice cream" }).click();
-  assert.equal(await toggle.getAttribute("aria-expanded"), "true");
-  assert(await mobileActivity.isVisible());
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+  assert.equal(await mobileTasks.isVisible(), false);
+  await dock.getByRole("button", { name: "View result" }).waitFor({ timeout: 90_000 });
+  await toggle.tap();
   const result = mobile.getByRole("log").getByText(/Chocolate ice cream:.*Freezer reserve B.*4 units/i);
   await result.waitFor({ timeout: 90_000 });
   assert(await result.evaluate(el => el.getBoundingClientRect().top >= el.closest(".ops-chat").getBoundingClientRect().top));

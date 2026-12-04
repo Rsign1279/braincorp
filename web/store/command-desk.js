@@ -1,12 +1,12 @@
 import { createSpeechInput } from "./speech-input.js";
 import { assistantProviderNames, redactAssistantKeys } from "./assistant-provider.js";
 
-export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoice, speak, primeVoice = () => {} }) {
+export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoice, speak, primeVoice = () => {}, mobileToggle, onOpen }) {
   panel.innerHTML = `
     <div class="ops-command-head">
       <h3><button class="ops-quiet ops-command-toggle" type="button" aria-expanded="true" aria-controls="ops-command-content">Ask StockTrace <i aria-hidden="true"></i></button></h3>
       <span data-command-status>Ready for a task</span>
-      <button class="ops-quiet" type="button" data-settings>Provider settings</button>
+      <button class="ops-quiet" type="button" data-settings>Assistant settings</button>
     </div>
     <div id="ops-command-content" class="ops-command-content">
     <div class="ops-chat" role="log" aria-label="Command conversation" aria-relevant="additions" tabindex="0"></div>
@@ -63,11 +63,15 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     content.hidden = collapsed;
     panel.classList.toggle("ops-command-collapsed", collapsed);
     toggle.setAttribute("aria-expanded", String(!collapsed));
+    mobileToggle?.setAttribute("aria-expanded", String(!collapsed));
+    if (!collapsed) onOpen?.();
   }
-  toggle.addEventListener("click", () => {
+  function toggleChat() {
     setCollapsed(!content.hidden);
     if (content.hidden) speech.cancel();
-  });
+  }
+  toggle.addEventListener("click", toggleChat);
+  mobileToggle?.addEventListener("click", toggleChat);
   setCollapsed(matchMedia("(max-width: 560px)").matches);
   const keyForm = find(".ops-key-form");
   const key = keyForm.elements.key;
@@ -91,14 +95,13 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     else onActivity(muted ? "muted" : "idle");
   }
 
-  function message(text, who = "assistant", readAloud = false, provider = false, speech = text) {
+  function message(text, who = "assistant", readAloud = false, speech = text) {
     const row = document.createElement("div");
     row.className = "ops-chat-message";
     row.dataset.sender = who;
     const name = document.createElement("small");
     const body = document.createElement("p");
-    const providerName = provider && assistantProviderNames[typeof provider === "string" ? provider : agent.provider];
-    name.textContent = who === "assistant" ? (providerName ? `StockTrace · ${providerName}` : "StockTrace") : who === "voice" ? "You · Voice transcript" : "You";
+    name.textContent = who === "assistant" ? "StockTrace" : who === "voice" ? "You · Voice transcript" : "You";
     body.textContent = text;
     row.append(name, body);
     log.append(row);
@@ -163,7 +166,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     stopVoice();
     speech.cancel();
     if (redactAssistantKeys(request) !== request) {
-      message("Paste API keys in Provider settings.");
+      message("Paste API keys in Assistant settings.");
       openSettings();
       return;
     }
@@ -176,7 +179,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
       if (controller.signal.aborted || !panel.isConnected || !reply) return;
       const text = typeof reply === "string" ? reply : reply.text;
       remember({ role: "user", text: request }, { role: "assistant", text });
-      message(text, "assistant", true, reply.provider, reply.speech);
+      message(text, "assistant", true, reply.speech);
     } catch {
       if (!controller.signal.aborted) message("I couldn’t process that request. Try again or use a mapped store command.");
     } finally {
@@ -226,8 +229,7 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     }
   });
   function syncConnection() {
-    const label = assistantProviderNames[agent.provider];
-    find("[data-connection]").textContent = agent.managed ? `${label} · server key` : agent.configured ? `${label} enabled` : "Local assistant";
+    find("[data-connection]").textContent = agent.configured ? "Assistant connected" : "Local assistant";
     const disconnect = find("[data-disconnect]");
     disconnect.disabled = !agent.configured || agent.managed;
     disconnect.title = agent.defaultProvider ? `Remove the session key and restore server ${assistantProviderNames[agent.defaultProvider]}.` : "Remove the session key.";
@@ -287,8 +289,9 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
       else if (speechStatus.textContent === preparingVoice) speechStatus.textContent = muted ? "Microphone muted. You can still type requests." : ready;
     },
     setStatus(text) { if (status.textContent !== text) status.textContent = text; },
-    runTask(text) {
-      setCollapsed(false);
+    close() { setCollapsed(true); speech.cancel(); },
+    runTask(text, { openChat = true } = {}) {
+      setCollapsed(!openChat);
       if (speakingAllowed) primeVoice();
       return submit(text);
     },

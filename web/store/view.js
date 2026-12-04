@@ -1,6 +1,6 @@
 import { AISLES, DEPARTMENTS, FIXTURES, FLOOR } from "./layout.js";
 import { createStoreInventory, createStoreMission, STORE_COMMAND_ZONES, STORE_MISSIONS } from "./mission.js";
-import { STORE_QUICK_TASKS } from "./quick-tasks.js";
+import { STORE_DEMO_PROMPT, STORE_QUICK_TASKS } from "./quick-tasks.js";
 import { createStoreScene } from "./scene.js";
 import { createCommandDesk } from "./command-desk.js";
 import { createAssistantOrb } from "./assistant-orb.js";
@@ -161,10 +161,12 @@ export function buildStore() {
         </div>
         </div>
         <div class="ops-tools">
+          <button class="ops-primary ops-desktop-demo" type="button" data-demo title="Check the sugar shelf and back room">Run demo</button>
           <button class="ops-secondary" type="button" data-action="telemetry" aria-expanded="false" aria-controls="ops-telemetry">Mission controls</button>
           <button class="ops-secondary" type="button" data-action="fullscreen" aria-label="Enter fullscreen" title="Enter fullscreen"><i class="ops-fullscreen-icon" aria-hidden="true"></i></button>
         </div>
         <section class="ops-live" aria-labelledby="ops-live-title">
+          <div class="ops-readouts">
           <header class="ops-live-head"><h3 id="ops-live-title">Mission activity</h3><span data-field="mission-status">Ready</span></header>
           <dl class="ops-live-counts">
             <div><dt title="Aisle and zone scans">Scans</dt><dd data-count="shelves">0</dd></div>
@@ -178,10 +180,13 @@ export function buildStore() {
             <div><dt>Items found</dt><dd data-count="floorFound">0</dd></div>
             <div><dt>Returns</dt><dd data-count="floorReturned">0</dd></div>
           </dl>
-          <div class="ops-task-head"><h4 id="ops-quick-tasks-title">Quick tasks</h4><span>${STORE_QUICK_TASKS.length} tasks · Scroll</span></div>
-          <div class="ops-task-body">
-            <div class="ops-task-list" id="ops-task-list" role="toolbar" aria-labelledby="ops-quick-tasks-title" aria-orientation="vertical"></div>
-            <input class="ops-task-scroll" type="range" min="0" max="100" value="0" aria-label="Scroll quick tasks" aria-controls="ops-task-list">
+          </div>
+          <div class="ops-task-sheet" id="ops-task-sheet">
+            <div class="ops-task-head"><h4 id="ops-quick-tasks-title">Quick tasks</h4><span>${STORE_QUICK_TASKS.length} tasks · Scroll</span></div>
+            <div class="ops-task-body">
+              <div class="ops-task-list" id="ops-task-list" role="toolbar" aria-labelledby="ops-quick-tasks-title" aria-orientation="vertical"></div>
+              <input class="ops-task-scroll" type="range" min="0" max="100" value="0" aria-label="Scroll quick tasks" aria-controls="ops-task-list">
+            </div>
           </div>
         </section>
         <div class="ops-orb" data-assistant-state="idle">
@@ -196,6 +201,11 @@ export function buildStore() {
         <output class="ops-store-receipt" data-field="store-receipt" hidden></output>
       </div>
       <section class="ops-command" aria-label="StockTrace command console"></section>
+      <div class="ops-mobile-dock" role="group" aria-label="Demo controls">
+        <button class="ops-primary" type="button" data-demo title="Check the sugar shelf and back room">Run demo</button>
+        <button class="ops-secondary" type="button" data-action="tasks" aria-controls="ops-task-sheet" aria-expanded="false">Tasks</button>
+        <button class="ops-secondary" type="button" data-action="ask" aria-controls="ops-command-content" aria-expanded="false">Ask</button>
+      </div>
     </div>
     <aside class="ops-telemetry" id="ops-telemetry" aria-label="Mission controls and telemetry" hidden>
       <header class="ops-drawer-head">
@@ -329,6 +339,7 @@ export function buildStore() {
   const floorReadouts = find("[data-floor-count]");
   const taskList = find(".ops-task-list");
   const taskScroll = find(".ops-task-scroll");
+  const demoButtons = [...root.querySelectorAll("[data-demo]")];
   const taskButtons = STORE_QUICK_TASKS.map(({ label, prompt }, index) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -423,7 +434,7 @@ export function buildStore() {
 
   function refresh() {
     const { state } = mission;
-    put("phase", cancelled ? "Mission cancelled" : state.phase);
+    put("phase", cancelled ? "Mission cancelled" : started || state.done ? state.phase : "Ready for a task");
     put("focus", state.focus?.label ?? "Dispatch");
     put("map-version", `14 aisles · Rev ${state.mapRevision}`);
     put("clock", time(state.elapsed));
@@ -439,6 +450,7 @@ export function buildStore() {
     if (active !== tasksBusy) {
       tasksBusy = active;
       for (const button of taskButtons) button.setAttribute("aria-disabled", String(active));
+      for (const button of demoButtons) button.setAttribute("aria-disabled", String(active));
     }
     action("play").dataset.running = String(running);
     root.dataset.phase = state.phaseKind;
@@ -548,6 +560,7 @@ export function buildStore() {
     running = started = autostart;
     cancelled = false;
     fromChat = requested;
+    action("ask").textContent = "Ask";
     pitchIsLast = false;
     lastTick = 0;
     lastEvent = lastDialogue = null;
@@ -604,6 +617,16 @@ export function buildStore() {
     return prompt;
   }
 
+  function assistantFailure(error) {
+    const code = error instanceof AssistantProviderError ? error.code : null;
+    if (["rate_limited", "providers_busy", "server_busy", "session_busy"].includes(code)) {
+      return "The assistant is busy. Try again shortly.";
+    }
+    if (code === "timed_out") return "I ran out of time on that request. Try it again or break it into smaller steps.";
+    if (code === "invalid_intent") return "I couldn’t turn that into a supported store task. Try giving me the product or destination.";
+    return "The assistant is currently unavailable.";
+  }
+
   async function planWorldRequest(text, local, { signal, history, referencedItem, readOnly }) {
     if (local?.outcome === "clarify") return askForWorldProduct(local.productRequest, local.message);
     const fallback = local?.outcome === "plan" ? validateWorldPlan(local.plan, { zones: worldZones }) : null;
@@ -636,13 +659,11 @@ export function buildStore() {
           if (local?.productRequest) askForWorldProduct(local.productRequest, proposal.message);
           return { text: proposal.message, provider: proposal.provider };
         }
-        if (proposal.outcome === "answer" && local?.outcome === "complex") {
-          return "I couldn’t build a supported plan for that sequence. Tell me its first product or destination.";
-        }
+        if (proposal.outcome === "answer") return proposal.message;
         if (proposal.outcome === "legacy") return null;
       } catch (error) {
         if (signal?.aborted) return;
-        if (local?.outcome === "complex") return error instanceof AssistantProviderError ? error.message : "The assistant couldn’t plan that sequence right now.";
+        if (local?.outcome === "complex") return assistantFailure(error);
       }
     }
     if (local?.outcome === "complex") return "I need the AI connection to plan that sequence. You can also give me the first part as a separate request.";
@@ -694,12 +715,11 @@ export function buildStore() {
       const local = interpretWorldRequest(scopedText, {
         lastItemId: worldItem, pendingProduct, allowBareProduct: !pending || Boolean(pendingProduct),
       });
-      const dedicated = ["place", "return", "handoff", "associate", "mission"].includes(result.action) && !local?.stockTransfer ||
-        result.action === "pilot" && !["find-stock", "catalog-product"].includes(result.operation);
-      const conjunction = /\b(?:and then|then|after that|before you|after you|and (?:check|scan|count|visit|go to|tell|ask))\b/i.test(text);
-      const sequence = local?.outcome === "complex" || conjunction && ["unsupported", "clarify"].includes(result.action);
-      const openRequest = result.action === "unsupported" && !result.handled &&
-        /\b(?:check|look|looking|locate|find|show|scan|inspect|count|move|bring|put|return|store|aisle|visit|drive|escort)\b/i.test(text);
+      const sequence = local?.outcome === "complex";
+      const dedicated = !sequence && (["place", "return", "handoff", "associate", "mission"].includes(result.action) ||
+        result.action === "pilot" && !["find-stock", "catalog-product"].includes(result.operation));
+      const openRequest = (result.action === "clarify" || result.action === "unsupported" && !result.handled) &&
+        /\b(?:check|look|looking|locate|find|show|scan|inspect|count|see|inventory|stock|move|bring|put|return|store|aisle|visit|drive|escort)\b/i.test(text);
       const wantsWorld = !dedicated && (local?.outcome === "plan" || local?.outcome === "clarify" ||
         local?.outcome === "unknown" && ["clarify", "unsupported"].includes(result.action) || sequence || openRequest);
       if (wantsWorld) {
@@ -716,7 +736,7 @@ export function buildStore() {
     const idleReply = "No new task started. Tell me when you want me to run it.";
     const taskContext = pending;
     const localReply = taskContext?.prompt ?? result.message;
-    if (!agent.configured) await providerStatus;
+    if (!agent.configured) await agent.connectManaged().then(desk.providerReady);
     if (signal?.aborted) return;
     if (!agent.configured) return readOnly ? idleReply : localReply;
 
@@ -738,7 +758,7 @@ export function buildStore() {
       return { text: `Do you want me to ${describeAssistantIntent(intent)}? Say “yes” to confirm.`, provider: reply.provider ?? true };
     } catch (error) {
       if (signal?.aborted) return;
-      const reason = error instanceof AssistantProviderError ? error.message : "The assistant provider couldn’t respond.";
+      const reason = assistantFailure(error);
       return `${reason} ${readOnly ? idleReply : localReply}`;
     }
   }
@@ -845,8 +865,16 @@ export function buildStore() {
     }
   }
 
+  const mobile = matchMedia("(max-width: 560px)");
+  const tasksToggle = action("tasks");
+  function showTasks(open) {
+    root.classList.toggle("ops-tasks-open", open);
+    tasksToggle.setAttribute("aria-expanded", String(open));
+  }
   const desk = createCommandDesk(find(".ops-command"), {
     agent,
+    mobileToggle: action("ask"),
+    onOpen: () => showTasks(false),
     onCommand: command,
     primeVoice: voice.prime,
     stopVoice: voice.stop,
@@ -859,6 +887,21 @@ export function buildStore() {
   });
 
   let taskTabStop = taskButtons[0];
+  function runShortcut(prompt) {
+    if (tasksBusy) return;
+    if (mobile.matches && taskList.contains(document.activeElement)) tasksToggle.focus();
+    showTasks(false);
+    pending = null;
+    desk.runTask(prompt, { openChat: !mobile.matches });
+  }
+  for (const button of demoButtons) button.addEventListener("click", () => runShortcut(STORE_DEMO_PROMPT));
+  tasksToggle.addEventListener("click", () => {
+    const open = tasksToggle.getAttribute("aria-expanded") !== "true";
+    if (open) desk.close();
+    showTasks(open);
+    if (open && tasksToggle.matches(":focus-visible")) taskTabStop.focus();
+  });
+  mobile.addEventListener("change", () => showTasks(false));
   function setTaskTabStop(button) {
     taskTabStop.tabIndex = -1;
     button.tabIndex = 0;
@@ -868,8 +911,7 @@ export function buildStore() {
     const button = event.target.closest("button");
     if (!button || tasksBusy) return;
     setTaskTabStop(button);
-    pending = null;
-    desk.runTask(STORE_QUICK_TASKS[taskButtons.indexOf(button)].prompt);
+    runShortcut(STORE_QUICK_TASKS[taskButtons.indexOf(button)].prompt);
   });
   taskList.addEventListener("keydown", event => {
     const index = taskButtons.indexOf(event.target);
@@ -894,6 +936,7 @@ export function buildStore() {
 
   function showCommandOutcome(state) {
     const row = desk.outcome(currentStatus());
+    action("ask").textContent = "View result";
     if (!state.pilotEvidence && !state.inventoryReport?.rows.length) return;
     const links = document.createElement("div");
     links.className = "ops-result-actions";
@@ -1113,7 +1156,7 @@ export function buildStore() {
   directory.addEventListener("toggle", renderDirectory);
   directorySearch.addEventListener("input", renderDirectory);
   directoryCategory.addEventListener("change", renderDirectory);
-  const narrowTelemetry = window.matchMedia("(max-width: 510px)");
+  const narrowTelemetry = mobile;
   const updateTelemetryFocus = () => { stage.inert = narrowTelemetry.matches && !telemetry.hidden; };
   narrowTelemetry.addEventListener("change", updateTelemetryFocus);
   function showTelemetry(show, focus = false) {
@@ -1146,6 +1189,9 @@ export function buildStore() {
     if (!telemetry.hidden) {
       event.preventDefault();
       showTelemetry(false, true);
+    } else if (root.classList.contains("ops-tasks-open")) {
+      showTasks(false);
+      tasksToggle.focus();
     } else if (root.classList.contains("ops-expanded")) {
       root.classList.remove("ops-expanded");
       fullscreenLabel();

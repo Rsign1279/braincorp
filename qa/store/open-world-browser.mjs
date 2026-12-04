@@ -68,6 +68,12 @@ try {
     if (route.request().method() === "GET") return route.fulfill({ json: { provider: "openai", remoteVoice: false } });
     const request = route.request().postDataJSON();
     plannedRequests++;
+    if (request.text === "Find the oat milk in the stockroom.") {
+      assert.equal(request.kind, "world");
+      return route.fulfill({ headers: { "X-StockTrace-Provider": "openai" }, json: {
+        outcome: "answer", message: "Oat milk has no mapped stockroom bin. I can check a different milk or help you find oatmeal.",
+      } });
+    }
     if (!request.text.includes("head to Electronics")) return route.fulfill({
       status: 429, headers: { "Retry-After": "30" }, json: { code: "rate_limited", message: "OpenAI is rate limited." },
     });
@@ -82,7 +88,7 @@ try {
     } });
   });
   const agent = await start(planned);
-  await planned.getByText("OpenAI · server key", { exact: true }).waitFor({ timeout: 25_000 });
+  await planned.getByText("Assistant connected", { exact: true }).waitFor({ timeout: 25_000 });
   await agent.command("go check if theres milk in the shelf aisle and backroom\\", /Which product should I check\?.*Whole milk/i);
   assert.equal(await agent.stage.getAttribute("data-result"), "pending");
   await agent.command("milk", /Which product should I check\?.*Whole milk/i);
@@ -106,9 +112,12 @@ try {
   await directory.getByRole("button", { name: "Ask about Granulated sugar" }).waitFor();
   assert.equal(await directory.getByRole("link", { name: "Download full directory" }).getAttribute("href"), "/store-directory.md");
   if (output) await planned.screenshot({ path: join(output, "granulated-sugar-directory.png") });
-  await agent.command("Please check chocolate ice cream and then head to Electronics", /Freezer reserve B.*4 units.*Arrived at Electronics/i);
+  await agent.command("Please check chocolate ice cream. Then head to Electronics", /Freezer reserve B.*4 units.*Arrived at Electronics/i);
   assert.equal(plannedRequests, 1);
   assert.equal(await agent.stage.getAttribute("data-result"), "complete");
+  await agent.command("Find the oat milk in the stockroom.", /Oat milk has no mapped stockroom bin/i);
+  assert.equal(plannedRequests, 2);
+  assert.equal(await agent.log.getByText(/StockTrace · OpenAI/).count(), 0);
   assert.deepEqual(errors, []);
   console.log("Chromium verified stock checks for milk, building toys, eggs, oats and sugar, plus the directory, onboard view, and a composed OpenAI plan.");
 } finally {

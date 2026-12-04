@@ -1,8 +1,10 @@
 import { PILOT_OPERATIONS } from "./pilot-actions.js";
 import { getWorldProduct } from "./world-catalog.js";
 
+export const STORE_DEMO_PROMPT = "Go check the shelf and backroom for granulated sugar.";
+
 const featured = [
-  ["Check sugar and the back room", "Go check the shelf and backroom for granulated sugar."],
+  ["Check sugar and the back room", STORE_DEMO_PROMPT],
   ["Find chocolate ice cream", "Check for chocolate ice cream. If the freezer is empty, check the back room."],
   ["Search for floor items", "Search the whole store for items on the floor."],
   ["Patrol the pathways", "Run the pathway patrol."],

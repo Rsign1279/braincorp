@@ -1177,16 +1177,22 @@ export function buildStore() {
   list(events, [], e => e.text, "Ready for dispatch.");
   list(dialogue, [], e => e.text, "Dialogue appears during missions involving an associate.");
   refresh();
-  createStoreScene(canvas).then(renderer => {
-    scene = renderer;
-    if (scene) {
-      setCamera(camera);
-      field("model-source").hidden = scene.modelSource !== "Procedural fallback";
-      if (opt("zone").value) scene.focus(opt("zone").value);
-    } else graphicsUnavailable();
-  }).catch(error => {
-    console.warn("Store rendering unavailable:", error.message);
-    graphicsUnavailable();
-  });
+  function startScene() {
+    createStoreScene(canvas).then(renderer => {
+      scene = renderer;
+      if (scene) {
+        setCamera(camera);
+        field("model-source").hidden = scene.modelSource !== "Procedural fallback";
+        if (opt("zone").value) scene.focus(opt("zone").value);
+      } else graphicsUnavailable();
+    }).catch(error => {
+      console.warn("Store rendering unavailable:", error.message);
+      graphicsUnavailable();
+    });
+  }
+  // Let the opening splash finish before building the 3D scene on a direct store visit.
+  if (document.documentElement.hasAttribute("data-app-loading")) {
+    addEventListener("stocktrace:splash-end", startScene, { once: true });
+  } else startScene();
   return root;
 }

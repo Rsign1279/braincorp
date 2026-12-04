@@ -17,6 +17,35 @@
 </head>
 <body data-route="home" data-head="ink">
   <script>document.body.dataset.route = { "#store": "store", "#hardware": "hardware" }[location.hash] || "home";</script>
+  <div class="app-splash" role="status">
+    <div class="app-splash-content">
+      <div class="app-splash-orb" aria-hidden="true"><span class="app-splash-core"></span></div>
+      <strong class="app-splash-wordmark">StockTrace</strong>
+      <blockquote>Our model projects that a store could recover its $300 investment in about three months. That’s based on saving 18 minutes of associate time per store per day after accounting for the extra verification work.</blockquote>
+      <span class="app-splash-status">Loading…</span>
+    </div>
+  </div>
+  <script>
+    {
+      const splash = document.documentElement;
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const orb = document.querySelector(".app-splash-orb");
+        for (let i = 0; i < 36; i++) {
+          const particle = document.createElement("i");
+          particle.style.setProperty("--angle", `${i * 137.5 % 360}deg`);
+          particle.style.setProperty("--reach", `${38 + i * 13 % 31}cqi`);
+          particle.style.setProperty("--phase", `${i * 113 % 1250}ms`);
+          if (i % 5 === 0) particle.className = "app-splash-spark";
+          orb.append(particle);
+        }
+      }
+      splash.dataset.appLoading = "";
+      setTimeout(() => {
+        delete splash.dataset.appLoading;
+        requestAnimationFrame(() => requestAnimationFrame(() => dispatchEvent(new Event("stocktrace:splash-end"))));
+      }, 2500);
+    }
+  </script>
   <canvas id="fx-stage" aria-hidden="true"></canvas>
   <div class="lens" aria-hidden="true"></div>
   <div id="app">

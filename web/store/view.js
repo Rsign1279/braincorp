@@ -178,8 +178,11 @@ export function buildStore() {
             <div><dt>Items found</dt><dd data-count="floorFound">0</dd></div>
             <div><dt>Returns</dt><dd data-count="floorReturned">0</dd></div>
           </dl>
-          <div class="ops-task-head"><h4 id="ops-quick-tasks-title">Quick tasks</h4><span>${STORE_QUICK_TASKS.length} to try</span></div>
-          <div class="ops-task-list" role="toolbar" aria-labelledby="ops-quick-tasks-title" aria-orientation="vertical"></div>
+          <div class="ops-task-head"><h4 id="ops-quick-tasks-title">Quick tasks</h4><span>${STORE_QUICK_TASKS.length} tasks · Scroll</span></div>
+          <div class="ops-task-body">
+            <div class="ops-task-list" id="ops-task-list" role="toolbar" aria-labelledby="ops-quick-tasks-title" aria-orientation="vertical"></div>
+            <input class="ops-task-scroll" type="range" min="0" max="100" value="0" aria-label="Scroll quick tasks" aria-controls="ops-task-list">
+          </div>
         </section>
         <div class="ops-orb" data-assistant-state="idle">
           <canvas aria-hidden="true"></canvas>
@@ -325,6 +328,7 @@ export function buildStore() {
   const counterReadouts = [...livePanel.querySelectorAll("[data-count]")];
   const floorReadouts = find("[data-floor-count]");
   const taskList = find(".ops-task-list");
+  const taskScroll = find(".ops-task-scroll");
   const taskButtons = STORE_QUICK_TASKS.map(({ label, prompt }, index) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -334,6 +338,14 @@ export function buildStore() {
     return button;
   });
   taskList.append(...taskButtons);
+  const taskScrollDistance = () => taskList.scrollHeight - taskList.clientHeight;
+  taskScroll.addEventListener("input", () => {
+    taskList.scrollTop = taskScroll.valueAsNumber / 100 * taskScrollDistance();
+  });
+  taskList.addEventListener("scroll", () => {
+    const distance = taskScrollDistance();
+    taskScroll.valueAsNumber = distance > 0 ? Math.round(100 * taskList.scrollTop / distance) : 0;
+  }, { passive: true });
   let storeInventory = createStoreInventory();
   let mission = createStoreMission({ scenario: opt("mission").value, storeInventory });
   let lastItemId = null;

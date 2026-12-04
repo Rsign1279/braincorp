@@ -12,8 +12,8 @@ const browser = await chromium.launch({
   args: ["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 
-async function open(viewport) {
-  const page = await browser.newPage({ viewport, serviceWorkers: "block", reducedMotion: "reduce" });
+async function open(viewport, hasTouch = false) {
+  const page = await browser.newPage({ viewport, hasTouch, serviceWorkers: "block", reducedMotion: "reduce" });
   await page.goto(url, { waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { name: "Store operations" }).waitFor();
   await page.waitForFunction(() => document.querySelector(".ops-world")?.width > 300, null, { timeout: 75_000 });
@@ -27,6 +27,7 @@ try {
   const desktop = await open({ width: 1280, height: 800 });
   const activity = desktop.getByRole("region", { name: "Mission activity" });
   const tasks = activity.getByRole("toolbar", { name: "Quick tasks" });
+  const scroll = activity.getByRole("slider", { name: "Scroll quick tasks" });
   const task = name => tasks.getByRole("button", { name, exact: true });
   const status = activity.locator('[data-field="mission-status"]');
   const draft = desktop.getByRole("textbox", { name: "Your message to StockTrace" });
@@ -35,12 +36,30 @@ try {
   assert.deepEqual(await tasks.getByRole("button").allTextContents(), STORE_QUICK_TASKS.map(({ label }) => label));
   assert.equal(await status.innerText(), "Ready");
   assert(await tasks.evaluate(el => el.scrollHeight > el.clientHeight));
+  assert(await activity.getByText(/56 tasks · Scroll/i).isVisible());
+  await scroll.waitFor();
   assert(!(await desktop.getByRole("complementary", { name: "Mission controls and telemetry" }).isVisible()));
   if (output) await desktop.screenshot({ path: join(output, "quick-tasks-desktop.png") });
   await desktop.setViewportSize({ width: 640, height: 720 });
   const heading = await desktop.locator(".ops-headline").boundingBox();
   assert(heading.x + heading.width < (await activity.boundingBox()).x);
   await desktop.setViewportSize({ width: 1280, height: 800 });
+
+  const rail = await scroll.boundingBox();
+  const taskBounds = await tasks.boundingBox();
+  assert(rail.x >= taskBounds.x + taskBounds.width - .5);
+  await desktop.mouse.move(rail.x + rail.width / 2, rail.y + 9);
+  await desktop.mouse.down();
+  await desktop.mouse.move(rail.x + rail.width / 2, rail.y + rail.height - 9, { steps: 5 });
+  await desktop.mouse.up();
+  assert(Number(await scroll.inputValue()) > 95);
+  assert(await tasks.evaluate(el => el.scrollTop > 0));
+  await scroll.press("Home");
+  assert.equal(await tasks.evaluate(el => el.scrollTop), 0);
+  await tasks.hover();
+  await desktop.mouse.wheel(0, 300);
+  await desktop.waitForFunction(() => document.querySelector(".ops-task-scroll").valueAsNumber > 0);
+  await scroll.press("Home");
 
   await draft.fill("A draft that should stay in the field");
   await task("Check sugar and the back room").click();
@@ -63,15 +82,21 @@ try {
   assert.equal(await status.innerText(), "Complete");
   await desktop.close();
 
-  const mobile = await open({ width: 390, height: 760 });
+  const mobile = await open({ width: 390, height: 760 }, true);
   const mobileActivity = mobile.getByRole("region", { name: "Mission activity" });
   const mobileTasks = mobileActivity.getByRole("toolbar", { name: "Quick tasks" });
+  const mobileScroll = mobileActivity.getByRole("slider", { name: "Scroll quick tasks" });
   const toggle = mobile.getByRole("button", { name: "Ask StockTrace" });
   assert.equal(await toggle.getAttribute("aria-expanded"), "false");
   const stage = await mobile.locator(".ops-stage").boundingBox();
   const panel = await mobileActivity.boundingBox();
   assert(panel.height < stage.height * .32 && panel.x + panel.width <= stage.x + stage.width);
   if (output) await mobile.screenshot({ path: join(output, "quick-tasks-mobile.png") });
+  const mobileRail = await mobileScroll.boundingBox();
+  await mobileScroll.tap({ position: { x: mobileRail.width / 2, y: mobileRail.height - 9 } });
+  assert(Number(await mobileScroll.inputValue()) > 95);
+  assert(await mobileTasks.evaluate(el => el.scrollTop > 0));
+  await mobileScroll.press("Home");
   await mobileTasks.getByRole("button", { name: "Find chocolate ice cream" }).click();
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");
   assert(await mobileActivity.isVisible());
@@ -79,7 +104,7 @@ try {
   await result.waitFor({ timeout: 90_000 });
   assert(await result.evaluate(el => el.getBoundingClientRect().top >= el.closest(".ops-chat").getBoundingClientRect().top));
   if (output) await mobile.screenshot({ path: join(output, "quick-tasks-mobile-result.png") });
-  console.log("Chromium verified 56 visible-list shortcuts, scroll and keyboard dispatch, live mission counts, and completed desktop and mobile tasks.");
+  console.log("Chromium verified the persistent scrollbar with drag, wheel, keyboard, and mobile tap, plus desktop and mobile task completion and live counts.");
 } finally {
   await browser.close();
 }

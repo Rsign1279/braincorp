@@ -1,6 +1,6 @@
 import { AISLES, DEPARTMENTS, FIXTURES, FLOOR } from "./layout.js";
 import { createStoreInventory, createStoreMission, STORE_COMMAND_ZONES, STORE_MISSIONS } from "./mission.js";
-import { PILOT_OPERATIONS } from "./pilot-actions.js";
+import { STORE_QUICK_TASKS } from "./quick-tasks.js";
 import { createStoreScene } from "./scene.js";
 import { createCommandDesk } from "./command-desk.js";
 import { createAssistantOrb } from "./assistant-orb.js";
@@ -164,6 +164,23 @@ export function buildStore() {
           <button class="ops-secondary" type="button" data-action="telemetry" aria-expanded="false" aria-controls="ops-telemetry">Mission controls</button>
           <button class="ops-secondary" type="button" data-action="fullscreen" aria-label="Enter fullscreen" title="Enter fullscreen"><i class="ops-fullscreen-icon" aria-hidden="true"></i></button>
         </div>
+        <section class="ops-live" aria-labelledby="ops-live-title">
+          <header class="ops-live-head"><h3 id="ops-live-title">Mission activity</h3><span data-field="mission-status">Ready</span></header>
+          <dl class="ops-live-counts">
+            <div><dt title="Aisle and zone scans">Scans</dt><dd data-count="shelves">0</dd></div>
+            <div><dt title="Pathway occupancy scans">Path</dt><dd data-count="path">0</dd></div>
+            <div><dt>Reserve</dt><dd data-count="stock">0</dd></div>
+            <div><dt>Handoffs</dt><dd data-count="handoffs">0</dd></div>
+            <div><dt>Replans</dt><dd data-count="replans">0</dd></div>
+          </dl>
+          <dl class="ops-live-counts ops-floor-counts" data-floor-count hidden>
+            <div><dt>Floor stops</dt><dd data-count="floorZones">0</dd></div>
+            <div><dt>Items found</dt><dd data-count="floorFound">0</dd></div>
+            <div><dt>Returns</dt><dd data-count="floorReturned">0</dd></div>
+          </dl>
+          <div class="ops-task-head"><h4 id="ops-quick-tasks-title">Quick tasks</h4><span>${STORE_QUICK_TASKS.length} to try</span></div>
+          <div class="ops-task-list" role="toolbar" aria-labelledby="ops-quick-tasks-title" aria-orientation="vertical"></div>
+        </section>
         <div class="ops-orb" data-assistant-state="idle">
           <canvas aria-hidden="true"></canvas>
           <strong>StockTrace</strong>
@@ -234,23 +251,14 @@ export function buildStore() {
         <p class="ops-fold-note">Simulated messages and acknowledgments</p>
         <div class="ops-message" data-field="notification">No messages yet.</div>
       </details>
-      <section class="ops-card ops-activity" aria-label="Mission activity">
-        <div class="ops-panel-title"><div><h3>Mission activity</h3><p data-field="outcome">Run a mission to see its evidence here.</p></div><button type="button" class="ops-secondary" data-action="report">Download log <span aria-hidden="true">↓</span></button></div>
-        <dl class="ops-counts">
-          <div><dt>Aisle and zone scans</dt><dd data-count="shelves">0</dd></div>
-          <div><dt>Occupancy scans</dt><dd data-count="path">0</dd></div>
-          <div><dt>Reserve checks</dt><dd data-count="stock">0</dd></div>
-          <div><dt>Handoffs</dt><dd data-count="handoffs">0</dd></div>
-          <div><dt>Replans</dt><dd data-count="replans">0</dd></div>
-          <div data-floor-count hidden><dt>Floor stops checked</dt><dd data-count="floorZones">0</dd></div>
-          <div data-floor-count hidden><dt>Floor items found</dt><dd data-count="floorFound">0</dd></div>
-          <div data-floor-count hidden><dt>Returns verified</dt><dd data-count="floorReturned">0</dd></div>
-        </dl>
+      <details class="ops-card ops-fold ops-activity">
+        <summary><span>Mission log</span></summary>
+        <div class="ops-panel-title"><p data-field="outcome">Run a mission to see its evidence here.</p><button type="button" class="ops-secondary" data-action="report">Download log <span aria-hidden="true">↓</span></button></div>
         <div class="ops-feed">
           <div><h4>Event log</h4><ol class="ops-events"></ol></div>
           <div><h4>Customer and associate dialogue</h4><ol class="ops-dialogue"></ol></div>
         </div>
-      </section>
+      </details>
       <section class="ops-card ops-pilot-evidence" id="ops-pilot-evidence" aria-labelledby="ops-pilot-result-title" hidden>
         <div class="ops-panel-title"><div><h3 id="ops-pilot-result-title" tabindex="-1">Workflow evidence</h3><p data-field="pilot-summary"></p></div></div>
         <div class="ops-world-evidence" hidden>
@@ -261,10 +269,6 @@ export function buildStore() {
         </div>
         <pre data-field="pilot-evidence"></pre>
       </section>
-      <details class="ops-card ops-pilot-catalog">
-        <summary>Try a store workflow</summary>
-        <div></div>
-      </details>
       <details class="ops-card ops-fold ops-directory">
         <summary>Store directory</summary>
         <div class="ops-directory-tools">
@@ -317,6 +321,19 @@ export function buildStore() {
   const stockReport = find(".ops-inventory-report");
   const stockReportRows = stockReport.querySelector("tbody");
   const camButtons = [...root.querySelectorAll("[data-camera]")];
+  const livePanel = find(".ops-live");
+  const counterReadouts = [...livePanel.querySelectorAll("[data-count]")];
+  const floorReadouts = find("[data-floor-count]");
+  const taskList = find(".ops-task-list");
+  const taskButtons = STORE_QUICK_TASKS.map(({ label, prompt }, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.tabIndex = index === 0 ? 0 : -1;
+    button.textContent = label;
+    button.title = prompt;
+    return button;
+  });
+  taskList.append(...taskButtons);
   let storeInventory = createStoreInventory();
   let mission = createStoreMission({ scenario: opt("mission").value, storeInventory });
   let lastItemId = null;
@@ -346,6 +363,7 @@ export function buildStore() {
   let shownInventoryReport;
   let camera = "follow";
   let cameraChosen = false;
+  let tasksBusy = false;
   const spoken = new Set();
 
   function renderInventoryReport(report) {
@@ -401,6 +419,15 @@ export function buildStore() {
     opt("mission").disabled = started && !cancelled && !state.done;
     put("play", running ? "Pause" : state.done || cancelled ? "Run again" : started ? "Resume" : "Start mission");
     desk.setStatus(running ? state.phase : cancelled ? "Cancelled" : state.done ? state.result === "complete" ? "Task complete" : "Review required" : started ? "Paused" : "Ready for a task");
+    const active = started && !state.done && !cancelled;
+    const missionStatus = active ? running ? "Running" : "Paused" : cancelled ? "Cancelled"
+      : state.done ? state.result === "complete" ? "Complete" : "Review" : "Ready";
+    put("mission-status", missionStatus);
+    if (livePanel.dataset.status !== missionStatus) livePanel.dataset.status = missionStatus;
+    if (active !== tasksBusy) {
+      tasksBusy = active;
+      for (const button of taskButtons) button.setAttribute("aria-disabled", String(active));
+    }
     action("play").dataset.running = String(running);
     root.dataset.phase = state.phaseKind;
     root.dataset.done = String(state.done || cancelled);
@@ -414,8 +441,12 @@ export function buildStore() {
     put("drive-status", statusText(state.checks?.navigation, state.phaseKind === "hold" ? "Holding position" : state.elapsed ? "Simulating" : "Standing by"));
     const activeStage = ({ briefing: "plan", travel: "control", shelf: "sense", path: "sense", floor: "sense", hold: "predict", stock: "sense", dock: "control", pickup: "control", drop: "control", restore: "control" })[state.phaseKind];
     for (const el of root.querySelectorAll("[data-drive-stage]")) el.dataset.active = String(el.dataset.driveStage === activeStage);
-    for (const el of root.querySelectorAll("[data-count]")) el.textContent = state.counters[el.dataset.count] ?? 0;
-    for (const el of root.querySelectorAll("[data-floor-count]")) el.hidden = !state.floorAudit;
+    for (const el of counterReadouts) {
+      const count = state.counters[el.dataset.count] ?? 0;
+      const text = el.dataset.count === "floorZones" && state.floorAudit ? `${count}/${state.coverageTotal}` : String(count);
+      if (el.textContent !== text) el.textContent = text;
+    }
+    floorReadouts.hidden = !state.floorAudit;
     const sensed = state.pathEvidence;
     put("path-sensor", sensed && state.counters.path ? (sensed.status === "occupied" ? `Occupied · ${sensed.rangeM} m` : statusText(sensed.status)) : "Standby");
     const inventory = state.inventory;
@@ -428,10 +459,8 @@ export function buildStore() {
       transferred: "Destination slot verified",
       delivered: state.payload?.status === "acknowledged" ? "Associate handoff acknowledged" : "Destination verified",
     }[state.cargo.status];
-    const floorProgress = !cancelled && started && state.floorAudit
-      ? `${state.counters.floorZones}/${state.coverageTotal} floor stops · ${state.counters.floorFound} found · ${state.counters.floorReturned} returns verified` : "";
-    receipt.hidden = !confirmation && !floorProgress;
-    if (floorProgress || confirmation) put("store-receipt", floorProgress || `${state.cargo.label} · ${confirmation}`);
+    receipt.hidden = !confirmation;
+    if (confirmation) put("store-receipt", `${state.cargo.label} · ${confirmation}`);
     find(".ops-inventory").hidden = !inventory && !state.cargo;
     if (state.cargo) {
       put("item", state.cargo.label);
@@ -817,6 +846,31 @@ export function buildStore() {
     speak: speakReply,
   });
 
+  let taskTabStop = taskButtons[0];
+  function setTaskTabStop(button) {
+    taskTabStop.tabIndex = -1;
+    button.tabIndex = 0;
+    taskTabStop = button;
+  }
+  taskList.addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (!button || tasksBusy) return;
+    setTaskTabStop(button);
+    pending = null;
+    desk.runTask(STORE_QUICK_TASKS[taskButtons.indexOf(button)].prompt);
+  });
+  taskList.addEventListener("keydown", event => {
+    const index = taskButtons.indexOf(event.target);
+    if (index < 0) return;
+    const last = taskButtons.length - 1;
+    const next = { ArrowDown: Math.min(last, index + 1), ArrowUp: Math.max(0, index - 1), Home: 0, End: last }[event.key];
+    if (!Number.isInteger(next)) return;
+    event.preventDefault();
+    setTaskTabStop(taskButtons[next]);
+    taskTabStop.focus({ preventScroll: true });
+    taskTabStop.scrollIntoView({ block: "nearest" });
+  });
+
   function updatePitchNotice() {
     const report = getPitchRun();
     if (!report || !report.done) return;
@@ -828,7 +882,10 @@ export function buildStore() {
 
   function showCommandOutcome(state) {
     const row = desk.outcome(currentStatus());
-    if (state.pilotEvidence && row) {
+    if (!state.pilotEvidence && !state.inventoryReport?.rows.length) return;
+    const links = document.createElement("div");
+    links.className = "ops-result-actions";
+    if (state.pilotEvidence) {
       const panel = find(".ops-pilot-evidence");
       const evidenceButton = document.createElement("button");
       evidenceButton.type = "button";
@@ -865,23 +922,25 @@ export function buildStore() {
         panel.scrollIntoView({ block: "start" });
         panel.querySelector("h3").focus({ preventScroll: true });
       });
-      row.append(evidenceButton);
-      row.parentElement.scrollTop = row.parentElement.scrollHeight;
+      links.append(evidenceButton);
     }
-    if (!state.inventoryReport?.rows.length) return;
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "ops-result-link";
-    button.textContent = "View inventory";
-    button.setAttribute("aria-controls", stockReport.id);
-    button.addEventListener("click", () => {
-      renderInventoryReport(state.inventoryReport);
-      showTelemetry(true);
-      stockReport.scrollIntoView({ block: "start" });
-      stockReport.querySelector("h3").focus({ preventScroll: true });
-    });
-    row?.append(button);
-    if (row?.parentElement) row.parentElement.scrollTop = row.parentElement.scrollHeight;
+    if (state.inventoryReport?.rows.length) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "ops-result-link";
+      button.textContent = "View inventory";
+      button.setAttribute("aria-controls", stockReport.id);
+      button.addEventListener("click", () => {
+        renderInventoryReport(state.inventoryReport);
+        showTelemetry(true);
+        stockReport.scrollIntoView({ block: "start" });
+        stockReport.querySelector("h3").focus({ preventScroll: true });
+      });
+      links.append(button);
+    }
+    row.append(links);
+    const log = row.parentElement;
+    log.scrollTop += row.getBoundingClientRect().top - log.getBoundingClientRect().top;
   }
 
   let proof;
@@ -1042,23 +1101,6 @@ export function buildStore() {
   directory.addEventListener("toggle", renderDirectory);
   directorySearch.addEventListener("input", renderDirectory);
   directoryCategory.addEventListener("change", renderDirectory);
-  const workflowCatalog = find(".ops-pilot-catalog");
-  workflowCatalog.addEventListener("toggle", () => {
-    const list = workflowCatalog.querySelector("div");
-    if (!workflowCatalog.open || list.childElementCount) return;
-    for (const { examples } of Object.values(PILOT_OPERATIONS)) {
-      if (!examples?.length) continue;
-      const example = document.createElement("button");
-      example.type = "button";
-      example.className = "ops-secondary";
-      example.textContent = examples[0];
-      example.addEventListener("click", () => {
-        showTelemetry(false);
-        desk.setDraft(examples[0]);
-      });
-      list.append(example);
-    }
-  });
   const narrowTelemetry = window.matchMedia("(max-width: 510px)");
   const updateTelemetryFocus = () => { stage.inert = narrowTelemetry.matches && !telemetry.hidden; };
   narrowTelemetry.addEventListener("change", updateTelemetryFocus);

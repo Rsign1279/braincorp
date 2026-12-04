@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { STORE_QUICK_TASKS } from "../../web/store/quick-tasks.js";
+
+const { chromium } = await import(process.env.STOCKTRACE_PLAYWRIGHT_PATH || "playwright");
+const url = new URL("#store", process.env.STOCKTRACE_URL || "http://127.0.0.1:4173/index.html").href;
+const output = process.env.STOCKTRACE_BROWSER_OUTPUT;
+if (output) await mkdir(output, { recursive: true });
+const browser = await chromium.launch({
+  executablePath: process.env.STOCKTRACE_CHROMIUM,
+  args: ["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+});
+
+async function open(viewport) {
+  const page = await browser.newPage({ viewport, serviceWorkers: "block", reducedMotion: "reduce" });
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await page.getByRole("heading", { name: "Store operations" }).waitFor();
+  await page.waitForFunction(() => document.querySelector(".ops-world")?.width > 300, null, { timeout: 75_000 });
+  await page.getByRole("button", { name: "Mission controls", exact: true }).click();
+  await page.getByLabel("Speed").selectOption("12");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  return page;
+}
+
+try {
+  const desktop = await open({ width: 1280, height: 800 });
+  const activity = desktop.getByRole("region", { name: "Mission activity" });
+  const tasks = activity.getByRole("toolbar", { name: "Quick tasks" });
+  const task = name => tasks.getByRole("button", { name, exact: true });
+  const status = activity.locator('[data-field="mission-status"]');
+  const draft = desktop.getByRole("textbox", { name: "Your message to StockTrace" });
+  const chat = desktop.getByRole("log", { name: "Command conversation" });
+  const latest = chat.locator('[data-sender="assistant"]:last-child p');
+  assert.deepEqual(await tasks.getByRole("button").allTextContents(), STORE_QUICK_TASKS.map(({ label }) => label));
+  assert.equal(await status.innerText(), "Ready");
+  assert(await tasks.evaluate(el => el.scrollHeight > el.clientHeight));
+  assert(!(await desktop.getByRole("complementary", { name: "Mission controls and telemetry" }).isVisible()));
+  if (output) await desktop.screenshot({ path: join(output, "quick-tasks-desktop.png") });
+  await desktop.setViewportSize({ width: 640, height: 720 });
+  const heading = await desktop.locator(".ops-headline").boundingBox();
+  assert(heading.x + heading.width < (await activity.boundingBox()).x);
+  await desktop.setViewportSize({ width: 1280, height: 800 });
+
+  await draft.fill("A draft that should stay in the field");
+  await task("Check sugar and the back room").click();
+  await chat.getByText("Go check the shelf and backroom for granulated sugar.", { exact: true }).waitFor();
+  assert.equal(await status.innerText(), "Running");
+  assert.equal(await task("Patrol the pathways").getAttribute("aria-disabled"), "true");
+  await task("Patrol the pathways").dispatchEvent("click");
+  assert.equal(await chat.getByText("Run the pathway patrol.", { exact: true }).count(), 0);
+  await latest.filter({ hasText: /Granulated sugar.*21 units.*23 units.*Reserve rack A.*4 units/i }).waitFor({ timeout: 90_000 });
+  assert.equal(await status.innerText(), "Complete");
+  assert.equal(await activity.locator('[data-count="shelves"]').innerText(), "2");
+  assert.equal(await activity.locator('[data-count="stock"]').innerText(), "1");
+  assert.equal(await draft.inputValue(), "A draft that should stay in the field");
+  await task("Check sugar and the back room").focus();
+  await desktop.keyboard.press("End");
+  assert(await task("Replay a wrong-bay exception").evaluate(el => el === document.activeElement));
+  assert(await tasks.evaluate(el => el.scrollTop > 0));
+  await desktop.keyboard.press("Enter");
+  await latest.filter({ hasText: /REPLAY-WRONG-BAY passed/i }).waitFor({ timeout: 45_000 });
+  assert.equal(await status.innerText(), "Complete");
+  await desktop.close();
+
+  const mobile = await open({ width: 390, height: 760 });
+  const mobileActivity = mobile.getByRole("region", { name: "Mission activity" });
+  const mobileTasks = mobileActivity.getByRole("toolbar", { name: "Quick tasks" });
+  const toggle = mobile.getByRole("button", { name: "Ask StockTrace" });
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+  const stage = await mobile.locator(".ops-stage").boundingBox();
+  const panel = await mobileActivity.boundingBox();
+  assert(panel.height < stage.height * .32 && panel.x + panel.width <= stage.x + stage.width);
+  if (output) await mobile.screenshot({ path: join(output, "quick-tasks-mobile.png") });
+  await mobileTasks.getByRole("button", { name: "Find chocolate ice cream" }).click();
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+  assert(await mobileActivity.isVisible());
+  const result = mobile.getByRole("log").getByText(/Chocolate ice cream:.*Freezer reserve B.*4 units/i);
+  await result.waitFor({ timeout: 90_000 });
+  assert(await result.evaluate(el => el.getBoundingClientRect().top >= el.closest(".ops-chat").getBoundingClientRect().top));
+  if (output) await mobile.screenshot({ path: join(output, "quick-tasks-mobile-result.png") });
+  console.log("Chromium verified 56 visible-list shortcuts, scroll and keyboard dispatch, live mission counts, and completed desktop and mobile tasks.");
+} finally {
+  await browser.close();
+}

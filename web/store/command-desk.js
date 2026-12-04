@@ -59,17 +59,16 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
   const settings = find("[data-settings]");
   const toggle = find(".ops-command-toggle");
   const content = find(".ops-command-content");
-  toggle.addEventListener("click", () => {
-    content.hidden = !content.hidden;
-    if (content.hidden) speech.cancel();
-    panel.classList.toggle("ops-command-collapsed", content.hidden);
-    toggle.setAttribute("aria-expanded", String(!content.hidden));
-  });
-  if (matchMedia("(max-width: 560px)").matches) {
-    content.hidden = true;
-    panel.classList.add("ops-command-collapsed");
-    toggle.setAttribute("aria-expanded", "false");
+  function setCollapsed(collapsed) {
+    content.hidden = collapsed;
+    panel.classList.toggle("ops-command-collapsed", collapsed);
+    toggle.setAttribute("aria-expanded", String(!collapsed));
   }
+  toggle.addEventListener("click", () => {
+    setCollapsed(!content.hidden);
+    if (content.hidden) speech.cancel();
+  });
+  setCollapsed(matchMedia("(max-width: 560px)").matches);
   const keyForm = find(".ops-key-form");
   const key = keyForm.elements.key;
   const keyStatus = find(".ops-key-status");
@@ -163,10 +162,6 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     stopRequest();
     stopVoice();
     speech.cancel();
-    if (sender === "typed") {
-      input.value = "";
-      relay.disabled = true;
-    }
     if (redactAssistantKeys(request) !== request) {
       message("Paste API keys in Provider settings.");
       openSettings();
@@ -192,7 +187,14 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
     }
   }
 
-  form.addEventListener("submit", event => { event.preventDefault(); submit(input.value); });
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const request = input.value.trim();
+    if (!request) return;
+    input.value = "";
+    relay.disabled = true;
+    submit(request);
+  });
   input.addEventListener("input", () => { relay.disabled = !input.value.trim(); });
   mic.addEventListener("click", () => {
     if (muted) return;
@@ -285,9 +287,14 @@ export function createCommandDesk(panel, { agent, onCommand, onActivity, stopVoi
       else if (speechStatus.textContent === preparingVoice) speechStatus.textContent = muted ? "Microphone muted. You can still type requests." : ready;
     },
     setStatus(text) { if (status.textContent !== text) status.textContent = text; },
+    runTask(text) {
+      setCollapsed(false);
+      if (speakingAllowed) primeVoice();
+      return submit(text);
+    },
     setDraft(text) {
       if (typeof text !== "string" || !text.trim() || text !== redactAssistantKeys(text)) return;
-      if (content.hidden) toggle.click();
+      setCollapsed(false);
       input.value = text.trim().slice(0, input.maxLength);
       relay.disabled = false;
       input.focus();

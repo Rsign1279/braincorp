@@ -11,6 +11,7 @@ import { interpretStoreCommand, isReadOnlyStoreRequest, STORE_COMMAND_ITEMS, sto
 import { matchPitchQuestion } from "./pitch-guide.js";
 import { controlPitchRun, getPitchRun, requestPitchRun } from "./pitch-run.js";
 import { summarizeWorldPlan, validateWorldPlan } from "./world-executor.js";
+import { searchStoreDirectory } from "./world-directory.js";
 import { interpretWorldRequest, isWorldLocationQuestion, respectsWorldRequest } from "./world-language.js";
 
 const cameras = { overview: "Overview", follow: "Follow", onboard: "Onboard", map: "Map" };
@@ -263,6 +264,19 @@ export function buildStore() {
       <details class="ops-card ops-pilot-catalog">
         <summary>Try a store workflow</summary>
         <div></div>
+      </details>
+      <details class="ops-card ops-fold ops-directory">
+        <summary>Store directory</summary>
+        <div class="ops-directory-tools">
+          <label>Search the store <input type="search" placeholder="Sugar, checkout lane 7, cycle count"></label>
+          <label>Show <select><option value="products">Products</option><option value="places">Map and fixtures</option><option value="workflows">Agent functions</option></select></label>
+        </div>
+        <p class="ops-fold-note" aria-live="polite"></p>
+        <ul aria-label="Directory results"></ul>
+        <div class="ops-directory-downloads">
+          <a href="/store-directory.md" download>Download full directory</a>
+          <a href="/store-directory.json" download>Download map and slot data</a>
+        </div>
       </details>
       <p class="ops-drawer-note">Reference floor plan. Distances, inventory, sensors, and associate messages are simulated.</p>
     </aside>
@@ -644,9 +658,9 @@ export function buildStore() {
       const conjunction = /\b(?:and then|then|after that|before you|after you|and (?:check|scan|count|visit|go to|tell|ask))\b/i.test(text);
       const sequence = local?.outcome === "complex" || conjunction && ["unsupported", "clarify"].includes(result.action);
       const openRequest = result.action === "unsupported" && !result.handled &&
-        /\b(?:check|look|locate|find|show|scan|inspect|count|move|bring|put|return|store|aisle|visit|drive|escort)\b/i.test(text);
+        /\b(?:check|look|looking|locate|find|show|scan|inspect|count|move|bring|put|return|store|aisle|visit|drive|escort)\b/i.test(text);
       const wantsWorld = !dedicated && (local?.outcome === "plan" || local?.outcome === "clarify" ||
-        local?.outcome === "unknown" && ["clarify", "unsupported"].includes(result.action) && !result.handled || sequence || openRequest);
+        local?.outcome === "unknown" && ["clarify", "unsupported"].includes(result.action) || sequence || openRequest);
       if (wantsWorld) {
         const outcome = await planWorldRequest(text, sequence ? { outcome: "complex" } : local, { signal, history, referencedItem: worldItem, readOnly });
         if (signal?.aborted || outcome) return outcome;
@@ -990,6 +1004,44 @@ export function buildStore() {
   }));
 
   const telemetry = find(".ops-telemetry");
+  const directory = find(".ops-directory");
+  const directorySearch = directory.querySelector("input");
+  const directoryCategory = directory.querySelector("select");
+  function renderDirectory() {
+    if (!directory.open) return;
+    const { entries, total } = searchStoreDirectory(directorySearch.value, directoryCategory.value);
+    directory.querySelector("p").textContent = total > entries.length
+      ? `Showing ${entries.length} of ${total}. Search to narrow the list.` : `${total} ${total === 1 ? "match" : "matches"}.`;
+    directory.querySelector("ul").replaceChildren(...entries.map(entry => {
+      const row = document.createElement("li");
+      const text = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = entry.label;
+      const note = document.createElement("small");
+      const zones = [...new Set(entry.locations?.map(location => location.name) ?? [])];
+      note.textContent = zones.length ? zones.join(", ") : entry.zone ?? entry.detail ?? entry.kind;
+      text.append(name, note);
+      row.append(text);
+      const instruction = entry.kind === "product" ? `Check for ${entry.label}`
+        : directoryCategory.value === "places" ? `${entry.approach ? "Inspect" : "Look up"} ${entry.id}` : entry.examples?.[0];
+      if (instruction) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "ops-secondary";
+        button.textContent = "Ask";
+        button.setAttribute("aria-label", `Ask about ${entry.label}`);
+        button.addEventListener("click", () => {
+          showTelemetry(false);
+          desk.setDraft(instruction);
+        });
+        row.append(button);
+      }
+      return row;
+    }));
+  }
+  directory.addEventListener("toggle", renderDirectory);
+  directorySearch.addEventListener("input", renderDirectory);
+  directoryCategory.addEventListener("change", renderDirectory);
   const workflowCatalog = find(".ops-pilot-catalog");
   workflowCatalog.addEventListener("toggle", () => {
     const list = workflowCatalog.querySelector("div");

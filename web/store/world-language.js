@@ -1,7 +1,8 @@
 import { getWorldLocations, getWorldProduct, normalizeWorldName, resolveWorldProduct, WORLD_PRODUCTS, WORLD_ZONES } from "./world-catalog.js";
+import { resolveStoreAddress } from "./world-directory.js";
 
 const readVerb = /^(?:can you |could you |would you |will you |i want you to |i need you to |please )*/;
-const aboutAvailability = /^(?:go (?:and )?)?(?:check(?: whether| if| for| on)?|look for|find|search for|scan for|scan(?: the shelf)?(?: for)?|count|see (?:if|whether)|tell me (?:if|whether)|do (?:we|you) have|is there|are there|how (?:many|much)|where (?:can i find|do you keep|are|is)|which aisle (?:has|carries)|locate)\s+(.+)$/;
+const aboutAvailability = /^(?:go (?:and )?)?(?:check(?: whether| if| for| on)?|look for|i(?: am|['’]m) looking for|find(?: me)?|search for|scan for|scan(?: the shelf)?(?: for)?|count|see (?:if|whether)|tell me (?:if|whether)|do (?:we|you) have|is there|are there|how (?:many|much)|where (?:can i find|do you keep|are|is)|which aisle (?:has|carries)|locate|try(?: looking for| checking(?: for)?)?)\s+(.+)$/;
 const lookingUp = /^(?:where\b|which aisle\b|locate\b)/;
 const followUp = /^(?:(?:it|they|that (?:same )?(?:one|item|product)|the same (?:one|item|product)))(?:\b|$)/;
 const reserve = /\b(?:back\s*room|stock\s*room|reserve(?: bins?| stock)?)\b/;
@@ -28,7 +29,7 @@ function cleanRequest(input) {
 
 export function isWorldLocationQuestion(input) {
   const request = cleanRequest(input);
-  return /^(?:where (?:can i find|is|are|do you keep)|which aisle (?:has|is|carries)|tell me where)\b/.test(request)
+  return /^(?:where (?:can i find|is|are|do you keep)|which aisle (?:has|is|carries)|tell me where|look up)\b/.test(request)
     && !/\b(?:and|then) (?:check|scan|count|go|navigate|take|return|ask|tell)\b/.test(request);
 }
 
@@ -44,6 +45,20 @@ function productWords(subject) {
 
 function compiled(step, label, strict = true) {
   return { outcome: "plan", plan: { steps: step }, label, strict };
+}
+
+function inspectAddress(text) {
+  const request = /^(where (?:is|are|can i find)|look up|locate|go to|drive to|navigate to|visit|inspect|check) (?:the )?(.+)$/.exec(text);
+  if (!request) return null;
+  const [, verb, subject] = request;
+  const address = resolveStoreAddress(subject);
+  if (!address) return null;
+  const action = /^(?:where|look up|locate)/.test(verb) ? "lookup" :
+    /^(?:inspect|check)$/.test(verb) ? "inspect" : "navigate";
+  if (action !== "lookup" && !address.approach) return null;
+  const message = action === "lookup" ? `I’ll find ${address.label} on the map.` :
+    action === "inspect" ? `I’ll inspect the location marker at ${address.label}.` : `I’ll drive to ${address.label}.`;
+  return compiled([{ action, locationId: address.id, ...(action === "lookup" && { scope: "all" }) }], message);
 }
 
 function resolveProductRequest(resolved, request) {
@@ -115,20 +130,25 @@ export function interpretWorldRequest(input, { lastItemId = null, pendingProduct
       : scope === "reserve" ? "I’ll scan the mapped reserve bins." : "I’ll scan the mapped sales floor.";
     return compiled(steps, label);
   }
-  const locationFirst = /^(?:check|inspect|scan|search) (?:(?:only|just) )?(?:the )?(?:shelf|shelves|aisle(?: \d{1,2})?|stock\s*room|back\s*room|reserve(?: bins?| stock)?) for (.+)$/.exec(text);
-  const match = locationFirst ?? aboutAvailability.exec(text);
-  if (!match) {
-    if (!allowBareProduct || /^\d{8,14}$/.test(text)) return null;
-    const name = text.replace(/^(?:i meant|make that)\s+|^actually[ ,]+|(?:,?\s+please)$/, "");
+  const locationFirst = /^(?:go (?:and )?)?(?:check|inspect|scan|search) (?:(?:only|just) )?(?:the )?((?:shelf|shelves|aisle|stock\s*room|back\s*room|reserve)\b.*?) for (.+)$/.exec(text);
+  const subjectOfRequest = locationFirst?.[2] ?? aboutAvailability.exec(text)?.[1];
+  if (allowBareProduct && (!subjectOfRequest || /^try\s/.test(text))) {
+    const name = text.replace(/^(?:i meant|make that|try)\s+|^actually[ ,]+|(?:,?\s+please)$/, "");
+    if (/^\d{8,14}$/.test(name)) return null;
     const resolved = resolveProductReply(name, pendingProduct);
-    if (resolved.status === "unknown") return null;
-    return resolveProductRequest(resolved, pendingProduct ?? { action: "scan", scope: "all", subject: name });
+    if (resolved.status !== "unknown") {
+      const tryProduct = /^try\s/.test(text);
+      return resolveProductRequest(resolved, pendingProduct ?? {
+        action: "scan", scope: tryProduct ? "sales" : "all", checkReserveIfEmpty: tryProduct, subject: name,
+      });
+    }
   }
+  if (!subjectOfRequest) return inspectAddress(text);
   const lookup = lookingUp.test(text);
   const conditional = branch.test(text) || /\bif not\s*(?:[,.;]|(?:try|check|look)\b)/.test(text);
   const hasReserve = reserve.test(text);
   const hasShelf = sales.test(text);
-  const [current] = match[1].split(/(?:[?.!]\s+|,?\s+and\s+then\b|,?\s+then\b|,?\s+(?:and\s+)?if\b)/);
+  const [current] = subjectOfRequest.split(/(?:[?.!]\s+|,?\s+and\s+then\b|,?\s+then\b|,?\s+(?:and\s+)?if\b)/);
   const productClause = conditional && hasReserve ? current.replace(/,\s*(?:and\s+)?(?:try|check|scan|look|go to)\b.*$/, "") : current;
   const zoneId = namedDestination(text);
   const lastLocation = /\b(?:from|in|at|near) (.+)$/.exec(productClause);
@@ -142,6 +162,10 @@ export function interpretWorldRequest(input, { lastItemId = null, pendingProduct
   }
   const referenced = followUp.test(rawProduct) && WORLD_PRODUCTS.find(row => row.id === lastItemId);
   const resolved = referenced ? { status: "found", product: referenced } : resolveWorldProduct(rawProduct);
+  if (resolved.status === "unknown") {
+    const mapped = inspectAddress(text);
+    if (mapped) return mapped;
+  }
   const scope = hasReserve && hasShelf && !conditional ? "all" : hasReserve && !conditional ? "reserve" : "sales";
   const action = lookup ? "lookup" : "scan";
   const onlyShelf = /\b(?:only|just)\b/.test(text) && (hasShelf || zoneId);
@@ -154,6 +178,10 @@ export function interpretWorldRequest(input, { lastItemId = null, pendingProduct
 }
 
 export function respectsWorldRequest(proposed, local) {
+  if (local?.outcome === "unknown" && local.productRequest) {
+    return proposed.steps.every(step => step.action === "report" ||
+      step.action === local.productRequest.action && Boolean(step.itemId));
+  }
   if (local?.outcome !== "plan" || !local.strict) return true;
   const fields = ["action", "itemId", "scope", "when"];
   const expected = local.plan.steps;

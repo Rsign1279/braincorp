@@ -46,6 +46,7 @@ const tinplate = new T.MeshStandardMaterial({ color: 0xb6c4c3, roughness: .32, m
 // get a finished prop without another scene change.
 function packageProfile(id, label = "") {
   const text = `${id} ${label}`.toLowerCase();
+  if (id === "large-eggs") return { type: "egg-carton" };
   if (/ice[ -]cream|yogurt|sour cream|cottage cheese/.test(text)) return { type: "tub" };
   if (/milk|juice|water|\boil\b|washer|fluid|detergent|vinegar|soap|\bcola\b|soda/.test(text)) return { type: "jug" };
   if (/tomato sauce|marinara|crushed tomatoes|black beans|pinto beans|chickpeas/.test(text)) return { type: "tin" };
@@ -61,7 +62,7 @@ function codeFor(text) {
 }
 
 const ranges = [
-  [/milk|buttermilk/, "CLOVER DAIRY", "#285188", "#afcbd9", "pasture"],
+  [/milk|buttermilk|large-eggs/, "CLOVER DAIRY", "#285188", "#afcbd9", "pasture"],
   [/ice[ -]cream|sour[ -]cream|yogurt|cottage[ -]cheese|salted[ -]butter/, "MEADOW & CO.", "#79405c", "#efbf9e", "pasture"],
   [/sauce|tomato|pesto|beans|chickpeas|lentils/, "CASA ORTO", "#923528", "#e4b573", "harvest"],
   [/juice|water|\bcola\b|soda|vinegar|olive oil|canola oil|avocado oil/, "GROVE PRESS", "#176655", "#e9b955", "citrus"],
@@ -177,7 +178,7 @@ export function createProductSample(id, label = "Sample") {
   const milk = Boolean(MILK_PACKS[id]);
   const profile = packageProfile(id, label);
   const group = new T.Group();
-  if (profile.type === "tin" || profile.type === "bag" || profile.type === "tub") {
+  if (["tin", "bag", "tub", "egg-carton"].includes(profile.type)) {
     for (const [geometry, ink] of modelParts[profile.type]) {
       group.add(new T.Mesh(geometry, ink === "label" ? color.print : ink === "metal" ? tinplate : color.trim));
     }
@@ -241,6 +242,10 @@ const modelParts = {
     [new T.BoxGeometry(.218, .27, .167).translate(0, .135, 0), "label"],
     [gable.clone().scale(.218, .066, .167).translate(0, .279, 0), "white"],
     [new T.BoxGeometry(.213, .023, .017).translate(0, .318, 0), "default"],
+  ],
+  "egg-carton": [
+    [new T.BoxGeometry(.25, .06, .155).translate(0, .03, 0), "white"],
+    [new T.BoxGeometry(.255, .072, .157).translate(0, .093, 0), "label"],
   ],
   tin: [
     [printedCylinder(.102, .102, .237, 1), "label"],

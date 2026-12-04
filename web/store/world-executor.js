@@ -4,6 +4,7 @@ import { WORLD_LOCATIONS, WORLD_OBJECTS, WORLD_PRODUCT_LOCATIONS, WORLD_ZONES, g
 const actionFields = {
   scan: ["itemId", "zoneId", "locationId", "scope", "when"],
   lookup: ["itemId", "zoneId", "locationId", "scope", "when"],
+  inspect: ["zoneId", "locationId", "when"],
   navigate: ["zoneId", "locationId", "when"],
   report: ["when"],
   return: ["placementId", "when"],
@@ -54,7 +55,8 @@ export function validateWorldPlan(input, { zones = worldZones } = {}) {
     if (fields.includes("locationId") && raw.locationId != null) {
       const location = typeof raw.locationId === "string" && mappedLocation(raw.locationId);
       if (!location || (step.zoneId && location.zoneId !== step.zoneId)) return null;
-      if (step.action === "navigate" && (!zones.has(location.zoneId) || !location.approach)) return null;
+      if (["navigate", "inspect"].includes(step.action) &&
+          (!location.approach || (!zones.has(location.zoneId) && location.kind !== "waypoint"))) return null;
       if (step.action === "scan" && location.object && !getFixtureLocations(location.id).length) return null;
       step.locationId = raw.locationId;
     }
@@ -68,7 +70,7 @@ export function validateWorldPlan(input, { zones = worldZones } = {}) {
       )) return null;
       step.when = raw.when;
     }
-    if (step.action === "navigate" && !step.zoneId && !step.locationId) return null;
+    if (["navigate", "inspect"].includes(step.action) && !step.zoneId && !step.locationId) return null;
     if (step.action === "return") {
       if (typeof raw.placementId !== "string" || !/^floor-[1-9]\d{0,8}$/.test(raw.placementId)) return null;
       step.placementId = raw.placementId;
@@ -99,6 +101,7 @@ export function summarizeWorldPlan(plan) {
   const name = subject && getWorldProduct(subject)?.label;
   if (scans.length) return name ? `Check modeled stock for ${name}` : "Check modeled store stock";
   if (lookups.length) return name ? `Find mapped locations for ${name}` : "Find mapped store products";
+  if (plan.steps.some(step => step.action === "inspect")) return "Inspect mapped store locations";
   const transfer = plan.steps.find(step => step.action === "transfer");
   if (transfer) {
     const source = worldSlots.get(transfer.sourceSlotId);
@@ -127,6 +130,11 @@ function subjects(step, result) {
   if (!result.rows.length) return `There’s no modeled ${scope} location${label ? ` for ${label}` : ""} in that scope.`;
   if (step.action === "lookup") {
     const names = [...new Set(result.rows.map(row => row.name))];
+    if (!label && step.locationId) {
+      const address = mappedLocation(step.locationId);
+      const kind = address?.object ? address.kind : "stock location";
+      return `${address.name} is a mapped ${kind}. Stock and operating status require a fresh check.`;
+    }
     return `${label ? `${label} is` : "Products are"} mapped at ${names.slice(0, 5).join(", ")}${names.length > 5 ? ` and ${names.length - 5} other locations` : ""}. Stock requires a scan.`;
   }
   if (!label) {
@@ -205,14 +213,21 @@ export function executeWorldPlan(plan, ctx) {
     if (step.action === "associate") return contactAssociate(step);
     const location = mappedLocation(step.locationId);
     const zoneId = location?.zoneId ?? step.zoneId;
-    const target = targets.get(zoneId);
-    const arrive = () => {
-      if (!state.visited.includes(zoneId)) state.visited.push(zoneId);
-      const name = location?.name ?? target.name;
-      recordStep(step, { status: "complete", zoneId, locationId: step.locationId ?? null, summary: `Arrived at ${name}.` });
+    const target = targets.get(zoneId) ?? { id: location.id, name: location.name, approach: location.approach };
+    const name = location?.name ?? target.name;
+    const arrival = { zoneId: zoneId ?? null, locationId: step.locationId ?? null };
+    const arrive = scanTarget => {
+      if (zoneId && !state.visited.includes(zoneId)) state.visited.push(zoneId);
+      if (step.action === "inspect") {
+        return ctx.scan(scanTarget ?? target, null, () => recordStep(step, {
+          ...arrival, status: "complete", markerVerified: true, summary: `Verified the simulated location marker at ${name}.`,
+        }), { onUnverified: () => recordStep(step, {
+          ...arrival, status: "unknown", markerVerified: false, summary: `I reached ${name}, but its location marker was unreadable.`,
+        }) });
+      }
+      return recordStep(step, { ...arrival, status: "complete", summary: `Arrived at ${name}.` });
     };
-    const blocked = () => recordStep(step, { status: "blocked", zoneId, locationId: step.locationId ?? null,
-      summary: `There’s no clear route to ${location?.name ?? target.name}.` });
+    const blocked = () => recordStep(step, { ...arrival, status: "blocked", summary: `There’s no clear route to ${name}.` });
     return location ? driveLocation(location, target, arrive, blocked) : drive(target, arrive, "travel", blocked);
   }
 

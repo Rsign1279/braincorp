@@ -6,7 +6,7 @@ import { PILOT_OPERATIONS } from "../web/store/pilot-actions.js";
 import { assistantProviderNames, GROQ_VOICE_LIMIT, identifyAssistantProvider, isLoopbackHost, redactAssistantKeys } from "../web/store/assistant-provider.js";
 import { createManagedAdmission } from "../server/store-provider-admission.mjs";
 import { availableCandidates, deferCandidate, isRetryableStatus, MAX_PROVIDER_ATTEMPTS, providerCandidates } from "../server/store-provider-pool.mjs";
-import { makeWorldPlanningPrompt, parseWorldProposal, WORLD_PLAN_FORMAT } from "../server/store-world-planning.mjs";
+import { makeWorldPlanningPrompt, parseWorldProposal, worldDirectoryContinuation, WORLD_DIRECTORY_TOOL, WORLD_PLAN_FORMAT } from "../server/store-world-planning.mjs";
 import { WORLD_PRODUCTS, WORLD_PRODUCT_LOCATIONS } from "../web/store/world-catalog.js";
 
 const RESPONSES_URL = "https://api.openai.com/v1/responses";
@@ -270,6 +270,7 @@ function chatRequest(text, context, history, advisory, worldPlan) {
     store: false,
     max_output_tokens: worldPlan ? 8192 : advisory ? 1536 : 4096,
     reasoning: { effort: worldPlan ? "high" : advisory ? "low" : "medium" },
+    ...(worldPlan && { tools: [WORLD_DIRECTORY_TOOL], include: ["reasoning.encrypted_content"] }),
     ...(advisory ? {} : { text: { format } }),
   };
 }
@@ -341,13 +342,22 @@ async function requestProvider({ candidates, managed, fetchImpl, request, voice,
     const canRetry = () => managed && attemptsLeft > 1 && !deadline.aborted && !request.signal.aborted
       && availableCandidates(untried, kind, managed).candidates.length > 0;
     try {
-      const response = await fetchImpl(voice ? VOICE_URLS[provider] : RESPONSES_URL, {
+      const payload = voice ? voiceRequest(text, provider) : chatRequest(text, context, history, advisory, worldPlan);
+      const send = body => fetchImpl(voice ? VOICE_URLS[provider] : RESPONSES_URL, {
         method: "POST",
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-        body: JSON.stringify(voice ? voiceRequest(text, provider) : chatRequest(text, context, history, advisory, worldPlan)),
+        body: JSON.stringify(body),
         signal,
         redirect: "error",
       });
+      let response = await send(payload);
+      if (response.ok && worldPlan) {
+        const bytes = await boundedBytes(response.body, 65536);
+        const first = bytes && parseJSON(new TextDecoder().decode(bytes));
+        const directory = worldDirectoryContinuation(first);
+        if (!directory) return { response, key, provider, signal, bytes };
+        response = await send({ ...payload, input: [...payload.input, ...directory], tool_choice: "none" });
+      }
       if (response.ok) {
         const bytes = await boundedBytes(response.body, voice ? 1048576 : 65536);
         return { response, key, provider, signal, bytes };

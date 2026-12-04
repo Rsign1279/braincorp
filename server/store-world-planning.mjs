@@ -2,6 +2,7 @@ import { isReadOnlyStoreRequest } from "../web/store/commands.js";
 import { STORE_COMMAND_ZONES } from "../web/store/mission.js";
 import { redactAssistantKeys } from "../web/store/assistant-provider.js";
 import { getWorldLocations, normalizeWorldName, WORLD_OBJECTS, worldProductVocabulary } from "../web/store/world-catalog.js";
+import { searchStoreDirectory } from "../web/store/world-directory.js";
 import { validateWorldPlan } from "../web/store/world-executor.js";
 import { interpretWorldRequest, isWorldLocationQuestion, respectsWorldRequest } from "../web/store/world-language.js";
 
@@ -24,7 +25,7 @@ export const WORLD_PLAN_FORMAT = {
           additionalProperties: false,
           required: ["action", "itemId", "zoneId", "locationId", "scope", "when", "placementId", "message", "sourceSlotId", "destinationSlotId"],
           properties: {
-            action: { type: "string", enum: ["lookup", "scan", "navigate", "report", "return", "associate", "transfer"] },
+            action: { type: "string", enum: ["lookup", "scan", "inspect", "navigate", "report", "return", "associate", "transfer"] },
             itemId: stringOrNull,
             zoneId: stringOrNull,
             locationId: stringOrNull,
@@ -40,6 +41,40 @@ export const WORLD_PLAN_FORMAT = {
     },
   },
 };
+
+export const WORLD_DIRECTORY_TOOL = {
+  type: "function",
+  name: "search_store_directory",
+  description: "Search the complete simulated store catalog, mapped fixtures and floor addresses, or supported workflows. Returns addresses and capability records without changing the store or reporting live counts.",
+  strict: true,
+  parameters: {
+    type: "object", additionalProperties: false, required: ["query", "kind"],
+    properties: {
+      query: { type: "string" },
+      kind: { type: "string", enum: ["all", "products", "places", "workflows"] },
+    },
+  },
+};
+
+export function worldDirectoryContinuation(response) {
+  if (response?.status !== "completed" || !Array.isArray(response.output)) return null;
+  const calls = response.output.filter(item => item?.type === "function_call");
+  if (!calls.length || calls.length > 4) return null;
+  const ids = new Set();
+  const outputs = [];
+  for (const { name, call_id, arguments: payload } of calls) {
+    if (name !== WORLD_DIRECTORY_TOOL.name || typeof call_id !== "string" || !/^[\w-]{1,128}$/.test(call_id)
+        || ids.has(call_id) || typeof payload !== "string" || payload.length > 512) return null;
+    let args;
+    try { args = JSON.parse(payload); } catch { return null; }
+    if (!args || typeof args.query !== "string" || args.query.length > 180 ||
+        args.query !== redactAssistantKeys(args.query) || !["all", "products", "places", "workflows"].includes(args.kind)) return null;
+    ids.add(call_id);
+    const result = searchStoreDirectory(args.query, args.kind, 8);
+    outputs.push({ type: "function_call_output", call_id, output: JSON.stringify(result) });
+  }
+  return [...response.output.filter(item => item?.type === "reasoning" || item?.type === "function_call"), ...outputs];
+}
 
 const addressBook = new Map(STORE_COMMAND_ZONES.map(zone => [zone.id, zone]));
 
@@ -79,11 +114,12 @@ export function worldPromptIndex(text, context = {}, history = []) {
 
 export function makeWorldPlanningPrompt(text, context, history) {
   const { products, objects } = worldPromptIndex(text, context, history);
-  return `You plan work for StockTrace, a cart inside a simulated retail sandbox. Work out what the operator actually wants from their ordinary words and compose a small sequence of tools. The addresses below come from a search of the full simulator index for this request. A product address shows where it belongs. Availability comes from the cart's fresh scans. A product may have more mapped fixtures than the retrieved list shows. Use the product's ID without locationId to search all of them.
+  return `You plan work for StockTrace, a cart inside a simulated retail sandbox. Work out what the operator actually wants from their ordinary words and compose a small sequence of tools. The addresses below come from a search of the simulator index for this request. A missing entry in this excerpt does not mean it is absent from the store. Use search_store_directory before ruling out a product, place, or workflow that the excerpt does not resolve. Product addresses come from the rendered fixtures and floor plan. Availability comes from the cart's fresh scans. A product may have more mapped fixtures than the retrieved list shows. Use the product's ID without locationId to search all of them.
 Use up to eight steps. Use the exact IDs from the index, never plausible substitutes. Null means unused. If a product reference could be more than one exact variant, ask which. Do not silently replace a requested flavor, size, brand or barcode. If a specific product is absent from the catalog, explain that it is outside this simulation.
 Tools:
 - lookup: find catalog locations without moving. Use an itemId or locationId, optionally scope sales, reserve, or all. Use this for directions or questions about where a product is assigned.
 - scan: navigate and read live simulated evidence. Scope sales checks mapped sales locations, reserve checks reserve bins, and all checks both. Use itemId for exact stock, zoneId for a requested department, or locationId for an exact fixture. Without itemId a scan checks all cataloged products in the chosen scope. An unverified read is unknown.
+- inspect: navigate to a mapped zoneId or locationId and verify its simulated marker. Use this for a fixture, door, or waypoint when the request is about the mapped location. This does not establish that equipment works or that stock is available.
 - when: omit or use null for unconditional steps. Use previous-empty, previous-found, or previous-unknown to gate a scan against the previous completed scan of the same product. Never treat an unreadable shelf as empty. For a normal availability request, scan the sales shelf first and then check reserve only when the shelf is verified empty. For an explicit count of both, scan all. For an explicit shelf-only or reserve-only check, use that scope.
 - navigate: drive to a zoneId or an exact locationId reachable through the map. Never propose coordinates.
 - return: restore one recorded floor placement to its verified original shelf. Use a placementId from the current simulator state. Ask if several are plausible. No edits to provenance.

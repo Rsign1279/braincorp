@@ -65,14 +65,14 @@ try {
   planned.on("pageerror", error => errors.push(error.message));
   let plannedRequests = 0;
   await planned.route("**/api/store-agent", route => {
-    if (route.request().method() === "GET") return route.fulfill({ json: { provider: "groq" } });
+    if (route.request().method() === "GET") return route.fulfill({ json: { provider: "openai", remoteVoice: false } });
     const request = route.request().postDataJSON();
     plannedRequests++;
     if (!request.text.includes("head to Electronics")) return route.fulfill({
-      status: 429, headers: { "Retry-After": "30" }, json: { code: "rate_limited", message: "Groq is rate limited." },
+      status: 429, headers: { "Retry-After": "30" }, json: { code: "rate_limited", message: "OpenAI is rate limited." },
     });
     assert.equal(request.kind, "world");
-    return route.fulfill({ headers: { "X-StockTrace-Provider": "groq" }, json: {
+    return route.fulfill({ headers: { "X-StockTrace-Provider": "openai" }, json: {
       outcome: "plan", message: "I can check the freezer and then head to Electronics.",
       plan: { steps: [
         { action: "scan", itemId: "chocolate-ice-cream", scope: "sales" },
@@ -82,7 +82,7 @@ try {
     } });
   });
   const agent = await start(planned);
-  await planned.getByText("Groq · server key", { exact: true }).waitFor({ timeout: 25_000 });
+  await planned.getByText("OpenAI · server key", { exact: true }).waitFor({ timeout: 25_000 });
   await agent.command("go check if theres milk in the shelf aisle and backroom\\", /Which product should I check\?.*Whole milk/i);
   assert.equal(await agent.stage.getAttribute("data-result"), "pending");
   await agent.command("milk", /Which product should I check\?.*Whole milk/i);
@@ -90,11 +90,27 @@ try {
   assert.equal(await agent.stage.getAttribute("data-result"), "needs-review");
   assert.equal(plannedRequests, 0, "a local milk request must not depend on a rate-limited provider");
   if (output) await planned.screenshot({ path: join(output, "milk-shelf-and-back-room.png") });
+  for (const [request, evidence] of [
+    ["check for building toys", /^Building blocks: Toys.*units/i],
+    ["try eggs", /^Large eggs: Dairy.*11 units/i],
+    ["try rolled oats", /^Whole grain oats: Aisle 8.*visible|^Whole grain oats: Aisle 8.*2 units/i],
+    ["try granulated sugar", /^Granulated sugar: Aisle 8.*21 units/i],
+  ]) {
+    await agent.command(request, evidence);
+    assert.equal(await agent.stage.getAttribute("data-result"), "complete");
+  }
+  assert.equal(plannedRequests, 0, "the store catalog checks must dispatch without a live model");
+  const directory = planned.locator(".ops-directory");
+  await directory.locator("summary").dispatchEvent("click");
+  await directory.getByRole("searchbox").fill("granulated sugar");
+  await directory.getByRole("button", { name: "Ask about Granulated sugar" }).waitFor();
+  assert.equal(await directory.getByRole("link", { name: "Download full directory" }).getAttribute("href"), "/store-directory.md");
+  if (output) await planned.screenshot({ path: join(output, "granulated-sugar-directory.png") });
   await agent.command("Please check chocolate ice cream and then head to Electronics", /Freezer reserve B.*4 units.*Arrived at Electronics/i);
   assert.equal(plannedRequests, 1);
   assert.equal(await agent.stage.getAttribute("data-result"), "complete");
   assert.deepEqual(errors, []);
-  console.log("Chromium verified the milk clarification without Groq, shelf-to-reserve evidence, the onboard view, and automatic execution of a composed three-step plan.");
+  console.log("Chromium verified stock checks for milk, building toys, eggs, oats and sugar, plus the directory, onboard view, and a composed OpenAI plan.");
 } finally {
   await browser.close();
 }

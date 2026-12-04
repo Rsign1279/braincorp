@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { capture } from "../web/autonomy/vision.js";
 import { WAYPOINTS } from "../web/store/layout.js";
 import { createStoreInventory, createStoreMission, planStoreRoute, STORE_COMMAND_ZONES } from "../web/store/mission.js";
-import { getWorldLocations, getWorldProduct, WORLD_LOCATIONS, WORLD_OBJECTS, worldSlotOccupied, writeWorldSlot } from "../web/store/world-catalog.js";
+import { getWorldLocations, getWorldProduct, WORLD_LOCATIONS, WORLD_OBJECTS, WORLD_PRODUCTS, worldSlotOccupied, writeWorldSlot } from "../web/store/world-catalog.js";
+import { buildStoreDirectory, searchStoreDirectory } from "../web/store/world-directory.js";
 import { validateWorldPlan } from "../web/store/world-executor.js";
 import { interpretWorldRequest } from "../web/store/world-language.js";
 
@@ -85,6 +86,47 @@ test("a product reply keeps a specific aisle or the location-only intent", () =>
   const stock = interpretWorldRequest("Check for ice cream in aisle 3 and the back room.");
   assert.deepEqual(interpretWorldRequest("chocolate", { pendingProduct: stock.productRequest }).plan.steps,
     [scan(iceCream, "sales", { zoneId: "aisle-03" }), scan(iceCream, "reserve")]);
+});
+
+test("every rendered product resolves from its name and every product slot is published in the directory", () => {
+  const directory = buildStoreDirectory();
+  assert.equal(directory.products.length, WORLD_PRODUCTS.length);
+  assert.equal(directory.objects.length, WORLD_OBJECTS.length);
+  assert.deepEqual(directory.stockLocations.flatMap(row => row.slots.map(slot => slot.id)),
+    WORLD_LOCATIONS.flatMap(row => row.slots.map(slot => slot.id)));
+  for (const product of WORLD_PRODUCTS) {
+    const intent = interpretWorldRequest(`check for ${product.label}`);
+    assert.equal(intent?.plan?.steps[0]?.itemId, product.id, product.label);
+    assert(directory.products.find(row => row.id === product.id)?.locations.length, product.label);
+  }
+});
+
+test("the reported milk, toys, eggs, oats, and sugar queries use modeled products", () => {
+  for (const [text, id, zone, expectedUnits] of [
+    ["go check the shelf aisle and backroom for whole milk", "milk", "milk", 2],
+    ["check for building toys", "building-blocks", "toys", 4],
+    ["try eggs", "large-eggs", "dairy", 11],
+    ["try rolled oats", "rolled-oats", "aisle-08", 2],
+    ["try granulated sugar", "granulated-sugar", "aisle-08", 21],
+    ["check the back room for granulated sugar", "granulated-sugar", "stockroom", 4],
+  ]) {
+    const { plan } = interpretWorldRequest(text);
+    assert.equal(plan.steps[0].itemId, id, text);
+    const state = run(plan);
+    assert(state.pilotEvidence.rows.some(row => row.itemId === id && row.zoneId === zone && row.quantity === expectedUnits), state.resultSummary);
+  }
+  assert.equal(searchStoreDirectory("building toys", "products").entries[0]?.id, "building-blocks");
+  assert(searchStoreDirectory("cycle count", "workflows").total > 0);
+});
+
+test("checking a checkout lane verifies its marker, and a direction question parks the cart", () => {
+  const lookup = run(interpretWorldRequest("Where is checkout lane 7?").plan);
+  assert.equal(lookup.travelled, 0);
+  assert.equal(lookup.pilotEvidence.rows[0]?.locationId, "fixture:checkout-7");
+  const inspected = run(interpretWorldRequest("inspect checkout lane 7").plan);
+  assert(inspected.travelled > 1);
+  assert.equal(inspected.pilotEvidence.steps[0]?.markerVerified, true);
+  assert.match(inspected.resultSummary, /counter 7/);
 });
 
 test("reserve branch is skipped if one exact shelf slot is occupied", () => {

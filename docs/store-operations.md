@@ -21,6 +21,8 @@ The driving panel exposes the perception, conflict-check, planning and control s
 
 The store fills the viewport. Use the button at top right for fullscreen. **Overview** shows the whole store, **Follow** tracks the cart from behind, **Onboard** looks through the simulated scanner, and **Map** shows the overhead floor plan. Open **Mission controls** for scenario presets, scan evidence, the associate inbox, and the downloadable log.
 
+**Mission controls → Store directory** lists the products, fixtures, and agent functions. The two downloads are generated from the same floor plan and stock slots used by the 3D scene and cart. The JSON includes fixture coordinates and individual shelf positions. [Full directory](https://stocktrace-mu.vercel.app/store-directory.md) · [Map and product slot data](https://stocktrace-mu.vercel.app/store-directory.json)
+
 Type a request and select **Send**. Select **Mic** and speak a request. The browser sends the final transcript when you finish. Voice requests enable **Spoken replies** until you choose an audio preference. **Mute microphone** ends dictation and blocks new recording. The particle avatar shows listening, hearing, thinking, speaking, and muted states.
 
 - **Get the milk from the aisle and check if it’s there** sends the cart to the milk cooler and reports the quantity read from simulated shelf evidence.
@@ -30,7 +32,9 @@ Type a request and select **Send**. Select **Mic** and speak a request. The brow
 - **Ask Jordan to check the reserve shelf** starts an in-store voice exchange. **Message Jordan that the sample is ready** sends a simulated phone message. Jordan’s acknowledgment appears in the mission log.
 - **Run the pitch restock demo** opens the mini-cart proof sequence. Watch T02 and A2 get refused, then confirm the visible count at B3. The fresh-evidence window is two minutes on the simulation clock. **What happened?** summarizes the run when you return to Store Operations.
 
-Mapped commands run locally. With an OpenAI API key, GPT-6 Luna can interpret unfamiliar wording and answer questions. **Provider settings** accepts a personal OpenAI key (`sk-…`) when the deployment offers that option. StockTrace sends the question, up to six recent messages, and a bounded snapshot of the simulated mission. A personal key lives in memory until disconnect, navigation away from Store Operations, or reload. The allowlisted action and its arguments come from a strict Responses API schema and are validated by the simulator. Say “yes” to dispatch an inferred task. StockTrace asks a focused question when the item or location is unclear. Recognized requests continue locally during a provider outage. [Pilot workflows and provider capacity](STOCKTRACE_PILOT.md)
+Mapped commands run locally, including short requests such as “try rolled oats” or “check for building toys.” With OpenAI connected, GPT-6 Luna can search the full store directory and assemble validated multi-step plans. Stock checks, location inspections, and navigation in those plans run automatically. Plans that move stock or message a virtual associate ask for confirmation. StockTrace asks which product or location you mean when several match.
+
+**Provider settings** accepts a personal OpenAI key (`sk-…`) when the deployment offers that option. StockTrace sends the question, up to six recent messages, and a bounded snapshot of the simulated mission. A personal key lives in memory until disconnect, navigation away from Store Operations, or reload. Recognized requests continue locally during a provider outage. [Pilot workflows and provider capacity](STOCKTRACE_PILOT.md)
 
 The simulation runs one mission at a time. It can navigate, scan, check seeded stock, deliver samples, and contact virtual associates. All actions stay in the simulation. Pitch answers use the supplied presentation. Its Nov 30 QA figures describe that checkpoint.
 

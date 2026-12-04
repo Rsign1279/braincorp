@@ -139,6 +139,36 @@ function outputText(text, status = "completed") {
   });
 }
 
+test("OpenAI can retrieve the full directory on demand before proposing a grounded scan", async () => {
+  let calls = 0;
+  const result = await handleAgentRequest(request({ kind: "world", text: "Check the back room for granulated sugar." }), {
+    async fetchImpl(url, init) {
+      assert.equal(url, chatUrl);
+      const payload = JSON.parse(init.body);
+      calls++;
+      if (calls === 1) {
+        assert.equal(payload.tools[0].name, "search_store_directory");
+        assert.equal(payload.store, false);
+        return Response.json({ status: "completed", output: [{ type: "function_call", name: "search_store_directory",
+          call_id: "call_sugar", arguments: JSON.stringify({ query: "granulated sugar", kind: "products" }) }] });
+      }
+      assert.equal(payload.tool_choice, "none");
+      const reply = payload.input.at(-1);
+      assert.equal(reply.call_id, "call_sugar");
+      const data = JSON.parse(reply.output);
+      assert.equal(data.entries[0].id, "granulated-sugar");
+      assert(data.entries[0].locations.some(location => location.zoneId === "stockroom"));
+      assert(data.entries[0].locations.every(location => !Object.hasOwn(location, "quantity")));
+      return output({ outcome: "plan", message: "I’ll check the reserve rack.", steps: [
+        { action: "scan", itemId: "granulated-sugar", scope: "reserve" },
+      ] });
+    },
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.status, 200);
+  assert.equal((await result.json()).plan.steps[0].itemId, "granulated-sugar");
+});
+
 test("chat proposes a known store action using the caller key and bounded simulator context", async () => {
   const response = await handleAgentRequest(request({
     kind: "chat", text: "Scan electronics",

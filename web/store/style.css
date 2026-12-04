@@ -241,6 +241,18 @@
 .ops-world-evidence thead { position: sticky; top: 0; background: var(--ink-2); color: var(--bone); font: 500 10.5px/1.3 var(--mono); text-transform: uppercase; letter-spacing: .08em; }
 .ops-world-evidence [data-observation="verified"] { color: var(--verified-d); font-weight: 500; white-space: nowrap; }
 .ops-world-evidence [data-observation="unreadable"], .ops-world-evidence [data-observation="blocked"] { color: var(--refused-d); font-weight: 500; }
+.ops-directory-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; margin-bottom: 12px; }
+.ops-directory-tools label { display: grid; gap: 4px; font-size: 13px; }
+.ops-directory-tools input, .ops-directory-tools select {
+  width: 100%; min-width: 0; min-height: 40px; padding: 5px 8px; border: 1px solid rgb(233 230 220 / .45);
+  border-radius: 0; background: var(--ink-1); color: var(--bone); font: inherit;
+}
+.ops-directory ul { margin: 0 0 12px; padding: 0; list-style: none; }
+.ops-directory li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid rgb(233 230 220 / .18); }
+.ops-directory li div { display: grid; gap: 3px; min-width: 0; }
+.ops-directory small { color: rgb(233 230 220 / .70); overflow-wrap: anywhere; }
+.ops-directory-downloads { display: flex; flex-wrap: wrap; gap: 10px 16px; padding-bottom: 12px; font-size: 13px; }
+.ops-directory-downloads a { color: var(--bone); }
 .ops-pilot-catalog { padding: 0 0 4px; }
 .ops-pilot-catalog summary { cursor: pointer; display: flex; align-items: center; min-height: 48px; font: 400 20px/1.2 var(--serif); letter-spacing: -.015em; }
 .ops-pilot-catalog summary::marker { color: var(--verified-d); }

@@ -19,7 +19,7 @@ const aisleStock = [
 ];
 
 const departmentStock = {
-  dairy: "Greek yogurt|Sour cream|Salted butter|Cottage cheese",
+  dairy: "Greek yogurt|Sour cream|Salted butter|Cottage cheese|Large eggs",
   milk: "Whole milk|2% milk|Skim milk",
   beverages: "Sparkling water|Cola|Lemon-lime soda|Spring water",
   infants: "Baby diapers|Baby wipes|Oat baby cereal|Apple puree",
@@ -73,6 +73,9 @@ const known = {
   "2% milk": ["2-percent-milk", "2 percent milk|two percent milk|reduced fat milk|0291042600031"],
   "Skim milk": ["skim-milk", "nonfat milk|fat free milk|skimmed milk|0291042600048"],
   "Whole grain oats": ["rolled-oats", "rolled oats|oats|wholegrain oats|plain rolled oats|0291042600017"],
+  "Large eggs": ["large-eggs", "eggs|egg|shell eggs|a dozen eggs|dozen eggs|egg carton|carton of eggs|large white eggs"],
+  "Building blocks": ["building-blocks", "building toys|building toy|toy blocks|construction blocks|construction toys|block set|toy building blocks"],
+  "Granulated sugar": ["granulated-sugar", "sugar|white sugar|white granulated sugar|table sugar|cane sugar"],
   "Brown rice": ["brown-rice", "long grain brown rice|0291042600062"],
   "Rechargeable AA batteries": ["rechargeable-aa", "aa batteries|rechargeable aa|nimh aa|0291042600055"],
   "Jigsaw puzzle": ["puzzle", "jigsaw puzzles|puzzles|landscape jigsaw|0291042600079"],
@@ -336,7 +339,7 @@ const legacyReserve = {
   "stock-pallet-c": ["Reserve bin C", "Jigsaw puzzle", 1],
 };
 const reserveRacks = {
-  "stock-rack-a": ["Reserve rack A", "Tomato sauce|Brown rice|Black beans|Wheat crackers|Apple juice"],
+  "stock-rack-a": ["Reserve rack A", "Tomato sauce|Brown rice|Black beans|Wheat crackers|Apple juice|Granulated sugar"],
   "stock-rack-b": ["Freezer reserve B", "Chocolate ice cream|Vanilla ice cream|Strawberry ice cream|Frozen peas|Pepperoni pizza"],
   "stock-rack-c": ["Reserve rack C", "Rechargeable AA batteries|Paper towels|Dry pet food|Tennis balls|Salted cashews"],
 };
